@@ -1350,3 +1350,62 @@ GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache python3 scripts/authdb/manage.
 ```
 
 Focused unit/PG đạt; PG0.943s. Chạy lại các lệnh Go vet/unit/build, tagged vet, race service/repository,48 kiểm contract/harness và diff check ở mục trên đều đạt. Full PG suite cùng lệnh đã ghi đạt tuần tự migrations26.682s/repository58.239s/HTTP7.525s/server34.648s, gồm regression auth/OAP/PCA và kỹ năng. Sub-agent review fix và kiểm service `-race` độc lập đạt, không còn finding chặn. Đây là bằng chứng service/PG, chưa có HTTP/UI đề nghị kỹ năng hoặc kiểm browser mới.
+
+## DATN-56 / MSK-T07 — Giám đốc quyết định đề nghị kỹ năng
+
+Service `skillchange` bổ sung `Approve`/`Reject` và `DecisionInput` cho MSK-T08. Adapter `SkillChangeRepository` ghi official khi chấp thuận, terminal request và thông báo owner trong cùng transaction. Nguồn áp dụng: [proposal mục 6.1–6.3](../../docs/proposals/backend-manual-skills.md#61-quyền-và-projection), [SQL plan mục 5/7](../../docs/proposals/backend-manual-skills-sql-plan.md#5-khóa-và-transaction-nghiệp-vụ) và [OpenAPI approve/reject](../../docs/api/manual-skills.openapi.json). Base `main d8b744c` có DATN-53/55 đã merge; không thay migration hoặc dependency.
+
+### Hợp đồng cho MSK-T08
+
+- Caller lấy actor từ phiên server và truyền request ID, version đã đọc, lý do bắt buộc cùng ý kiến chuyên môn tùy chọn. `PrepareDecision` trim Unicode; lý do 1–2000 code point, ý kiến trắng về NULL và tối đa 2000. Input nội bộ không dùng làm DTO/log.
+- Chụp actor/owner/linkage trước khóa; khóa users, employees theo ID tăng dần, rồi category/skill KEY SHARE, request và official. Dưới khóa kiểm lại phiên thường/DIRECTOR, linkage và không tự duyệt. Role tổ hợp không vượt các điều kiện này.
+- Kiểm PENDING trước version: `ErrAlreadyResolved` tương ứng `REQUEST_ALREADY_RESOLVED`; `ErrStaleRequest` tương ứng `STALE_REQUEST`. Version là phiên bản nội dung, không tăng khi kết thúc request.
+- Approve yêu cầu employee đích ACTIVE (`ErrTargetInactive` → `TARGET_INACTIVE`) và toàn bộ before khớp official, kể cả absence, năm NULL/0 và raw note. ADD tạo dòng; UPDATE giữ ID official. `approved_by` là user ID người duyệt, `approved_at` bằng thời điểm quyết định. Reject không đòi before còn khớp hoặc employee đích ACTIVE. Cả hai không sửa status/cờ của target; user target locked/limited vẫn nhận đúng một thông báo bằng user ID.
+- Request giữ reason/opinion, resolver/time, before/proposed. Không cập nhật proposed/căn cứ hoặc sinh audit trùng lịch sử miền. Thông báo chung không chứa reason/opinion/note.
+- `ErrCommitUnknown` không xác nhận thành công hay rollback; caller đối soát qua read/list có quyền, không tự gửi lại. Không thêm key cho decision. Các lỗi validation/quyền/stale/unavailable/persistence tiếp tục được phân loại riêng; thành công chỉ trả sau commit xác nhận.
+
+### Chạy lại
+
+Tại worktree `/private/tmp/ai-staffing-DATN-56`:
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache go vet ./...
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache go test ./... -count=1
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache go build ./...
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache go vet -tags=integration ./internal/repository/postgres
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache go test -race ./internal/service/skillchange ./internal/repository/postgres -count=1
+node --test scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+Runner state nằm tại checkout chính `/Users/quanjp/Projects/ai-staffing`; chạy ở đó, tuần tự:
+
+```sh
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-56 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestSkillChangeDecision' -count=1 -timeout=2m
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-56 test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+GOCACHE=/private/tmp/ai-staffing-DATN-56-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-56 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=30s
+```
+
+Khi source và state cùng checkout, bỏ `-C` và dùng đường dẫn hiện tại. Không copy credential/state giữa worktree hoặc dùng DATABASE_URL/.env/Neon thay runner. Fixture tạo DB case tổng hợp và tự dọn; không reset DB localdev hoặc xóa DB còn lại của lượt khác.
+
+### Ma trận và giới hạn bằng chứng
+
+| Phần | Test PostgreSQL |
+|---|---|
+| MSK-DB08/10 — ADD, UPDATE, reject, terminal/replay | `TestSkillChangeDecisionApproveRejectAndReplay`: approval user ID/time, reason/opinion, owner notification, không thêm audit/key; gọi terminal với version cũ vẫn already resolved |
+| MSK-DB08 — version, full before/absence | `TestSkillChangeDecisionStaleVersionAndOfficial`: level/years/note, ADD có official mới và UPDATE mất official; lỗi giữ PENDING và dữ liệu hiện hành |
+| MSK-DB08/09 — actor, self, target và linkage | `TestSkillChangeDecisionTargetAndSelfRules`, `TestSkillChangeDecisionGatesAndOwnerLinkage`; race sau snapshot dùng `TestSkillChangeDecisionActorRecheckAfterLock`, `TestSkillChangeDecisionTargetRecheckAfterLock`, `TestSkillChangeDecisionLinkageRecheckAfterLock` |
+| MSK-DB08 — chỉ một quyết định thắng | `TestSkillChangeDecisionConcurrentSingleWinner`: approve/approve, approve/reject và reject/approve, hai Giám đốc, đúng một owner notification |
+| MSK-DB09/10 — cùng giao thức submit/decision | `TestSkillChangeDecisionAndSubmitShareLockOrder`: approve trước submit mới trả stale; reject trước submit mới cho ADD pending; replay giữ khóa trước approve vẫn kết thúc đúng |
+| MSK-DB10 — raw note và projection legacy | `TestSkillChangeDecisionLegacyNoteActualApprove`: note padding/dài hơn 2000 không đổi qua submit → approve adapter thật → official/detail self/review → replay; giữ vị trí legacy, official ID và NULL khác 0 |
+| MSK-DB10 — lỗi từng bước/commit | `TestSkillChangeDecisionFaultsAndCommitOutcomes`: trigger fault official insert/update, terminal, notification, constraint trì hoãn tới commit; known rollback và lỗi sau commit PG thật; không success/retry hoặc lưu nửa chừng |
+
+Race dùng hai connection, barrier và `pg_blocking_pids`, không sleep ngẫu nhiên. Các đường submit/approve/reject là adapter thật; SQL thay role/status/linkage hoặc official là writer có kiểm soát để dựng cạnh tranh/stale, không đại diện endpoint quản trị mới. Unit bổ sung validation Unicode/version, projection, redaction, typed errors không retry và timeout/cancel trước transaction.
+
+Kết quả ngày 29/11/2026: macOS arm64, Go 1.27.4; runner xác minh PostgreSQL 18, owner `ai_staffing_test`, system-ID `7705732357505970219`. Go vet/test/build, tagged vet repository và race service/repository đều đạt; 48 kiểm contract/harness đạt, không skip. Focused PG decision đạt 12.285s; sau bổ sung ca target đổi trạng thái trong lúc chờ khóa, full suite bốn package đạt tuần tự: migrations 40.403s, repository 131.327s, HTTP 8.974s, server 35.564s. Suite gồm regression auth/OAP/PCA/danh mục/thông báo và các ca decision mới. Kiểm cleanup `TestAuthRepositoryRootRemainsEmpty` đạt 0.372s; guard sau suite xác nhận đúng cluster/owner và DB gốc 0 bảng. Harness kiểm kê 530 nguồn và diff check đạt.
+
+Tự review và sub-agent review độc lập không còn finding chặn về nghiệp vụ, code hoặc convention. Góp ý mô tả snapshot đọc/khóa mutation và phạm vi bằng chứng trong runbook đã được chỉnh. Review không thay kết quả runtime ở các test nêu trên.
+
+Đây là bằng chứng service/PostgreSQL; chưa có HTTP/UI năng lực và đề nghị kỹ năng hoặc browser mới. Sáu operation official/request vẫn planned, Swagger giữ nguyên. Note terminal tại DATN-55 trước đây dùng fixture; DATN-56 bổ sung approve thật trong test nêu trên. Commit mất phản hồi dùng wrapper sau commit PG thật, không mô phỏng mọi outage vật lý. Bất biến terminal được kiểm qua ports, không tuyên bố cấm DBA sửa SQL. Không mở CV/task/tệp, tự duyệt, REMOVE, direct edit official, email, HTTPS/Neon/deploy.

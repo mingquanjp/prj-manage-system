@@ -196,8 +196,10 @@ func TestSummaryPreservesLegacyPosition(t *testing.T) {
 }
 
 type fakeRepo struct {
-	calls int
-	err   error
+	calls         int
+	err           error
+	decision      Detail
+	decisionInput DecisionInput
 }
 
 func (f *fakeRepo) Submit(context.Context, SubmitCommand) (Detail, error) {
