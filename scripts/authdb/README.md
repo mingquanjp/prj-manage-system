@@ -1272,3 +1272,81 @@ GOCACHE=/private/tmp/ai-staffing-MSK-combined-go-cache python3 scripts/authdb/ma
 ```
 
 Guard và phép kiểm cleanup đạt (0.690s): PG18 đúng owner/system-ID, DB gốc không có bảng và không còn DB case `auth_case_*`. Không cần xóa cưỡng bức hoặc force version.
+
+## DATN-55 / MSK-T06 — đọc năng lực và gửi đề nghị kỹ năng
+
+`internal/service/skillchange` bàn giao ports `Official`, `Submit`, `List`, `Read`; adapter `NewSkillChangeRepository` kiểm quyền/linkage hiện hành tại PostgreSQL. Đề nghị mới chỉ ghi request PENDING, key kết quả đầy đủ và thông báo Giám đốc trong cùng transaction; không sửa năng lực chính thức hoặc tạo audit lặp với request. Nguồn là [proposal mục 6.1–6.3](../../docs/proposals/backend-manual-skills.md#61-quyền-và-projection), [SQL plan mục 3–5](../../docs/proposals/backend-manual-skills-sql-plan.md#3-danh-mục-và-official) và [OpenAPI MSK](../../docs/api/manual-skills.openapi.json).
+
+Bản kiểm ngày 28/11/2026 từ main `e7dd1c9` đã có DATN-52/54. Môi trường macOS arm64, Go 1.27.4, Node 24.15.0; runner xác minh PostgreSQL 18, owner `ai_staffing_test`, system-ID `7705732357505970219`, DB gốc không có bảng. Các DB case dùng dữ liệu tổng hợp, được fixture/runner tự dọn.
+
+### Hợp đồng cho MSK-T07/T08
+
+- `Values` giữ mức enum và năm dưới dạng chuỗi decimal hoặc NULL. Before nhận đúng chuỗi canonical từ server (`"1.0"`); proposed cho phép `"1"` rồi chuẩn hóa. NULL không gộp với `"0.0"`.
+- UPDATE có raw note bằng before.note giữ nguyên note legacy, kể cả padding hoặc dài hơn 2000 code point. ADD và note thay đổi thực sự mới trim/trắng về NULL/giới hạn mới. Repository vẫn so before với official dưới khóa; không có cờ client để bỏ kiểm tra này.
+- `PrepareSubmit` tạo payload có kiểu cố định và SHA-256 sau chuẩn hóa. Key UUIDv4 lowercase được tra trước stale/pending; replay chỉ nhận đúng owner/skill/payload/reference/TTL 24 giờ, không tạo tác động mới. `Read` và `List` nhận scope `self` hoặc `review`; chỉ DIRECTOR được review. Self lọc employee_id khác người hiện hành trả `ErrForbidden`, kể cả ID không tồn tại.
+- Repository khóa users và employees theo ID tăng dần rồi category/skill/request/official. Recipients được chụp trước khóa và kiểm lại sau khóa; bỏ actor, không nhân dòng theo role. Không có Giám đốc đủ điều kiện vẫn lưu request để hàng chờ đọc được.
+- Projection vị trí công tác giữ nguyên tên legacy từ OAP, kể cả padding; giới hạn ID/text/độ dài vẫn được kiểm. Quy tắc tên không padding chỉ áp dụng cho nhóm kỹ năng và kỹ năng.
+- Caller phải giữ phân loại `ErrCommitUnknown`: lỗi này không xác nhận thành công hay rollback. Không tự retry mutation hoặc trả success. Các lỗi quyền, stale, pending, key, validation/no-op, unavailable/persistence là kiểu lỗi riêng để transport ánh xạ đúng contract.
+
+### Lệnh thực chạy
+
+Lệnh Go tại gốc worktree dùng cache ghi được ở thư mục tạm:
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache go vet ./...
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache go test ./... -count=1
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache go build ./...
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache go vet -tags=integration ./internal/repository/postgres
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache go test -race ./internal/service/skillchange ./internal/repository/postgres -count=1
+node --test scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+Chạy runner tại checkout giữ state sở hữu; thay đường dẫn worktree nếu cần. Tất cả lượt DB chạy tuần tự:
+
+```sh
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-55 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestSkillChange' -count=1 -timeout=5m
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-55 test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-55 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestSkillChange(RealPGLockTimeout|ReplayCorruptionFailsClosed)$' -count=1 -timeout=5m
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-55 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestSkillChangeReplayCorruptionFailsClosed$' -count=1 -timeout=5m
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-55 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=30s
+```
+
+### Kết quả và phạm vi kiểm
+
+| Phần | Bằng chứng thực chạy |
+|---|---|
+| MSK-DB06 — ADD/UPDATE, NULL khác 0, raw note, không sửa official | `TestSkillChangeSubmitReplayAndRead`, `TestSkillChangeLegacyNoteUpdateTerminalReplay`; đối chiếu trực tiếp PG sau submit |
+| MSK-DB07 — replay/conflict/expired/reference/owner/payload | Hai test trên và `TestSkillChangeReplayCorruptionFailsClosed`; reference sai owner dùng cùng skill/payload để cô lập kiểm quyền, reference sai payload dùng cùng owner/skill |
+| MSK-DB05 — xóa skill cạnh tranh submit | `TestSkillChangeRaceActualCatalogDelete`: hai adapter thật, hai connection, barrier trước commit và xác nhận `pg_blocking_pids`, kiểm cả hai thứ tự. Participant locks serialize theo protocol; không phải writer SQL thay adapter |
+| MSK-DB06/07 — same key/different key/rollback follower | `TestSkillChangeConcurrentKeyAndPending`; đúng một request/key/notification sau cạnh tranh, không ghi official |
+| MSK-DB09 — actor/recipient thay trạng thái/cờ/role/linkage | `TestSkillChangeActorAndRecipientRecheck`, `TestSkillChangeDirectorActorAndRecipientSnapshot`, `TestSkillChangeActorLinkageRecheck`; actor cũng Director không tự nhận, nhiều role không nhân thông báo, cấp role sau snapshot vẫn đọc được queue |
+| Nguyên tử và lỗi commit | `TestSkillChangeAtomicFaultsAndCommitOutcomes`: request/notification/key fault, constraint trì hoãn, rollback đã xác nhận và commit PG thật nhưng mất phản hồi. Đối soát số dòng PG; replay key thủ công kiểm đúng request cũ |
+| Vị trí công tác legacy | `TestSkillChangeLegacyPositionSubmitListDetail`: submit/list/detail self và review/replay đọc nguyên ` Developer `; DB giữ raw vị trí, official không đổi và chỉ có một request/key/thông báo |
+| Projection/snapshot/quyền | `TestSkillChangeReadSnapshotsAndCurrentPermissions`: count/items cùng snapshot khi writer khác xen giữa, page rỗng vẫn total, Director mất role và limited/locked bị chặn. Lookup official theo skill_id được kiểm tại `TestSkillChangeSubmitReplayAndRead` và `TestSkillChangeLegacyNoteUpdateTerminalReplay` |
+| Timeout PostgreSQL thật | `TestSkillChangeRealPGLockTimeout`: giữ actor row lock bằng connection khác, xác nhận chờ bằng PG rồi hết timeout adapter; trả unavailable và không ghi dở, không suy thành mất phiên |
+| Unit và nguồn | 6 service tests cho Unicode/decimal/legacy/hash/no-op/redaction/ports/vị trí legacy; 2 repository tests cho phân loại commit/constraint/deadline. Contract giữ sáu operation đề nghị/official planned |
+
+Go vet/test/build đạt. Focused PG đầu đạt 6.942s; suite đầy đủ đạt migrations 25.057s / repository 57.712s / HTTP 7.407s / server 34.605s. Bổ sung kiểm timeout khóa PG và cô lập replay binding đạt 2.819s; kiểm lại binding owner sau review đạt 1.801s. Tagged vet repository và race detector cho service/repository đạt; không phát hiện data race trong lượt unit này. 48 kiểm contract/harness đạt, không skip; harness kiểm kê 515 nguồn và diff check đạt. Guard sau suite đúng owner/system-ID, DB gốc rỗng; kiểm không còn DB case đạt 0.304s.
+
+Fixture terminal trong phép kiểm chỉ chứng minh đọc/replay giữ note legacy; không phải bằng chứng adapter approve/reject. Lỗi commit dựng bằng wrapper sau commit PG thật không đại diện mọi sự cố mạng vật lý. Chưa nối HTTP/UI hoặc writer quyết định; sáu operation vẫn planned, Swagger không quảng cáo thêm route. Không có migration mới, email, CV/task/tệp, rút/bổ sung pending hoặc ghi official trực tiếp. Không truy cập Neon/.env/DATABASE_URL, không nhận kiểm HTTPS/deploy từ suite local này.
+
+### Regression vị trí legacy — 29/11/2026
+
+Vị trí công tác dùng kiểm tra projection riêng ngay trong `ValidateSummary`, giữ nguyên padding legacy từ OAP; tên kỹ năng/nhóm vẫn phải đúng chuẩn MSK. Không thêm helper hoặc thay đổi SQL/schema/quyền. `TestSummaryPreservesLegacyPosition` kiểm raw position hợp lệ và giữ chặn text/tên nhóm/kỹ năng sai; `TestSkillChangeLegacyPositionSubmitListDetail` kiểm submit, list/detail self và review, replay, số tác động và dữ liệu DB không bị trim.
+
+Lệnh bổ sung tại source DATN-55:
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache go test ./internal/service/skillchange -run '^TestSummaryPreservesLegacyPosition$' -count=1
+```
+
+Qua runner tại checkout chính, sau guard PG18 đúng owner/cluster:
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-55-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-55 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestSkillChangeLegacyPositionSubmitListDetail$' -count=1 -timeout=1m
+```
+
+Focused unit/PG đạt; PG0.943s. Chạy lại các lệnh Go vet/unit/build, tagged vet, race service/repository,48 kiểm contract/harness và diff check ở mục trên đều đạt. Full PG suite cùng lệnh đã ghi đạt tuần tự migrations26.682s/repository58.239s/HTTP7.525s/server34.648s, gồm regression auth/OAP/PCA và kỹ năng. Sub-agent review fix và kiểm service `-race` độc lập đạt, không còn finding chặn. Đây là bằng chứng service/PG, chưa có HTTP/UI đề nghị kỹ năng hoặc kiểm browser mới.
