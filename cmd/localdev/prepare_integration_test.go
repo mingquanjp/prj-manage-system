@@ -34,8 +34,8 @@ func TestPrepareHeadLocaldev(t *testing.T) {
 	if version != migrations.MSKVersion || dirty {
 		t.Fatal("localdev chưa ở head kỹ năng sạch")
 	}
-	rows, err := db.Conn.Query(ctx, `SELECT u.password_hash,u.system_role,u.must_change_password,e.email,r.role_code
- FROM users u JOIN employees e USING(user_id) JOIN user_roles r USING(user_id) ORDER BY u.user_id`)
+	rows, err := db.Conn.Query(ctx, `SELECT u.password_hash,u.system_role,u.must_change_password,e.email,COALESCE(r.role_code,'')
+ FROM users u JOIN employees e USING(user_id) LEFT JOIN user_roles r USING(user_id) ORDER BY u.user_id`)
 	authdb.Require(t, "đọc fixture localdev", err)
 	defer rows.Close()
 	var count int
@@ -59,14 +59,22 @@ func TestPrepareHeadLocaldev(t *testing.T) {
 			if limited || role != "ADMIN" {
 				t.Fatal("fixture Admin sai")
 			}
+		case "director@example.invalid":
+			if limited || role != "DIRECTOR" {
+				t.Fatal("fixture Giám đốc sai")
+			}
+		case "employee@example.invalid":
+			if limited || role != "" {
+				t.Fatal("fixture nhân viên có quyền quản trị")
+			}
 		default:
 			t.Fatal("localdev có fixture ngoài tập tổng hợp")
 		}
 		count++
 	}
 	authdb.Require(t, "đọc hết fixture localdev", rows.Err())
-	if count != 3 {
-		t.Fatal("localdev không có đúng ba tài khoản")
+	if count != 5 {
+		t.Fatal("localdev không có đúng năm tài khoản")
 	}
 	rows.Close()
 	var nullable bool
@@ -79,5 +87,22 @@ func TestPrepareHeadLocaldev(t *testing.T) {
 	authdb.Require(t, "không username ở localdev", db.Conn.QueryRow(ctx, `SELECT NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='username')`).Scan(&usernameAbsent))
 	if !usernameAbsent {
 		t.Fatal("schema đích còn username")
+	}
+	var categories int
+	authdb.Require(t, "đủ nhóm nhiều trang cho picker", db.Conn.QueryRow(ctx, `SELECT count(*) FROM skill_categories`).Scan(&categories))
+	if categories != 102 {
+		t.Fatal("localdev thiếu nhóm kiểm picker nhiều trang")
+	}
+	var referenced bool
+	authdb.Require(t, "năng lực demo đúng nhân viên và người duyệt", db.Conn.QueryRow(ctx, `SELECT EXISTS (
+ SELECT 1 FROM employee_skills es JOIN employees e USING(employee_id)
+ JOIN skills s USING(skill_id) JOIN skill_categories c USING(category_id)
+ JOIN employees reviewer ON reviewer.user_id=es.approved_by
+ JOIN user_roles r ON r.user_id=es.approved_by AND r.role_code='DIRECTOR'
+ WHERE e.email='employee@example.invalid' AND reviewer.email='director@example.invalid'
+ AND s.skill_name='Kỹ năng đang sử dụng' AND c.category_name='Nền tảng'
+ AND es.proficiency_level='BASIC' AND es.approved_at IS NOT NULL)`).Scan(&referenced))
+	if !referenced {
+		t.Fatal("fixture không có kỹ năng được năng lực chính thức tham chiếu")
 	}
 }

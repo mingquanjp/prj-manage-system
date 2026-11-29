@@ -248,6 +248,7 @@ func decodeSkillCatalogBody(body []byte, kind sc.Kind, method string) (sc.Comman
 	return c, nil
 }
 func writeSkillCatalogError(w http.ResponseWriter, r *http.Request, err error) {
+	abortCanceledRequest(r, err)
 	status, code, message := 500, "INTERNAL_ERROR", "Không thể xử lý danh mục kỹ năng."
 	switch {
 	case errors.Is(err, sc.ErrCommitUnknown):

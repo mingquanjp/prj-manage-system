@@ -15,6 +15,17 @@ from authdb import manage as authdb
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def configure_runner_state():
+    if not (ROOT / '.git').is_file():
+        return
+    # Worktree không có state bị Git bỏ qua; dùng chung state rồi vẫn kiểm owner/cluster qua runner.
+    result = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                            cwd=ROOT, text=True, capture_output=True, timeout=5)
+    if result.returncode or not result.stdout.strip():
+        raise authdb.Refused('Không xác định được repo giữ state PostgreSQL local.')
+    authdb.STATE = Path(result.stdout.strip()).parent / '.local/authdb/state.json'
+
+
 def clean_env(source):
     return {key: value for key, value in source.items()
             if key not in ('DATABASE_URL', 'APP_ENV', 'TEST_DATABASE_URL',
@@ -91,6 +102,7 @@ def main():
         signal.signal(signum, processes.stop_signal)
     require_free(5174)
     require_free(8080)
+    configure_runner_state()
     print('Đang kiểm tra PostgreSQL local sở hữu. Docker Desktop cần đang chạy.', flush=True)
     # Dùng guard của runner để chỉ khởi động DB local đúng owner và phiên bản PostgreSQL.
     authdb.up()
@@ -113,6 +125,8 @@ def main():
                 raise authdb.Refused('Build backend local không thành công.')
             backend_env = dict(env, AUTH_LOCAL_DATABASE_URL=state['url'],
                                AUTH_LOCAL_SYSTEM_ID=metadata['system_id'])
+            backend_env.setdefault('GMAIL_OAUTH_CREDENTIALS_FILE',
+                                   str(Path.home() / '.config/taskassign/gmail-oauth.json'))
             backend = processes.start([binary], ROOT, backend_env)
             wait_for_backend(backend, processes)
             if processes.stopping:

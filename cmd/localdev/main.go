@@ -215,6 +215,7 @@ func prepare(ctx context.Context, cfg *pgx.ConnConfig, systemID string) error {
 	if err = tx.QueryRow(ctx, `INSERT INTO positions(position_name) VALUES ('Vị trí local demo') RETURNING position_id`).Scan(&position); err != nil {
 		return errors.New("không tạo được vị trí local")
 	}
+	var directorID, employeeID int
 	for i, account := range []struct {
 		email, name, role string
 		limited           bool
@@ -222,19 +223,46 @@ func prepare(ctx context.Context, cfg *pgx.ConnConfig, systemID string) error {
 		{"quan1652005@gmail.com", "Nhân viên local", "HR", false},
 		{"quan1652005+limited@gmail.com", "Tài khoản local buộc đổi", "ADMIN", true},
 		{"quan1652005+admin@gmail.com", "Quản trị viên local", "ADMIN", false},
+		{"director@example.invalid", "Giám đốc demo kỹ năng", "DIRECTOR", false},
+		{"employee@example.invalid", "Nhân viên demo kỹ năng", "", false},
 	} {
 		var user int
 		if err = tx.QueryRow(ctx, `INSERT INTO users(password_hash,system_role,status,must_change_password)
  VALUES ($1,'EMPLOYEE','ACTIVE',$2) RETURNING user_id`, string(hash), account.limited).Scan(&user); err != nil {
 			return errors.New("không tạo được tài khoản local")
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO employees(user_id,employee_code,fullname,email,position_id,employment_status)
- VALUES ($1,$2,$3,$4,$5,'ACTIVE')`, user, fmt.Sprintf("LOCAL-%03d", i+1), account.name, account.email, position); err != nil {
+		var employee int
+		if err = tx.QueryRow(ctx, `INSERT INTO employees(user_id,employee_code,fullname,email,position_id,employment_status)
+ VALUES ($1,$2,$3,$4,$5,'ACTIVE') RETURNING employee_id`, user, fmt.Sprintf("LOCAL-%03d", i+1), account.name, account.email, position).Scan(&employee); err != nil {
 			return errors.New("không tạo được hồ sơ local")
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO user_roles(user_id,role_code) VALUES ($1,$2)`, user, account.role); err != nil {
-			return errors.New("không tạo được quyền local")
+		if account.role != "" {
+			if _, err = tx.Exec(ctx, `INSERT INTO user_roles(user_id,role_code) VALUES ($1,$2)`, user, account.role); err != nil {
+				return errors.New("không tạo được quyền local")
+			}
 		}
+		if account.role == "DIRECTOR" {
+			directorID = user
+		}
+		if account.email == "employee@example.invalid" {
+			employeeID = employee
+		}
+	}
+	var categoryID, skillID int
+	if err = tx.QueryRow(ctx, `INSERT INTO skill_categories(category_name) VALUES ('Nền tảng') RETURNING category_id`).Scan(&categoryID); err != nil {
+		return errors.New("không tạo được nhóm kỹ năng local")
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO skill_categories(category_name)
+ SELECT 'Nhóm thử ' || lpad(i::text,3,'0') FROM generate_series(1,101) AS i`); err != nil {
+		return errors.New("không tạo được nhóm kỹ năng nhiều trang local")
+	}
+	if err = tx.QueryRow(ctx, `INSERT INTO skills(skill_name,category_id)
+ VALUES ('Kỹ năng đang sử dụng',$1) RETURNING skill_id`, categoryID).Scan(&skillID); err != nil {
+		return errors.New("không tạo được kỹ năng local")
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO employee_skills(employee_id,skill_id,proficiency_level,approved_by,approved_at)
+ VALUES ($1,$2,'BASIC',$3,now())`, employeeID, skillID, directorID); err != nil {
+		return errors.New("không tạo được năng lực tham chiếu local")
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return errors.New("không commit được dữ liệu local")
