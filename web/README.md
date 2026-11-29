@@ -2,6 +2,103 @@
 
 ## Hiện trạng
 
+### Brief DATN-53 / MSK-T04 — UI danh mục kỹ năng server
+
+Nối `/skill-catalogs/categories` và `/skill-catalogs/skills` cho Giám đốc từ principal server, dùng tám API DATN-52 và visual/primitives hiện có. Nguồn: proposal MSK mục6.2/6.4/7, canonical danh mục và FR-016. Giữ home/login/limited; không mở `/skills`, dashboard, sửa năng lực hoặc action chưa có API. Form giữ before đã đọc, tải đủ trang nhóm, xử lý stale/tham chiếu và đối soát GET sau lưu chưa rõ; mất quyền dọn ngay dữ liệu/nháp dù me lỗi. Tiêu chí: adapter/resource tests, pnpm check, browser PostgreSQL thật CRUD/reload/stale/reference/quyền/focus375px và review.
+
+Adapter/resource server ở `src/features/skill-catalog/skill-catalog-api.ts` và `skill-catalog-resource.ts`; màn/dialog riêng không import demo. Picker tải đủ trang nhóm; nếu tổng thay đổi, trùng ID hoặc thiếu mục giữa các trang thì yêu cầu tải lại. Resource giữ before và editor, hủy GET và xóa editor ngay khi quyền/phiên không còn hiệu lực. Sau 401/403, kiểm phiên foreground bỏ principal cũ trước khi chuyển URL có thể dựng resource mới; refresh nền bình thường cùng phiên vẫn giữ nháp.
+
+Kiểm tự động ngày28/11/2026, từ main `e7dd1c9`: tại `web/`, `pnpm check` đạt243 tests frontend/model (14 tests adapter/resource mới),15 tests harness, lint/format/typecheck/build; build còn cảnh báo chunk hơn500kB. Tại gốc, bộ48 tests contract/harness với năm file kiểm MSK/PCA/OAP/auth/harness, `node scripts/check-harness.mjs` (516 nguồn) và `git diff --check` đạt. Go vet/unit/build, tagged vet và compile harness đạt. Dependency/lockfile không đổi. Tests adapter dùng HTTP giả chỉ kiểm logic frontend; browser và PostgreSQL được ghi riêng dưới đây. Review độc lập đã kiểm lại regression 403 → resource mới khi me pending rồi503; không còn finding chặn trong diff sau sửa.
+
+Các lệnh kiểm ở gốc source DATN-53:
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go vet ./...
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go test ./... -count=1
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go build ./...
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go vet -tags=integration,profileuidemo ./cmd/server
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go test -tags=integration,profileuidemo ./cmd/server -run '^$'
+node --test scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+#### Chạy hằng ngày bằng một lệnh
+
+Mở Docker Desktop, rồi tại `web/` của source DATN-53 chạy `pnpm dev`. Lệnh này chạy FE5174 và backend8080 trên DB local tạm được kiểm owner/cluster. Khi chạy trong Git worktree, script dùng state runner tại checkout chính, không sao chép credential hoặc nhận DB khác từ shell. Backend dùng `GMAIL_OAUTH_CREDENTIALS_FILE` nếu có, mặc định là file local `~/.config/taskassign/gmail-oauth.json` đã cấp quyền theo [runbook Gmail](../cmd/gmail-setup/README.md); vẫn từ chối file thiếu/sai quyền hoặc cấu hình lỗi. Seed và CRUD danh mục không gửi thư. Ctrl+C dừng cả FE/BE và dọn DB của lượt chạy; lần sau dựng lại dữ liệu ban đầu.
+
+```sh
+cd /private/tmp/ai-staffing-DATN-53/web
+pnpm dev
+```
+
+Mở `http://127.0.0.1:5174/login`, dùng `director@example.invalid` / `12345678`. Fixture gồm102 nhóm và `Kỹ năng đang sử dụng` thuộc `Nền tảng`, được năng lực của `employee@example.invalid` tham chiếu. Nhân viên này dùng cùng mật khẩu fixture; ba tài khoản HR/Admin/limited hiện hữu giữ nguyên tại [tài khoản demo](../docs/api/demo-accounts.md). Có thể kiểm CRUD/reload, hai tab stale, duplicate, xóa còn tham chiếu và picker nhiều trang. Không chạy đồng thời harness bên dưới vì dùng chung cổng5174. `MSK53_DB`, `MSK53_LOST` và tín hiệu đổi quyền chỉ có trong harness riêng; `pnpm dev` không cài fault hoặc endpoint điều khiển.
+
+Kiểm bổ sung localdev ngày28/11/2026: Go vet/unit/build đạt; `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_dev.py' -v` đạt7 tests và bộ guard `scripts/authdb/test_manage.py` đạt8 tests. Qua runner tại checkout chính, `GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration -p 1 ./cmd/localdev ./cmd/server -count=1 -timeout=5m` đạt2.814s/34.367s. Bộ48 contract/harness tests, kiểm kê nguồn và diff check đạt. Review độc lập phần seed/runner không còn finding chặn.
+
+Chạy chính `pnpm dev` từ worktree đạt: FE5174/backend8080; HTTP qua Vite proxy xác nhận năm tài khoản,102 nhóm qua hai trang, CRUD/đọc lại, chặn xóa skill được tham chiếu và quyền/limited. Không gọi gửi mail. Đây là kiểm HTTP/PG của lệnh local, không phải lượt browser mới thay cho ma trận phía dưới. Sau Ctrl+C, đối soát metadata xác nhận DB mới đã dọn và giữ nguyên bốn DB local có sẵn; không có auth_case còn lại. `TestAuthRepositoryRootRemainsEmpty` đạt0.573s, DB gốc0bảng; cổng5174/8080 đã nhả.
+
+#### Chạy lại browser với PostgreSQL test và fault có kiểm soát
+
+Harness `TestSkillCatalogUIDemoServer` chỉ có trong build tag `integration,profileuidemo`, mở backend18080 với Origin chính xác `http://127.0.0.1:5174`, không gửi Gmail. Dừng các lượt DB/browser khác trước khi chạy; runner phải giữ state test sở hữu đã được xác minh.
+
+```sh
+# Terminal 1, tại checkout giữ state runner
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration,profileuidemo -p 1 ./cmd/server -run '^TestSkillCatalogUIDemoServer$' -count=1 -v -timeout=55m
+
+# Terminal 2, tại web/ của cùng source
+VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Sau merge, khi chạy tại checkout chứa source này, bỏ phần `-C /private/tmp/ai-staffing-DATN-53` và giữ `go test …` sau dấu `--` của runner. Không dùng `localhost` thay cho Origin127.0.0.1 của harness. Chờ dòng `Skill catalog UI test ready` trước khi mở browser.
+
+Tài khoản tổng hợp: `director@example.invalid`, `employee@example.invalid`, `hr@example.invalid`, `admin@example.invalid`, `limited@example.invalid`; mật khẩu fixture là `12345678`. Limited có DIRECTOR+ADMIN nhưng chỉ vào cổng đổi mật khẩu; không cần đổi credential để kiểm. Fixture có102 nhóm, một kỹ năng được official tham chiếu. Tạo mục mới để kiểm CRUD; dùng hai tab sửa cùng mục để kiểm stale, chọn nhóm cuối để kiểm picker nhiều trang, rồi reload đối chiếu.
+
+Fault opt-in: tên `MSK53_DB` khiến PG từ chối ghi; tên `MSK53_LOST` đóng socket sau commit thật. Chỉ dùng marker trên DB case dùng một lần này. Harness in PID của chính lượt chạy: `kill -USR2 <PID>` bỏ/phục hồi DIRECTOR; `kill -HUP <PID>` bật/tắt limited của director. Khi một trong hai quyền/cờ bị chặn, me trả503 để kiểm dọn màn trước khi xác nhận phiên thành công. Mở nháp trước tín hiệu, bấm Lưu sau tín hiệu và kiểm không còn form/bảng. Gửi lại cùng tín hiệu để phục hồi fixture. Không có endpoint điều khiển production.
+
+Kết thúc bằng `kill -USR1 <PID>` để đối soát audit và dọn đúng DB case; Ctrl+C Vite. Sau đó kiểm lại:
+
+```sh
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=30s
+```
+
+#### Kết quả browser thực chạy — 28/11/2026
+
+macOS arm64, Go1.27.4, Node24.15.0/pnpm11.19.0; PostgreSQL18 test đúng owner/system-ID. Các ca nghiệp vụ dùng in-app browser; responsive dùng cửa sổ Chrome riêng với viewport375×812, đã reset viewport và đóng tab sau kiểm. Dữ liệu tổng hợp, backend/DB thật; không dùng HTTP fake làm bằng chứng persistence.
+
+| Ca | Kết quả quan sát |
+|---|---|
+| Nhóm và kỹ năng CRUD/reload | Tạo nhóm có padding được trim; đổi tên rồi reload giữ dữ liệu. Tạo kỹ năng, đổi tên/chuyển nhóm, reload; xóa kỹ năng rồi nhóm và reload không còn mục |
+| Định danh/liên kết/no-op | Nhóm ID103 đổi tên vẫn ID103 trong picker, kỹ năng giữ liên kết và hiện tên nhóm mới. Lưu không đổi hiện thông báo no-op. ID kỹ năng bất biến và audit no-op được kiểm tiếp ở PG DATN-52, không suy riêng từ nhãn trên UI |
+| Hai tab stale | Tab2 giữ before cũ; sau tab1 lưu, tab2 không ghi đè, form khóa và báo stale; GET đối soát hiện tên mới |
+| Tham chiếu/duplicate | Xóa nhóm còn skill và skill còn official đều bị chặn. Thêm tên trùng hiện lỗi, không báo success |
+| Unicode/tìm/lọc/trang | Tên100 code point với emoji và padding lưu được;101 bị chặn. Tìm `%_` là literal cho đúng một mục; chọn nhóm lọc ra trang rỗng đúng; trang2 và query/page hiện đúng |
+| Picker đủ trang | Đọc103 nhóm sau tạo; chọn được Nhóm thử101 và nhóm mới ở trang sau, không chỉ20/100 mục đầu |
+| Lỗi PG và mất phản hồi | `MSK53_DB` không có row khi GET lại. `MSK53_LOST` được tìm thấy sau GET; form báo chưa rõ kết quả, khóa gửi lại. Không suy lỗi mạng là chắc chắn chưa lưu |
+| Mất DIRECTOR/limited + me503 | Đang có nháp, bỏ role hoặc bật limited rồi Lưu: không còn form/bảng; deep link vẫn màn chưa thể xác nhận phiên, không khôi phục UI quản trị |
+| Role/navigation/logout | Employee, HR và Admin-only vào URL quản trị đều bị từ chối, không menu kỹ năng quản trị. HR vẫn về danh mục tổ chức; Admin/employee/Director về hồ sơ. Limited DIRECTOR+ADMIN deep link vẫn đổi mật khẩu; logout/Back vẫn login |
+| Focus/nháp/responsive | Escape/nút đóng mở xác nhận bỏ nháp, tiếp tục giữ nội dung; bỏ hoặc đóng form rỗng trả focus nút mở. Mobile375px: document375, dialog343, vùng bảng335/table520 cuộn bên trong; thiếu nhóm đưa focus đúng select; Escape/hủy trả nút Thêm |
+
+Harness đạt1449.271s, đối soát11 audit đúng actor fixture; DB case được dọn. Guard sau lượt browser xác nhận DB gốc0bảng; `TestAuthRepositoryRootRemainsEmpty` đạt1.139s. Đây là kiểm cleanup, không cộng thành số luồng E2E.
+
+Giới hạn: kiểm viewport giả lập, chưa thiết bị vật lý hoặc mọi trình duyệt/tổ hợp role. Lost-response là fault socket có kiểm soát sau commit, không đại diện mọi lỗi mạng. Lượt browser28/11 có log `INTERNAL_ERROR` cho GET bị hủy; không nhận lượt đó là kiểm “log sạch”. Cách phân loại tại auth và danh mục kỹ năng được sửa tiếp ngày29/11 như mục bên dưới. Không kiểm Neon/HTTPS/deploy, UI kỹ năng chính chủ/xét duyệt hoặc thông báo kỹ năng. Các phần đó thuộc task tiếp nhận.
+
+#### Request bị hủy khi chuyển màn hoặc tải lại — 29/11/2026
+
+Tại xác thực phiên và danh mục kỹ năng, lỗi `context.Canceled` thuần chỉ được ghi DEBUG (`REQUEST_CANCELED`, request_id) khi context của request cũng bị hủy. Server ngắt response bằng `http.ErrAbortHandler`, không trả200 rỗng. Lỗi DB500/503, timeout503 và `COMMIT_OUTCOME_UNKNOWN` vẫn ghi ERROR; lỗi ghép chứa DB/commit không bị bỏ theo trạng thái hủy của request. Không log lỗi thô, cookie hoặc query. Các mapper nghiệp vụ khác giữ nguyên trong phạm vi này.
+
+Kiểm Go vet/unit/build và bộ48 contract/harness tests đạt. Kiểm focused dưới đây đạt, gồm phân loại lỗi, redaction và connection TCP thật qua cả middleware xác thực/recover; test dùng stub để điều khiển lỗi, không thay bằng chứng PostgreSQL. Sub-agent review và kiểm `-race` độc lập không còn finding chặn.
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go test -race ./internal/transport/http -run 'TestRequestCancellation|TestCanceledRequest|TestCSRFBootstrapThroughRouter|TestSkillCatalogHTTP' -count=1
+```
+
+Regression PostgreSQL18 qua runner sở hữu đạt: `GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m`. Chạy tuần tự, kết quả lần lượt27.271s/55.676s/6.728s/34.136s, gồm auth/OAP/PCA/danh mục kỹ năng. Guard trước chạy xác nhận PG18 đúng owner và DB gốc0bảng; không dùng DB demo đang mở làm fixture kiểm thử.
+
+Backend do `pnpm dev` dựng không tự nạp lại Go. Muốn dùng bản sửa cần dừng rồi chạy lại `pnpm dev`; DB demo của lượt cũ được dọn và seed lại theo runner. Không dừng tiến trình hay thay dữ liệu của người dùng trong lượt sửa này. Chưa chạy lại browser sau sửa logging.
+
 ### Brief MSK — kỹ năng thủ công cho 03/12
 
 Tái sử dụng màn/primitives kỹ năng theo [proposal mục 7](../docs/proposals/backend-manual-skills.md#7-brief-ui-và-url). URL: `/skills`, `/skill-reviews`, `/skill-catalogs/categories`, `/skill-catalogs/skills`; `request_id` chỉ mở chi tiết sau GET kiểm quyền. Giữ home/login/cổng đổi mật khẩu hiện hành.
@@ -193,9 +290,9 @@ pnpm dev
 
 Mở FE `http://127.0.0.1:5174/`; Swagger nằm ngay backend `http://127.0.0.1:8080/docs/` (đường `/docs` tự chuyển về `/docs/`). Không cần khởi động server Swagger riêng. [Runner local](../scripts/dev.py) kiểm hai cổng, khởi động/xác minh PostgreSQL local bằng guard có sẵn, build [Go localdev](../cmd/localdev/main.go), chờ health backend rồi mở Vite ở mode server. Cấu hình được runner đặt cố định: backend8080, hai Origin cố định `http://127.0.0.1:5174` (FE) và `http://127.0.0.1:8080` (Swagger). Không cần chạy terminal backend riêng, không `go test`, không tự dừng sau20phút. Một tiến trình lỗi thì tiến trình còn lại cũng được dừng; cổng bị chiếm thì báo lỗi, không tự kill hoặc nhảy cổng.
 
-Ctrl+C dừng cả FE/BE và dọn **DB ngẫu nhiên `auth_dev_*` vừa tạo của đúng lượt chạy**, không DROP/FORCE DB có sẵn, không reset DB gốc. Đây là dữ liệu local giả theo lượt chạy, **chưa persistence cho môi trường dev lâu dài**: khởi động lại tạo dữ liệu ban đầu; mất điện/kill9 có thể để lại DB cần đối soát, không tự quét/xóa. Container/volume local được giữ. Không đọc `.env` thật hoặc `DATABASE_URL`, không dùng Neon; guard xác minh Docker/PG18/owner/system-ID trước DDL. Nâng đến schema head M2 trên DB mới và tạo ba tài khoản tổng hợp ban đầu; không migrate toàn33bảng. Nghiệp vụ tạo tài khoản trên UI dùng API và cấu hình Gmail backend.
+Ctrl+C dừng cả FE/BE và dọn **DB ngẫu nhiên `auth_dev_*` vừa tạo của đúng lượt chạy**, không DROP/FORCE DB có sẵn, không reset DB gốc. Đây là dữ liệu local giả theo lượt chạy, **chưa persistence cho môi trường dev lâu dài**: khởi động lại tạo dữ liệu ban đầu; mất điện/kill9 có thể để lại DB cần đối soát, không tự quét/xóa. Container/volume local được giữ. Không đọc `.env` thật hoặc `DATABASE_URL`, không dùng Neon; guard xác minh Docker/PG18/owner/system-ID trước DDL. Nâng đến schema head hiện hành trên DB mới và tạo năm tài khoản tổng hợp cùng danh mục kỹ năng mẫu. Nghiệp vụ tạo tài khoản trên UI dùng API và cấu hình Gmail backend.
 
-Ba tài khoản local: `quan1652005@gmail.com` (HR), `quan1652005+limited@gmail.com` (buộc đổi) và `quan1652005+admin@gmail.com` (Admin thường), mật khẩu ban đầu `12345678`; chỉ hash bcrypt được lưu trong DB local, không gửi email khi seed. Màn server hiện tên/mã local từ DB. Mật khẩu đã đổi chỉ tồn tại trong DB riêng của lượt chạy; khởi động lại runner tạo lại dữ liệu ban đầu. Từ DATN-34, Admin có thể tạo tài khoản qua UI thật, thao tác này gửi email theo cấu hình Gmail của backend.
+Tài khoản local gồm `quan1652005@gmail.com` (HR), `quan1652005+limited@gmail.com` (buộc đổi), `quan1652005+admin@gmail.com` (Admin thường), `director@example.invalid` (Giám đốc) và `employee@example.invalid` (nhân viên), mật khẩu ban đầu `12345678`; chỉ hash bcrypt được lưu trong DB local, không gửi email khi seed. Danh sách/mã và dữ liệu mẫu tại [tài khoản demo](../docs/api/demo-accounts.md). Mật khẩu đã đổi chỉ tồn tại trong DB riêng của lượt chạy; khởi động lại runner tạo lại dữ liệu ban đầu. Từ DATN-34, Admin có thể tạo tài khoản qua UI thật, thao tác này gửi email theo cấu hình Gmail của backend.
 
 Chỉ xem prototype, không cần backend/Docker:
 

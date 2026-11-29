@@ -14,6 +14,9 @@ export function canReadCatalogs(principal: Principal) {
 export function canManageCatalogs(principal: Principal) {
   return !principal.must_change_password && principal.system_roles.includes("HR")
 }
+export function canManageSkillCatalogs(principal: Principal) {
+  return !principal.must_change_password && principal.system_roles.includes("DIRECTOR")
+}
 export function serverHome(principal: Principal) {
   return principal.must_change_password
     ? "/change-password"

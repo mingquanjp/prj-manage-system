@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -54,11 +55,12 @@ func recoverAuth(next http.Handler) http.Handler {
 }
 
 func writeAuthSessionError(w http.ResponseWriter, r *http.Request, err error) {
+	abortCanceledRequest(r, err)
 	status, code, message := http.StatusInternalServerError, "INTERNAL_ERROR", "Đã xảy ra lỗi khi xác thực."
 	switch {
 	case errors.Is(err, auth.ErrUnauthenticated):
 		status, code, message = http.StatusUnauthorized, "UNAUTHENTICATED", "Phiên đăng nhập không còn hợp lệ."
-	case errors.Is(err, auth.ErrUnavailable):
+	case errors.Is(err, auth.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
 		status, code, message = http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Dịch vụ xác thực tạm thời không khả dụng."
 	}
 	requestID := middleware.GetReqID(r.Context())

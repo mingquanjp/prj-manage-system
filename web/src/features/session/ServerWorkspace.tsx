@@ -7,6 +7,7 @@ import {
   canManageAccounts,
   canReviewServerProfiles,
   canManageCatalogs,
+  canManageSkillCatalogs,
   canReadCatalogs,
   catalogKindAt,
   serverHome,
@@ -16,7 +17,9 @@ import { ServerProfileReviews } from "../profiles/ServerProfileReviews"
 import { ServerPersonalProfile } from "../profiles/ServerPersonalProfile"
 import { ServerAccounts } from "../accounts/ServerAccounts"
 import { ServerCatalogs } from "../organization/ServerCatalogs"
-import { useState } from "react"
+import { ServerSkillCatalogs } from "../skill-catalog/ServerSkillCatalogs"
+import { skillCatalogKindAt } from "../skill-catalog/skill-catalog-location"
+import { useState, type ReactNode } from "react"
 import { ServerNotificationMenu } from "../notifications/ServerNotificationMenu"
 
 export function ServerWorkspace({
@@ -35,6 +38,13 @@ export function ServerWorkspace({
   const refreshNotifications = () => setNotificationVersion((version) => version + 1)
   const home = serverHome(principal)
   const kind = catalogKindAt(location.pathname)
+  const skillKind = skillCatalogKindAt(location.pathname)
+  let skillMenuClass = "filter-chip"
+  let skillMenuCurrent: "page" | undefined
+  if (skillKind) {
+    skillMenuClass += " filter-active"
+    skillMenuCurrent = "page"
+  }
   if (
     location.pathname === "/profile" &&
     (location.hash ||
@@ -60,8 +70,90 @@ export function ServerWorkspace({
   const denied =
     ((reviewsPage || personnelPage) && !canReviewServerProfiles(principal)) ||
     (!!kind && !canReadCatalogs(principal)) ||
+    (!!skillKind && !canManageSkillCatalogs(principal)) ||
     (accountsPage && !canManageAccounts(principal))
   const profilePage = location.pathname === "/profile"
+  let content: ReactNode
+  if (skillKind && !denied) {
+    content = (
+      <ServerSkillCatalogs
+        key={`${principal.user_id}:${skillKind}:${location.search}`}
+        kind={skillKind}
+        session={session}
+        busy={busy}
+      />
+    )
+  } else if (personnelPage && !denied) {
+    content = (
+      <ServerAdministrativeProfiles
+        key={`${principal.user_id}:${location.pathname}:${location.search}`}
+        session={session}
+        busy={busy}
+      />
+    )
+  } else if (reviewsPage && !denied) {
+    content = (
+      <ServerProfileReviews
+        key={`${principal.user_id}:${location.pathname}:${location.search}`}
+        session={session}
+        busy={busy}
+        onMutation={refreshNotifications}
+      />
+    )
+  } else if (profilePage) {
+    content = (
+      <ServerPersonalProfile
+        principal={principal}
+        session={session}
+        busy={busy}
+        onMutation={refreshNotifications}
+      />
+    )
+  } else if (accountsPage && !denied) {
+    content = <ServerAccounts key={principal.user_id} session={session} busy={busy} />
+  } else if (kind && !denied) {
+    content = (
+      <ServerCatalogs
+        key={`${kind}:${location.search}`}
+        kind={kind}
+        canWrite={canManageCatalogs(principal)}
+        session={session}
+        busy={busy}
+      />
+    )
+  } else {
+    let title = "Chức năng chưa được kết nối"
+    let description = "Dữ liệu của chức năng này chưa được kết nối với hệ thống."
+    if (denied) {
+      title = "Bạn không có quyền truy cập"
+      if (skillKind)
+        description =
+          "Quản lý danh mục kỹ năng chỉ dành cho Giám đốc. Quyền được xác nhận từ máy chủ."
+      else if (reviewsPage || personnelPage)
+        description = "Quản lý hồ sơ nhân sự chỉ dành cho HR. Quyền được xác nhận từ máy chủ."
+      else if (accountsPage)
+        description =
+          "Quản lý tài khoản chỉ dành cho Quản trị viên. Quyền được xác nhận từ máy chủ."
+      else
+        description =
+          "Danh mục tổ chức chỉ dành cho HR hoặc Quản trị viên. Quyền được xác nhận từ máy chủ."
+    }
+    content = (
+      <section className="rounded-xl border border-border bg-white p-6">
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">{description}</p>
+        <p className="mt-5 text-sm">
+          Vai trò hệ thống:{" "}
+          {principal.system_roles
+            .map((role) => ({ ADMIN: "Quản trị viên", HR: "HR", DIRECTOR: "Giám đốc" })[role])
+            .join(", ") || "Nhân viên"}
+        </p>
+        <Button asChild variant="outline" className="mt-5">
+          <Link to={home}>Về màn chính</Link>
+        </Button>
+      </section>
+    )
+  }
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-5 py-4">
@@ -130,6 +222,15 @@ export function ServerWorkspace({
               Danh mục tổ chức
             </Link>
           )}
+          {canManageSkillCatalogs(principal) && (
+            <Link
+              className={skillMenuClass}
+              aria-current={skillMenuCurrent}
+              to="/skill-catalogs/skills"
+            >
+              Danh mục kỹ năng
+            </Link>
+          )}
           {canManageAccounts(principal) && (
             <Link
               className={`filter-chip ${accountsPage ? "filter-active" : ""}`}
@@ -151,61 +252,7 @@ export function ServerWorkspace({
               Đang kiểm tra với máy chủ…
             </p>
           )}
-          {personnelPage && !denied ? (
-            <ServerAdministrativeProfiles
-              key={`${principal.user_id}:${location.pathname}:${location.search}`}
-              session={session}
-              busy={busy}
-            />
-          ) : reviewsPage && !denied ? (
-            <ServerProfileReviews
-              key={`${principal.user_id}:${location.pathname}:${location.search}`}
-              session={session}
-              busy={busy}
-              onMutation={refreshNotifications}
-            />
-          ) : profilePage ? (
-            <ServerPersonalProfile
-              principal={principal}
-              session={session}
-              busy={busy}
-              onMutation={refreshNotifications}
-            />
-          ) : accountsPage && !denied ? (
-            <ServerAccounts key={principal.user_id} session={session} busy={busy} />
-          ) : kind && !denied ? (
-            <ServerCatalogs
-              key={`${kind}:${location.search}`}
-              kind={kind}
-              canWrite={canManageCatalogs(principal)}
-              session={session}
-              busy={busy}
-            />
-          ) : (
-            <section className="rounded-xl border border-border bg-white p-6">
-              <h1 className="text-2xl font-semibold">
-                {denied ? "Bạn không có quyền truy cập" : "Chức năng chưa được kết nối"}
-              </h1>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                {denied
-                  ? reviewsPage || personnelPage
-                    ? "Quản lý hồ sơ nhân sự chỉ dành cho HR. Quyền được xác nhận từ máy chủ."
-                    : accountsPage
-                      ? "Quản lý tài khoản chỉ dành cho Quản trị viên. Quyền được xác nhận từ máy chủ."
-                      : "Danh mục tổ chức chỉ dành cho HR hoặc Quản trị viên. Quyền được xác nhận từ máy chủ."
-                  : "Dữ liệu của chức năng này chưa được kết nối với hệ thống."}
-              </p>
-              <p className="mt-5 text-sm">
-                Vai trò hệ thống:{" "}
-                {principal.system_roles
-                  .map((role) => ({ ADMIN: "Quản trị viên", HR: "HR", DIRECTOR: "Giám đốc" })[role])
-                  .join(", ") || "Nhân viên"}
-              </p>
-              <Button asChild variant="outline" className="mt-5">
-                <Link to={home}>Về màn chính</Link>
-              </Button>
-            </section>
-          )}
+          {content}
         </main>
       </div>
     </div>
