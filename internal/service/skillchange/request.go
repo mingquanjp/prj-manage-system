@@ -24,6 +24,9 @@ var (
 	ErrForbidden              = errors.New("skillchange: forbidden")
 	ErrNotFound               = errors.New("skillchange: not found")
 	ErrStale                  = errors.New("skillchange: stale data")
+	ErrStaleRequest           = errors.New("skillchange: stale request")
+	ErrAlreadyResolved        = errors.New("skillchange: request already resolved")
+	ErrTargetInactive         = errors.New("skillchange: target employee inactive")
 	ErrPendingExists          = errors.New("skillchange: pending request exists")
 	ErrKeyReused              = errors.New("skillchange: idempotency conflict")
 	ErrKeyExpired             = errors.New("skillchange: idempotency key expired")
@@ -137,10 +140,12 @@ type DetailQuery struct {
 func (q OfficialQuery) Offset() int64 { return (q.Page - 1) * int64(q.PageSize) }
 func (q ListQuery) Offset() int64     { return (q.Page - 1) * int64(q.PageSize) }
 
-// Repository kiểm lại quyền/linkage hiện hành; Submit ghi request/key/thông báo
-// cùng transaction và chỉ trả thành công khi DB xác nhận commit.
+// Repository kiểm quyền/linkage trong snapshot đọc; mutation kiểm lại dưới khóa.
+// Submit và quyết định ghi cùng thông báo trong một transaction, chỉ trả thành công sau commit xác nhận.
 type Repository interface {
 	Submit(context.Context, SubmitCommand) (Detail, error)
+	Approve(context.Context, DecisionInput) (Detail, error)
+	Reject(context.Context, DecisionInput) (Detail, error)
 	Official(context.Context, OfficialQuery) (OfficialPage, error)
 	List(context.Context, ListQuery) (Page, error)
 	Read(context.Context, DetailQuery) (Detail, error)

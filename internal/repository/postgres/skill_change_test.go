@@ -57,3 +57,23 @@ func TestSkillChangeConstraintMappingAndTimeout(t *testing.T) {
 		t.Fatal("cancel bị giả thành mất phiên")
 	}
 }
+
+func TestSkillChangeDecisionTimeoutAndCancellation(t *testing.T) {
+	r, err := NewSkillChangeRepository(catalogDeadlineDB{}, time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := sk.DecisionInput{ActorID: 1, RequestID: 2, ExpectedVersion: 1, Reason: "Lý do"}
+	for _, decide := range []func(context.Context, sk.DecisionInput) (sk.Detail, error){r.Approve, r.Reject} {
+		d, err := decide(t.Context(), in)
+		if !errors.Is(err, sk.ErrUnavailable) || !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, sk.ErrCommitUnknown) || d.RequestID != 0 {
+			t.Fatal("timeout trước transaction không phải commit chưa rõ hoặc thành công")
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		d, err = decide(ctx, in)
+		if !errors.Is(err, context.Canceled) || errors.Is(err, sk.ErrUnauthenticated) || errors.Is(err, sk.ErrCommitUnknown) || d.RequestID != 0 {
+			t.Fatal("request hủy trước transaction bị sai phân loại")
+		}
+	}
+}
