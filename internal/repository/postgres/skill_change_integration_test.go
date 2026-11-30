@@ -172,6 +172,82 @@ func TestSkillChangeLegacyPositionSubmitListDetail(t *testing.T) {
 	}
 }
 
+func TestSkillChangeNewSubmissionYearsBoundaries(t *testing.T) {
+	f, employee, _, skill := skillChangeFixture(t)
+	s := skillChangeService(t, f.DB.Conn)
+	for i, years := range []string{"60.1", "61", "99.1", "999.9"} {
+		in := skillChangeInput(employee, skill.ID, i+1)
+		in.Proposed.Years = pcText(years)
+		_, err := s.Submit(t.Context(), in)
+		skillChangeError(t, err, sk.ErrValidation)
+		skillChangeNoWrites(t, f)
+	}
+	in := skillChangeInput(employee, skill.ID, 5)
+	in.Proposed.Years = pcText("60")
+	d, err := s.Submit(t.Context(), in)
+	authdb.Require(t, "nhận tối đa 60 năm", err)
+	if d.Proposed.Years == nil || *d.Proposed.Years != "60.0" || d.Current != nil {
+		t.Fatal("giới hạn năm hoặc pending sai")
+	}
+}
+
+func TestSkillChangeHistoricalYearsReadReplayAndApprove(t *testing.T) {
+	f, employee, director, skill := skillChangeFixture(t)
+	s := skillChangeService(t, f.DB.Conn)
+	in := skillChangeInput(employee, skill.ID, 1)
+	in.Proposed.Years = pcText("999.9")
+	cmd, err := sk.PrepareSubmit(in)
+	authdb.Require(t, "hash payload lịch sử", err)
+	proposed, err := sk.EncodeStoredValues(&cmd.Input.Proposed)
+	authdb.Require(t, "snapshot lịch sử", err)
+	// Fixture mô phỏng đề nghị và key đã lưu trước giới hạn mới; không dùng đường submit mới.
+	var id int
+	authdb.Require(t, "đề nghị lịch sử", f.DB.Conn.QueryRow(t.Context(), `INSERT INTO employee_skill_change_requests(employee_id,skill_id,operation,before_values,proposed_values,explanation,requested_by)
+ VALUES ($1,$2,'ADD',NULL,$3::jsonb,$4,$5) RETURNING request_id`, employee.EmployeeID, skill.ID, proposed, in.Explanation, employee.UserID).Scan(&id))
+	pcExec(t, f, `WITH stamp AS (SELECT clock_timestamp() AS at)
+ INSERT INTO idempotency_records(actor_id,operation,idempotency_key,request_hash,result_reference,created_at,expires_at)
+ SELECT $1,$2,$3,$4,jsonb_build_object('schema_version',1,'request_id',$5::integer,'result_code','CREATED'),at,at+interval '24 hours' FROM stamp`, employee.UserID, sk.SubmitOperation, in.Key, cmd.Hash[:], id)
+	historical, err := s.Read(t.Context(), sk.DetailQuery{ActorID: employee.UserID, RequestID: id})
+	authdb.Require(t, "đọc năm lịch sử", err)
+	if historical.RequestID != id || historical.Proposed.Years == nil || *historical.Proposed.Years != "999.9" {
+		t.Fatal("đọc làm đổi năm lịch sử")
+	}
+	replay, err := s.Submit(t.Context(), in)
+	authdb.Require(t, "replay năm lịch sử", err)
+	if !reflect.DeepEqual(replay, historical) {
+		t.Fatal("replay làm đổi đề nghị lịch sử")
+	}
+	page, err := s.List(t.Context(), sk.ListQuery{ActorID: employee.UserID})
+	authdb.Require(t, "list năm lịch sử", err)
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].RequestID != id {
+		t.Fatal("list mất đề nghị lịch sử")
+	}
+	d, err := s.Approve(t.Context(), skillDecisionInput(director.UserID, id))
+	authdb.Require(t, "approve đề nghị đã lưu", err)
+	if d.Current == nil || d.Current.Years == nil || *d.Current.Years != "999.9" {
+		t.Fatal("approve cắt năm của đề nghị lịch sử")
+	}
+	replayed, err := s.Submit(t.Context(), in)
+	authdb.Require(t, "replay terminal lịch sử", err)
+	if replayed.Status != "APPROVED" || replayed.RequestID != id || catalogCount(t, f, `SELECT count(*) FROM notifications`) != 1 || catalogCount(t, f, `SELECT count(*) FROM idempotency_records`) != 1 {
+		t.Fatal("replay nhân tác động hoặc mất terminal")
+	}
+	official, err := s.Official(t.Context(), sk.OfficialQuery{ActorID: employee.UserID, EmployeeID: employee.EmployeeID})
+	authdb.Require(t, "đọc official lịch sử", err)
+	if len(official.Items) != 1 || *official.Items[0].Values.Years != "999.9" {
+		t.Fatal("official lịch sử bị cắt")
+	}
+	update := skillChangeInput(employee, skill.ID, 2)
+	update.Before = &official.Items[0].Values
+	update.Proposed = official.Items[0].Values
+	update.Proposed.Years = pcText("60")
+	d, err = s.Submit(t.Context(), update)
+	authdb.Require(t, "đổi năm mới từ before lịch sử", err)
+	if d.Before == nil || *d.Before.Years != "999.9" || *d.Proposed.Years != "60.0" || d.Current == nil || *d.Current.Years != "999.9" {
+		t.Fatal("đề nghị mới sửa hoặc cắt snapshot/official lịch sử")
+	}
+}
+
 func TestSkillChangeLegacyNoteUpdateTerminalReplay(t *testing.T) {
 	f, a, director, skill := skillChangeFixture(t)
 	s := skillChangeService(t, f.DB.Conn)

@@ -190,7 +190,7 @@ export function SkillRequestForm({
                     <input
                       type="number"
                       min="0"
-                      max="999.9"
+                      max="60"
                       step="0.1"
                       className="field mt-2 w-full"
                       value={years}

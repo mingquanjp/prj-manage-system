@@ -2,6 +2,26 @@
 
 ## Hiện trạng
 
+### Brief DATN-58 / MSK-T09 — Năng lực và đề nghị kỹ năng cá nhân
+
+Giới hạn năm đề nghị mới theo chốt30/11 là0–60, tối đa một chữ số thập phân; NULL khác0, không tự làm tròn. Parser vẫn đọc số năm lịch sử, before và đề nghị đã lưu theo contract; không sửa dữ liệu cũ. Rà validation tên/mức/văn bản, giữ giới hạn và ngoại lệ legacy đã duyệt; không tự đặt độ dài tối thiểu cho nội dung hay suy mức từ số năm.
+
+Nhân viên xem năng lực chính thức, gửi đề nghị bổ sung/điều chỉnh và đọc lịch sử tại `/skills`. Nguồn áp dụng: [proposal MSK mục 6.2/6.4/7](../docs/proposals/backend-manual-skills.md#6-contract-hành-vi), [OpenAPI MSK](../docs/api/manual-skills.openapi.json) và FR-017/023, phần văn bản của FR-024. Dữ liệu chờ xét duyệt được trình bày riêng, không thay năng lực chính thức.
+
+Form đặt hướng dẫn bốn mức thu gọn ngay dưới lựa chọn mức đề nghị; dùng nhãn “Năng lực hiện tại” và “Minh chứng tham khảo (không bắt buộc)” cùng gợi ý mô tả công việc, kết quả hoặc đường dẫn. Phạm vi vẫn chỉ nhận văn bản, không liên kết dự án/task. Điều chỉnh bố trí/câu chữ giữ nguyên cấu trúc payload; giới hạn năm áp dụng theo đoạn bên dưới. Kiểm lại sau chỉnh form và giới hạn năm: `pnpm check` bản ghép đạt 280 tests frontend/model, 15 harness tests và lint/format/typecheck/build; tự review và review độc lập không có finding mới. Chưa kiểm lại browser sau điều chỉnh này; bằng chứng browser bên dưới thuộc bố trí trước đó.
+
+Màn server dùng `ServerPersonalSkills`, form/detail và resource trong `src/features/skills/`. Phân trang năng lực độc lập với lịch sử trên URL; picker tải đủ danh mục và lookup official theo kỹ năng trước khi dựng before. Form giữ snapshot và nháp trong cùng phiên; năm giữ kiểu chuỗi/null, note không sửa giữ nguyên dữ liệu legacy. Kết quả gửi chưa rõ khóa gửi lại và hướng dẫn GET lịch sử/chi tiết để đối soát. Dữ liệu, nháp và GET bị dọn khi phiên/quyền không còn hiệu lực; không lưu payload/key vào localStorage hoặc URL.
+
+Tiêu chí nghiệm thu: adapter/resource tests và `pnpm check`; browser với PostgreSQL test cho gửi ADD/UPDATE, lịch sử/detail/reload, lookup ngoài trang, năm/null/note legacy, stale/pending/kết quả chưa rõ, deep link/phiên và focus/responsive 375 px. Không nối CV/tệp/căn cứ task, bổ sung/rút pending hoặc sửa official trực tiếp.
+
+#### Phần dùng chung và cách kiểm hai ticket
+
+`skill-requests-api.ts` và `ServerSkillRequestDetails.tsx` là adapter/DTO và phần trình bày dùng chung cho self/review; DATN-58 bàn giao nguồn chung, DATN-59 tái sử dụng. Resource và trạng thái nháp của hai vai tách riêng. Menu lấy quyền từ principal server; giữ home/login/cổng đổi mật khẩu hiện hành, không dùng dữ liệu demo khi API lỗi. Không thêm dependency, migration hoặc endpoint sản phẩm.
+
+Tại `web/`, chạy `pnpm check`; tại gốc chạy bộ contract/harness và `git diff --check` theo [runbook DATN-58/59](../scripts/authdb/README.md). Runbook giữ lệnh dựng backend/FE, tài khoản tổng hợp, fixture, fault có kiểm soát, cách dọn và ma trận kết quả theo từng tầng.
+
+Kiểm tự động ngày 30/11/2026: `pnpm check` bản ghép đạt 280 tests frontend/model, bản riêng DATN-58 đạt 265 và DATN-59 đạt 259; mỗi bản đạt 15 harness tests cùng lint/format/typecheck/build. Bộ 48 tests contract/harness và diff check đạt. Build còn cảnh báo chunk hơn 500kB. Review nguồn độc lập không còn finding P1/P2 tại mốc này; kết quả review và tests adapter không thay bằng chứng browser/PostgreSQL. Các ca browser đã kiểm, ca còn thiếu và cleanup được ghi riêng trong runbook, không suy hoàn thành ticket từ số lượng tests.
+
 ### Brief DATN-53 / MSK-T04 — UI danh mục kỹ năng server
 
 Nối `/skill-catalogs/categories` và `/skill-catalogs/skills` cho Giám đốc từ principal server, dùng tám API DATN-52 và visual/primitives hiện có. Nguồn: proposal MSK mục6.2/6.4/7, canonical danh mục và FR-016. Giữ home/login/limited; không mở `/skills`, dashboard, sửa năng lực hoặc action chưa có API. Form giữ before đã đọc, tải đủ trang nhóm, xử lý stale/tham chiếu và đối soát GET sau lưu chưa rõ; mất quyền dọn ngay dữ liệu/nháp dù me lỗi. Tiêu chí: adapter/resource tests, pnpm check, browser PostgreSQL thật CRUD/reload/stale/reference/quyền/focus375px và review.

@@ -1,5 +1,7 @@
 # Phê duyệt cập nhật kỹ năng
 
+**Chốt tiếp nối 30/11/2026 — số năm kinh nghiệm:** đề nghị mới nhận từ 0 đến 60 năm, tối đa một chữ số thập phân; để trống là chưa cung cấp, 0 là chưa có kinh nghiệm. Không làm tròn hoặc ép giá trị về trần. Giữ nguyên dữ liệu lịch sử, snapshot trước thay đổi, đề nghị cũ và replay hợp lệ của key cũ; không chạy cập nhật hàng loạt. Đây là giới hạn nhập, không phải ngưỡng tự suy mức hay điều kiện đủ để công nhận kỹ năng. Contract và cách giữ tương thích tại [proposal MSK mục 6](../../docs/proposals/backend-manual-skills.md#6-contract-hành-vi).
+
 **Chốt tiếp nối 27/10/2026 — đề nghị kỹ năng của nhân viên:** luồng hiện tại chỉ bổ sung hoặc điều chỉnh; suy ADD khi chưa có official, UPDATE khi đã có, không cho chọn loại hoặc gửi đề nghị gỡ. Không thêm quyền gỡ trực tiếp cho Giám đốc/HR. Giá trị REMOVE và mô tả xử lý bản ghi cũ được giữ để tương thích thiết kế/lịch sử, không là chức năng tạo đề nghị mới. Không đổi cấu trúc DB; việc thu hồi kỹ năng ngoài luồng này chưa triển khai. Chốt này ưu tiên các mô tả ADD/UPDATE/REMOVE cũ đúng phần thao tác của nhân viên.
 
 **Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là thiết kế DB, chưa triển khai DDL/migration hoặc backend nghiệp vụ; tiến độ frontend mô phỏng xem [sổ công việc](../../web/README.md#sổ-công-việc).
@@ -34,7 +36,7 @@ Kỹ năng trích xuất từ CV chỉ là dữ liệu đề xuất. Trước kh
 
 ## 3. Tiêu chí đối chiếu
 
-Màn xét duyệt hiển thị mã nhân viên, vị trí nghề nghiệp, ngày gửi; so trước/đề nghị, hướng dẫn của mức đề nghị và lịch sử quyết định cùng người/kỹ năng. Căn cứ công việc cần để lộ phần đóng góp/liên hệ với kỹ năng và tình trạng nộp/nghiệm thu trước khi mở chi tiết. Yêu cầu công việc không ghi kỹ năng đề nghị thì nhắc đối chiếu giải trình, không tự loại. Ý kiến chuyên môn có thể ghi trước khi chọn chấp thuận/từ chối. Không thêm dữ liệu liên hệ riêng tư, quyền dự án hay ngưỡng ký tự/năm/số task. Trong bản mô phỏng, lịch sử chỉ bao gồm dữ liệu có trong phiên.
+Màn xét duyệt hiển thị mã nhân viên, vị trí nghề nghiệp, ngày gửi; so trước/đề nghị, hướng dẫn của mức đề nghị và lịch sử quyết định cùng người/kỹ năng. Căn cứ công việc cần để lộ phần đóng góp/liên hệ với kỹ năng và tình trạng nộp/nghiệm thu trước khi mở chi tiết. Yêu cầu công việc không ghi kỹ năng đề nghị thì nhắc đối chiếu giải trình, không tự loại. Ý kiến chuyên môn có thể ghi trước khi chọn chấp thuận/từ chối. Không thêm dữ liệu liên hệ riêng tư, quyền dự án hay ngưỡng ký tự/năm/số task để tự suy mức hoặc xác nhận đủ minh chứng. Giới hạn nhập theo contract không thay đánh giá của người duyệt. Trong bản mô phỏng, lịch sử chỉ bao gồm dữ liệu có trong phiên.
 
 Người duyệt xem xét ba điểm:
 

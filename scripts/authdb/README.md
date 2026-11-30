@@ -1,5 +1,180 @@
 # PostgreSQL test cho auth — DATN-6 / AUTH-T05
 
+## DATN-58/59 / MSK-T09–10 — Browser UI kỹ năng trên PostgreSQL test
+
+Nguồn: [proposal MSK mục 6–7](../../docs/proposals/backend-manual-skills.md#6-contract-hành-vi), [canonical MSK](../../docs/api/manual-skills.openapi.json) và [harness opt-in](../../cmd/server/skill_request_ui_demo_test.go). Harness dùng composition root/API/service/adapter PostgreSQL thật, không gửi Gmail. Đây là cách kiểm riêng; `pnpm dev` không bật marker hoặc signal fault này.
+
+### Chạy hai terminal
+
+Chỉ chạy một lượt DB/browser tại một thời điểm. Docker phải sẵn sàng; runner tại checkout gốc giữ state test sở hữu. `manage.py check` phải xác nhận PG18, DB/user/owner/system-ID đúng và DB gốc có `public_tables=0`; dừng khi guard từ chối, không thay URL bằng DATABASE_URL/Neon hoặc đọc/in credential trong state. Harness tự tạo/migrate/seed một DB case và tự dọn sau khi kết thúc.
+
+Lệnh tái hiện cấu hình lượt ngày 30/11/2026: backend và FE dùng bản ghép có cả `/skills` và `/skill-reviews`. Source Go của bản ghép và hai worktree khớp nhau. Port 5175 được chọn vì `pnpm dev` của người dùng đang giữ 5174/8080; giữ nguyên các process đó.
+
+```sh
+# Terminal 1: checkout giữ state runner
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+SKILL_UI_TEST_PORT=5175 GOCACHE=/private/tmp/ai-staffing-DATN-58-harness-go-cache python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-58-59-ui-check/ai-staffing test -tags=integration,profileuidemo ./cmd/server -run '^TestSkillRequestUIDemoServer$' -count=1 -timeout=55m -v
+
+# Terminal 2: FE bản ghép, sau khi terminal 1 báo ready
+cd /Users/quanjp/.codex/worktrees/datn-58-59-ui-check/ai-staffing/web
+VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5175 --strictPort
+```
+
+Mở `http://127.0.0.1:5175/login`. Bản riêng DATN-58 chỉ có self UI, bản riêng DATN-59 chỉ có review UI; dùng bản ghép để kiểm xuyên hai vai. Dependency FE dùng pnpm/lockfile theo [web README](../../web/README.md), không thêm package để chạy harness.
+
+Sau khi cả hai UI và harness đã có trong cùng checkout `main`, chạy tại checkout đó với cặp lệnh sau. Mặc định là FE5174 → backend18080, Origin chính xác `http://127.0.0.1:5174`; không dùng backend8080 cho lượt này.
+
+```sh
+# Terminal 1: gốc checkout main đang giữ state runner
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-58-harness-go-cache python3 scripts/authdb/manage.py run -- go test -tags=integration,profileuidemo ./cmd/server -run '^TestSkillRequestUIDemoServer$' -count=1 -timeout=55m -v
+
+# Terminal 2: web/ của cùng checkout main
+cd web
+VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Nếu cần 5175, đặt `SKILL_UI_TEST_PORT=5175` cho terminal 1 và đổi `--port 5175` ở terminal 2 cùng lúc. Harness chỉ hỗ trợ hai Origin cố định này; cấu hình production không đổi.
+
+### Fixture để kiểm bằng tay
+
+Mọi tài khoản dưới đây là dữ liệu tổng hợp, dùng mật khẩu `12345678`. ID luôn lấy lại từ dòng ready của lượt đang chạy; bảng này mô tả DB case mới chưa có thao tác browser.
+
+| Email | user_id / employee_id | Mục đích |
+|---|---|---|
+| `employee@example.invalid` | 101 / 1001 | Official, gửi đề nghị và lịch sử self |
+| `director@example.invalid` | 102 / 1002 | Duyệt và kiểm không tự duyệt |
+| `director2@example.invalid` | 103 / 1003 | Người duyệt thứ hai, cạnh tranh hai tab |
+| `hr@example.invalid` | 104 / 1004 | HR không có quyền review kỹ năng |
+| `admin@example.invalid` | 105 / 1005 | Admin không có quyền review kỹ năng |
+| `limited@example.invalid` | 106 / 1006 | Bắt buộc đổi mật khẩu |
+| `inactive@example.invalid` | 107 / 1007 | Target ngừng hoạt động sau khi gửi; không dùng để login |
+
+Danh mục có 125 kỹ năng. Self có 23 official và 30 đề nghị trong lịch sử để kiểm nhiều trang. Skill1 là BASIC/năm NULL, skill2 là BASIC/`0.0`. Skill122 `Y99 - Chọn kỹ năng ngoài trang 100` chưa có official, dùng kiểm picker tải đủ danh mục. Skill125 `Z99 - Ghi chú nguyên bản cuối trang` có note hơn 2000 code point và padding Unicode; chỉ đổi mức/năm phải giữ nguyên raw note. Official ban đầu là fixture SQL được ghi rõ trong test; request và quyết định lịch sử đều đi qua service/repository thật.
+
+| request_id | skill_id | Target và trạng thái ban đầu |
+|---|---|---|
+| 1 | 1 | Employee, PENDING UPDATE |
+| 2 | 23 | Employee, APPROVED |
+| 3 | 24 | Employee, REJECTED |
+| 4 | 25 | Director tự gửi, PENDING; Director không được tự quyết định |
+| 5 | 26 | Target1007 INACTIVE, PENDING; approve bị chặn, reject vẫn được |
+| 6 | 27 | Employee, PENDING; đối chiếu stale |
+| 7 | 28 | Employee, PENDING; cạnh tranh quyết định hai tab |
+| 8 | 29 | Employee, PENDING; mất phản hồi quyết định |
+| 9 | 30 | Employee, PENDING; lỗi ghi PG |
+| 10 | 31 | Employee, PENDING; version cũ |
+
+Mở self tại `/skills` và review tại `/skill-reviews`; thêm `?request_id=7` để mở request tương ứng theo quyền hiện hành. Request11–32 là lịch sử REJECTED tổng hợp để kiểm phân trang.
+
+### Fault và signal trong harness
+
+Nhập đúng nguyên văn marker vào **Giải trình** khi employee1001 gửi, hoặc **Lý do** khi Director quyết định. Dùng kỹ năng/request mới còn phù hợp với ca kiểm; marker không thay validation/quyền/idempotency của API.
+
+| Marker | Tác động thật trong test |
+|---|---|
+| `MSK_UI_DB` | Trigger khi ghi request phát PG SQLSTATE57014; transaction phải rollback và API trả503. |
+| `MSK_UI_LOST` | Handler chạy thật; chỉ sau201/200 mới đóng socket. Browser phải khóa gửi lại và dùng GET đối soát. |
+| `MSK_UI_STALE` | Writer fixture đổi official ngay trước handler để kiểm STALE_DATA; không phải API sửa official của sản phẩm. Reject vẫn không đòi before khớp. |
+| `MSK_UI_VERSION` | Chỉ cho quyết định: writer tăng version của request PENDING trước handler để kiểm STALE_REQUEST; không giả có API bổ sung pending. |
+
+Lấy PID của binary test từ dòng `Skill request UI ready`, không dùng PID của Vite, `go test` hoặc runner Python. Gửi signal bằng `kill -USR2 <PID>`, thay `<PID>` bằng PID vừa đọc:
+
+- `SIGUSR2`: bỏ/khôi phục DIRECTOR của user102; khi mất quyền, `/api/auth/me` trả503 để kiểm UI xóa dữ liệu đặc quyền ngay sau403.
+- `SIGHUP`: bật/tắt `must_change_password` của user102; khi limited, `/api/auth/me` cũng trả503. Gửi lại cùng signal để phục hồi trước ca tiếp theo.
+- `SIGQUIT`: bật/tắt ACTIVE của employee1001 để kiểm401 và dọn dữ liệu theo phiên. Target1007 vẫn INACTIVE riêng, không bị signal này đổi.
+- `SIGUSR1`: kết thúc lượt. Chờ test đối soát actor/request/notification/idempotency rồi cleanup DB case và báo PASS; sau đó Ctrl+C Vite, chạy lại `manage.py check` tại checkout giữ state. Không dùng kill9 hoặc dọn DB/container/volume bằng tay để thay cleanup.
+
+Hạn tự dừng của harness là50phút. Signal quyền/limited tác động `/api/auth/me` toàn harness; khôi phục chúng trước khi chuyển tài khoản. Sau mỗi lượt, fixture bị dọn; không coi dữ liệu đó là dữ liệu ứng dụng hằng ngày.
+
+### Kết quả kiểm và phạm vi bàn giao — 30/11/2026
+
+Source kiểm từ `main edfb47d` (PR #74), macOS arm64, Go1.27.4, Node24.15.0/pnpm11.19.0 và PostgreSQL18 test sở hữu. Browser dùng Chrome qua extension trên FE5175 → backend18080; toàn bộ dữ liệu là fixture tổng hợp. Không dùng HTTP giả để xác nhận lưu DB.
+
+| Phạm vi | Kết quả thực chạy |
+|---|---|
+| FE bản ghép | `pnpm check` đạt280 tests FE/model và15 harness tests; lint/format/typecheck/build đạt. Build còn cảnh báo chunk hơn500kB. |
+| FE từng ticket | DATN-58 đạt265 tests FE/model; DATN-59 đạt259; mỗi bản đạt15 harness tests và các cổng FE. Source dùng chung và các file feature được đối chiếu khớp bản ghép. |
+| Contract/harness | Bộ48 tests MSK/PCA/OAP/auth/harness, `node scripts/check-harness.mjs` (555 nguồn) và `git diff --check` đạt. |
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` đạt; tagged vet và compile harness đạt. Compile `-run '^$'` không thay kiểm PG/browser. |
+| Regression PostgreSQL | Bốn package đạt tuần tự: migrations31.702s / repository101.946s / HTTP11.261s / server35.041s; gồm auth/OAP/PCA/MSK. |
+| Review | Tự review và hai reviewer độc lập kiểm self/shared API, review/navigation, nghiệp vụ và convention. Finding focus picker→form, cảnh báo version bị GET chồng xóa và trạng thái GET khi mở lại cùng ID đã sửa, có regression; focus/version được kiểm lại browser. README lặp brief được thay bằng brief đúng58/59. Không còn finding P1/P2 từ review nguồn ở mốc bàn giao. |
+
+Lệnh Go tại gốc source kiểm (dùng `GOCACHE=/private/tmp/ai-staffing-DATN-58-harness-go-cache`):
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+go vet -tags=integration,profileuidemo ./cmd/server
+go test -tags=integration,profileuidemo ./cmd/server -run '^$' -count=1
+```
+
+Lệnh regression PG đã chạy tại checkout gốc giữ state runner, sau khi lượt browser trước đã dừng. Không chạy suite DB đồng thời với harness:
+
+```sh
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-58-harness-go-cache python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-58-59-ui-check/ai-staffing test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+```
+
+Tại `web/` chạy `pnpm check`. Kiểm tĩnh tại gốc:
+
+```sh
+node --test scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+#### Giới hạn số năm và rà validation
+
+Theo chốt30/11, đề nghị mới nhận0–60 năm, tối đa một chữ số thập phân; NULL khác0, không làm tròn hoặc ép về trần. Form server và prototype dùng cùng giới hạn. Snapshot before, dữ liệu đọc, request đã lưu và replay key hợp lệ vẫn giữ miền lịch sử; không chạy migration hoặc cập nhật dữ liệu cũ. Backend kiểm trần sau tra key và trước ghi mới, giữ hash/replay24h, quyền và transaction hiện hành.
+
+Rà thêm tên nhóm/kỹ năng (trim Unicode1–100, nhóm bắt buộc, unique), bốn mức, giải trình/lý do bắt buộc1–2000, note/minh chứng/ý kiến tùy chọn và ngoại lệ raw note cũ. Không thêm ngưỡng độ dài để tự xác nhận chất lượng căn cứ, bắt buộc URL/task hoặc suy mức từ năm; phần đánh giá thuộc người duyệt. Workflow, proposal, SQL plan và canonical được đồng bộ; miền schema lịch sử không phải trần nhập mới.
+
+Các regression mới: `TestNewSubmissionYearsBoundsAndHistoricalBefore`, `TestSkillChangeNewSubmissionYearsBoundaries`, `TestSkillChangeHistoricalYearsReadReplayAndApprove`, `TestSkillChangeHTTPYearsLimitKeepsHistoricalBefore`. PostgreSQL thật chứng minh mới60→60.0,60.1/61/999.9 bị chặn không ghi, before/current999.9 giữ nguyên, key cũ replay trước/sau approve và điều chỉnh mới từ before cũ xuống60. FE kiểm giới hạn và parser đọc lịch sử, prototype kiểm submit mới/approve cũ; focused17 tests đạt sau sửa thông báo lỗi prototype.
+
+Go vet/unit/build, bộ48 contract tests, harness/diff và các cổng FE/PG trong bảng trên đạt sau sửa. Cleanup guard `TestAuthRepositoryRootRemainsEmpty` đạt0.545s sau regression. Tự review và review độc lập không còn finding mới; điểm thông báo lỗi prototype nêu trần lưu trữ đã sửa/kiểm lại. Chưa kiểm lại browser sau đổi vị trí rubric/câu chữ và trần60; ma trận browser bên dưới thuộc lượt trước các điều chỉnh này. Lệnh tái hiện dùng source hiện tại của cùng worktree, cần khởi động lại backend để nạp Go mới.
+
+#### Ma trận browser + PostgreSQL
+
+Các ca dưới đây được quan sát trực tiếp qua UI; kết quả PG cuối lượt kiểm actor/recipient/terminal/idempotency riêng. Số unit tests không được cộng thành số luồng E2E.
+
+| Ca | Kết quả quan sát |
+|---|---|
+| Official và lookup ngoài trang | Official có hơn20 mục; NULL hiển thị “Chưa cung cấp”, `0.0` giữ riêng. Picker đọc125 kỹ năng; khi official đang trang1 vẫn chọn được skill125 ở cuối danh mục và dựng đúng before. Skill122 ngoài100 mục đầu được đọc là chưa có official. |
+| ADD, UPDATE và reload | ADD skill122 tạo request33 PENDING. UPDATE skill125 tạo request35 với before nămNULL/proposed`0.0`; reload deep link khôi phục PENDING, current vẫnNULL trước quyết định. |
+| Năm và note legacy | Nhập1.25 bị chặn, focus thông báo lỗi; nhập0 gửi chuỗi`0.0`. Note2005 code point gồm padding Unicode giữ nguyên khi chỉ đổi năm, qua before/proposed/current sau approve và reload. |
+| Pending trùng và stale submit | Gửi tiếp skill122 bị báo đang có đề nghị chờ, không báo success. UPDATE skill2 dùng markerSTALE bị chặn và yêu cầu đọc lại nền. Không tự đổi key/gửi lại. |
+| Mất phản hồi submit | Skill32 markerLOST đóng socket sau commit thật; form khóa gửi lại và hướng dẫn GET đối soát. Tải lịch sử thủ công tìm thấy request34 PENDING. |
+| Self history/deep link | FilterREJECTED, trang2 hiện23 đề nghị tổng; mở request3, reload đọc đúng lý do/người xử lý. Đóng giữ filter/page trên URL; phân trang official độc lập. |
+| Approve/reject và dữ liệu hiện hành | Request35 được approve có reason/opinion ghi nguồn; terminal/current`0.0` và raw note giữ nguyên sau reload. Request5 targetINACTIVE bị chặn approve nhưng reject thành công. Request6 markerSTALE bị chặn approve; reject giữ nền fixture mới sau reload. |
+| Không tự duyệt | Request4 do Director gửi không có action approve/reject; không mở quyền từ deep link. |
+| Version và hai tab | Request10 markerVERSION giữ cảnh báo sau GET mới. Request7 được tab1 approve; tab2 giữ snapshot cũ thử reject, nhận conflict và tải terminalAPPROVED, không đổi lý do/người xử lý của tab1. |
+| Lỗi PG và mất phản hồi decision | Request9 markerDB báo chưa rõ, không báo thành công; GET thủ công vẫnPENDING/chưa có official. Request8 markerLOST khóa action; GET đối soát raAPPROVED/current. Không tự replay. |
+| Review filter/page/history | Hàng chờ mặc địnhPENDING; lọc mọi trạng thái+employee1001+skill28 chỉ ra request7. Đóng detail giữ bộ lọc; mở lịch sử cùng người/kỹ năng đọc được terminal. Hàng chờ mọi trạng thái page_size10 chuyển trang2 với tổng34 lúc kiểm. |
+| Mất DIRECTOR/limited + me503 | Đang có nháp, signal bỏDIRECTOR hoặc bậtlimited rồi confirm: list/detail/draft bị xóa, chỉ còn màn chưa thể xác nhận phiên; me503 không khôi phục quyền/dữ liệu. Sau phục hồi, form mới trống. |
+| Role và phiên | Admin-only/HR mở review bị từ chối, không có menu; HR vẫn landing tổ chức. Limited DIRECTOR+ADMIN vào cả hai URL vẫn cổng đổi mật khẩu, không đổi credential. Admin mở self request33 không đọc được nội dung employee. Thu hồi phiên employee khi có nháp rồi submit vềlogin; Back không khôi phục dữ liệu. Logout Director/employee và Back vẫnlogin. |
+| Focus/nháp/mobile | Picker→form focus vào mức, Tab ở trong dialog; form→detail sau submit focus trong detail. Đóng review từ nút mở trả focus đúng `Xem #10`. Escape mở xác nhận bỏ nháp; tiếp tục giữ nội dung và bỏ nháp không quyết định. Chuyển tab cùng phiên giữ nháp self. Viewport375×812: document375, form/dialog343; không tràn trang, đã reset viewport sau kiểm. |
+
+#### Đối soát và cleanup
+
+Lượt browser cuối chạy source bản ghép, kết thúc graceful bằng `SIGUSR1`: `TestSkillRequestUIDemoServer` PASS865.125s. Đối soát35requests (6PENDING/4APPROVED/25REJECTED),98notifications và35keys; actor/recipient đúng fixture, notification terminal duy nhất và không có ghi dở của faultDB. Bộ đếm fault:2lostResponses,2staleWrites,1versionWrites. Counter chỉ xác nhận fault đã chạy, không thay quan sát UI trong bảng.
+
+Một DB case từ lượt bị gián đoạn trước đó làm guard cleanup ban đầu không đạt. Quân cho phép dọn đúng case; owner test và0connection được xác minh lại trước khi xóa, không FORCE hoặc đụng DB khác. Sau lượt browser cuối, `manage.py check` xác nhận PG18 đúng owner/system-ID và DB gốc0bảng; cleanup guard đạt0.972s, không còn DB case bỏ lại:
+
+```sh
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-58-harness-go-cache python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-58-59-ui-check/ai-staffing test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=30s
+```
+
+Vite5175 và harness18080 đã dừng; giữ nguyên các process/localdev5174/8080 có sẵn của người dùng.
+
+#### Giới hạn và đầu ra tiếp nhận
+
+DATN-58/59 bàn giao self F2 và Director F3 trong phạm vi văn bản, không tự chuyển Jira Done; hoàn tất workflow sau merge/bàn giao. DATN-60/T11 tiếp nhận map type/resource kỹ năng trên khung thông báo: chuông hiện báo chưa tải được thông báo kỹ năng trong lượt này; không nhận notifications UI đã đạt từ35/98 row fixture. Log lượt kiểm vẫn có lỗi từ vùng thông báo chưa nối và GET hồ sơ bị hủy; không nhận toàn ứng dụng “log sạch”.
+
+Bảo vệ Unicode, body byte, response cũ/abort và mọi tổ hợp lỗi được kiểm bổ sung ở adapter/resource tests và HTTP/PG DATN-57; không gọi toàn bộ boundary này là đã thao tác browser. Viewport giả lập không thay thiết bị vật lý. FaultDB là trigger có kiểm soát; lost-response là đóng socket sau commit, không đại diện mọi outage/mạng. Chưa kiểm Neon/HTTPS/deploy/pentest, CV/task/tệp, bổ sung/rút pending hoặc mọi tổ hợp vai/trình duyệt. FR-024/026 vẫn Partial đúng phần văn bản; không nhận toàn bộ FR từ hai UI này.
 
 ## DATN-52 / MSK-T03 — API danh mục kỹ năng
 

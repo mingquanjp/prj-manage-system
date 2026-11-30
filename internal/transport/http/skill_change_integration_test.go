@@ -243,6 +243,56 @@ func TestSkillChangeHTTPNoChangesDoesNotWrite(t *testing.T) {
 	}
 }
 
+func TestSkillChangeHTTPYearsLimitKeepsHistoricalBefore(t *testing.T) {
+	f, self, director, skill := skillHTTPFixture(t)
+	h := skillPGHTTPRouter(t, f, f.DB.Conn, 5*time.Second)
+	pcaHTTPExec(t, f, `INSERT INTO employee_skills(employee_id,skill_id,proficiency_level,years_experience,approved_by,approved_at) VALUES ($1,$2,'BASIC',999.9,$3,clock_timestamp())`, self.EmployeeID, skill, director.UserID)
+	official := pcaHTTPCall(t, h, self, "GET", skillHTTPOfficialPath(self), "", 0, 200, "")
+	var page struct {
+		Items []struct {
+			Values sk.Values `json:"values"`
+		} `json:"items"`
+	}
+	authdb.Require(t, "đọc before năm lịch sử", json.Unmarshal(official.Body.Bytes(), &page))
+	if len(page.Items) != 1 || page.Items[0].Values.Years == nil || *page.Items[0].Values.Years != "999.9" {
+		t.Fatal("GET không giữ năm lịch sử")
+	}
+	before := page.Items[0].Values
+	for i, years := range []string{"60.1", "61", "999.9", "1.25", "-1", "60"} {
+		payload := struct {
+			SkillID     int       `json:"skill_id"`
+			Before      sk.Values `json:"expected_before_values"`
+			Proposed    sk.Values `json:"proposed_values"`
+			Explanation string    `json:"explanation"`
+		}{skill, before, sk.Values{Level: "ADVANCED", Years: &years}, "Giải trình tổng hợp"}
+		body, err := json.Marshal(payload)
+		authdb.Require(t, "payload giới hạn năm", err)
+		if years == "60" {
+			w := pcaHTTPCall(t, h, self, "POST", skillHTTPSubmitPath(self), string(body), i+1, 201, "")
+			var detail struct {
+				Before   sk.Values `json:"before_values"`
+				Proposed sk.Values `json:"proposed_values"`
+				Current  sk.Values `json:"current_values"`
+			}
+			authdb.Require(t, "detail giới hạn năm", json.Unmarshal(w.Body.Bytes(), &detail))
+			if detail.Before.Years == nil || *detail.Before.Years != "999.9" || detail.Proposed.Years == nil || *detail.Proposed.Years != "60.0" || detail.Current.Years == nil || *detail.Current.Years != "999.9" {
+				t.Fatal("POST không giữ before/current lịch sử hoặc canonical60")
+			}
+		} else {
+			pcaHTTPCall(t, h, self, "POST", skillHTTPSubmitPath(self), string(body), i+1, 400, "VALIDATION_ERROR")
+			for _, table := range []string{"employee_skill_change_requests", "idempotency_records", "notifications", "audit_events"} {
+				if pcaHTTPCount(t, f, "SELECT count(*) FROM public."+table) != 0 {
+					t.Fatal("năm không hợp lệ tạo tác động")
+				}
+			}
+		}
+		after := pcaHTTPCall(t, h, self, "GET", skillHTTPOfficialPath(self), "", 0, 200, "")
+		if after.Body.String() != official.Body.String() {
+			t.Fatal("submit làm đổi official lịch sử")
+		}
+	}
+}
+
 func TestSkillChangeHTTPConflictAndLegacyValues(t *testing.T) {
 	f, self, director, skill := skillHTTPFixture(t)
 	h := skillPGHTTPRouter(t, f, f.DB.Conn, 5*time.Second)

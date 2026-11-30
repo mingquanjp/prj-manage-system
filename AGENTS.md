@@ -40,4 +40,4 @@
 - Bàn giao: đã sửa, check thực chạy/kết quả, chưa kiểm tra, điểm mở và bước kế tiếp. Không gọi mock là API/transaction thật.
 
 ## Commit attribution
-- Chỉ commit khi người dùng yêu cầu; ghi Co-Authored-By với danh tính agent được môi trường cung cấp, không giả danh người dùng hoặc bịa danh tính.
+- Chỉ commit khi người dùng yêu cầu; giữ tác giả Git được cấu hình của repo, không tự đặt hoặc giả danh danh tính. Theo chốt của người dùng ngày 30/11/2026, không thêm trailer Co-Authored-By vào commit.

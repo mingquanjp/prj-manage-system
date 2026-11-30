@@ -14,6 +14,7 @@ import {
 } from "./server-navigation"
 import { ServerAdministrativeProfiles } from "../profiles/ServerAdministrativeProfiles"
 import { ServerProfileReviews } from "../profiles/ServerProfileReviews"
+import { ServerPersonalSkills } from "../skills/ServerPersonalSkills"
 import { ServerPersonalProfile } from "../profiles/ServerPersonalProfile"
 import { ServerAccounts } from "../accounts/ServerAccounts"
 import { ServerCatalogs } from "../organization/ServerCatalogs"
@@ -72,9 +73,25 @@ export function ServerWorkspace({
     (!!kind && !canReadCatalogs(principal)) ||
     (!!skillKind && !canManageSkillCatalogs(principal)) ||
     (accountsPage && !canManageAccounts(principal))
+  const personalSkillsPage = location.pathname === "/skills"
+  let personalSkillsClass = "filter-chip"
+  let personalSkillsCurrent: "page" | undefined
+  if (personalSkillsPage) {
+    personalSkillsClass += " filter-active"
+    personalSkillsCurrent = "page"
+  }
   const profilePage = location.pathname === "/profile"
   let content: ReactNode
-  if (skillKind && !denied) {
+  if (personalSkillsPage) {
+    content = (
+      <ServerPersonalSkills
+        key={principal.user_id}
+        session={session}
+        busy={busy}
+        onMutation={refreshNotifications}
+      />
+    )
+  } else if (skillKind && !denied) {
     content = (
       <ServerSkillCatalogs
         key={`${principal.user_id}:${skillKind}:${location.search}`}
@@ -194,6 +211,9 @@ export function ServerWorkspace({
             to="/profile"
           >
             Hồ sơ của tôi
+          </Link>
+          <Link to="/skills" className={personalSkillsClass} aria-current={personalSkillsCurrent}>
+            Kỹ năng của tôi
           </Link>
           {canReviewServerProfiles(principal) && (
             <Link

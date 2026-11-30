@@ -244,6 +244,9 @@ func (r *SkillChangeRepository) Submit(ctx context.Context, cmd sk.SubmitCommand
 		}
 		return replay, nil
 	}
+	if err = sk.ValidateNewSubmission(in); err != nil {
+		return result, err
+	}
 	if err = lockSkillCatalog(ctx, tx, in.SkillID); err != nil {
 		return result, err
 	}
