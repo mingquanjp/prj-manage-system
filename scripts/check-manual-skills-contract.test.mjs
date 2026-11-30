@@ -72,8 +72,12 @@ test('absence, years decimal và terminal giữ ranh giới trước/đề ngh�
   assert.ok(schemas.Submit.properties.expected_before_values.oneOf.some(v => v.type === 'null'))
   const years = schemas.ProposedValues.properties.years_experience.oneOf[0]
   const pattern = new RegExp(years.pattern)
-  for (const value of ['0','0.0','999.9']) assert.ok(pattern.test(value))
+  for (const value of ['0','0.0','60','60.0','999.9']) assert.ok(pattern.test(value))
   for (const value of ['-1','1000','1.23','1e1']) assert.ok(!pattern.test(value))
+  const newSubmission = new RegExp(years['x-new-submission-pattern'])
+  for (const value of ['0','0.0','59.9','60','60.0']) assert.ok(newSubmission.test(value))
+  for (const value of ['60.1','61','999.9','-1','01','1.23','1e1']) assert.ok(!newSubmission.test(value))
+  assert.ok(new RegExp(schemas.Values.properties.years_experience.oneOf[0].pattern).test('999.9'))
   assert.equal(schemas.Values.properties.note.oneOf[0].maxLength, undefined)
   assert.ok(schemas.Decision.required.includes('reason'))
   assert.ok(schemas.Decision.required.includes('expected_request_version'))

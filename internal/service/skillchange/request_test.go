@@ -136,6 +136,29 @@ func TestPrepareSubmitBounds(t *testing.T) {
 		t.Fatal("giải trình bắt buộc")
 	}
 }
+func TestNewSubmissionYearsBoundsAndHistoricalBefore(t *testing.T) {
+	for _, years := range []string{"0", "0.0", "59.9", "60", "60.0", "60.1", "61", "99.1", "999.9"} {
+		in := input()
+		in.Before = &Values{Level: "BASIC", Years: text("999.9")}
+		in.Proposed.Level = "ADVANCED"
+		in.Proposed.Years = text(years)
+		cmd, err := PrepareSubmit(in)
+		if err != nil {
+			t.Fatal("không chuẩn hóa được snapshot lịch sử")
+		}
+		want := years == "0" || years == "0.0" || years == "59.9" || years == "60" || years == "60.0"
+		if (ValidateNewSubmission(cmd.Input) == nil) != want {
+			t.Fatalf("giới hạn 60 năm sai với %s", years)
+		}
+		if *cmd.Input.Before.Years != "999.9" {
+			t.Fatal("snapshot lịch sử bị sửa")
+		}
+	}
+	cmd, err := PrepareSubmit(input())
+	if err != nil || ValidateNewSubmission(cmd.Input) != nil {
+		t.Fatal("NULL phải được nhận riêng với zero")
+	}
+}
 func TestStoredValuesAndTerminalLegacyProjection(t *testing.T) {
 	raw := strings.Repeat("raw ", 600)
 	v := Values{"EXPERT", text("999.9"), &raw}

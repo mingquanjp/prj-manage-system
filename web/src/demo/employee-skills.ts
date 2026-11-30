@@ -131,7 +131,7 @@ function normalizeValues(value: SkillValues | null): SkillValues {
       value.years > 999.9 ||
       Math.abs(value.years * 10 - Math.round(value.years * 10)) > 0.000001)
   )
-    throw new Error("Số năm từ 0 đến 999,9, tối đa một chữ số thập phân; có thể để trống.")
+    throw new Error("Số năm phải không âm, tối đa một chữ số thập phân; có thể để trống.")
   return { level: value.level, years: value.years, note: value.note.trim() }
 }
 export function submitSkillRequest(
@@ -163,6 +163,8 @@ export function submitSkillRequest(
   if ((input.operation === "ADD" && before) || (input.operation !== "ADD" && !before))
     throw new Error("Loại đề nghị không phù hợp với kỹ năng hiện có.")
   const proposed = normalizeValues(input.proposed)
+  if (proposed.years !== null && proposed.years > 60)
+    throw new Error("Số năm từ 0 đến 60, tối đa một chữ số thập phân; có thể để trống.")
   if (sameSkillValues(before, proposed)) throw new Error("Chưa có thông tin năng lực thay đổi.")
   const evidence = captureEvidence(input, work, tasks, actorId)
   return {

@@ -4363,7 +4363,8 @@
             "oneOf": [
               {
                 "type": "string",
-                "pattern": "^(0|[1-9][0-9]{0,2})\\.[0-9]$"
+                "pattern": "^(0|[1-9][0-9]{0,2})\\.[0-9]$",
+                "description": "Giá trị đọc và snapshot before giữ nguyên lịch sử 0.0..999.9; không dùng giới hạn lưu trữ này làm giới hạn nhập đề nghị mới."
               },
               {
                 "type": "null"
@@ -4406,7 +4407,8 @@
               {
                 "type": "string",
                 "pattern": "^(0|[1-9][0-9]{0,2})(\\.[0-9])?$",
-                "description": "0..999.9, tối đa một chữ số thập phân; server canonical thành một chữ số, không làm tròn."
+                "description": "Đề nghị mới: 0..60 năm, tối đa một chữ số thập phân; server canonical thành một chữ số, không làm tròn. Mẫu cấu trúc giữ 0..999.9 để replay payload của key cũ: chỉ replay hợp lệ trong 24 giờ mới được trả kết quả đã lưu; không tạo đề nghị mới vượt 60. Trần mới được kiểm sau tra key, trước ghi mới. Không sửa giá trị lịch sử.",
+                "x-new-submission-pattern": "^(([0-9]|[1-5][0-9])(\\.[0-9])?|60(\\.0)?)$"
               },
               {
                 "type": "null"

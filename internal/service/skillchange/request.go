@@ -236,6 +236,7 @@ func cloneText(s *string) *string {
 }
 
 var yearsPattern = regexp.MustCompile(`^(0|[1-9][0-9]{0,2})(\.[0-9])?$`)
+var submissionYearsPattern = regexp.MustCompile(`^([0-9]|[1-5][0-9])\.[0-9]$|^60\.0$`)
 var keyPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 func normalizeValues(v Values) (Values, error) {
@@ -284,8 +285,9 @@ func normalizeOptional(s *string) (*string, error) {
 	return &v, nil
 }
 
-// PrepareSubmit chuẩn hóa một payload có kiểu trước hash. Ngoại lệ note chỉ áp
-// khi raw proposed.note bằng before.note; repository vẫn phải so before dưới khóa.
+// PrepareSubmit chuẩn hóa một payload có kiểu trước hash, kể cả payload lịch sử
+// để tra replay. Repository gọi ValidateNewSubmission sau khi không tìm thấy key cũ.
+// Ngoại lệ note chỉ áp khi raw proposed.note bằng before.note; before vẫn phải so dưới khóa.
 func PrepareSubmit(in SubmitInput) (SubmitCommand, error) {
 	if !validID(in.ActorID) {
 		return SubmitCommand{}, ErrUnauthenticated
@@ -336,6 +338,15 @@ func PrepareSubmit(in SubmitInput) (SubmitCommand, error) {
 		return SubmitCommand{}, ErrValidation
 	}
 	return SubmitCommand{in, sha256.Sum256(encoded)}, nil
+}
+
+// ValidateNewSubmission kiểm giới hạn nghiệp vụ cho payload đã được PrepareSubmit
+// chuẩn hóa. Chỉ dùng khi tạo đề nghị mới, không áp lên dữ liệu đọc hoặc replay cũ.
+func ValidateNewSubmission(in SubmitInput) error {
+	if in.Proposed.Years != nil && !submissionYearsPattern.MatchString(*in.Proposed.Years) {
+		return ErrValidation
+	}
+	return nil
 }
 func validatePaging(page int64, size int) (int64, int, error) {
 	if page == 0 {

@@ -72,13 +72,36 @@ test("pending không đổi official; kiểm tra loại, giá trị, một pendi
   assert.throws(() => submit({ ...input, operation: "ADD" }), /Loại đề nghị/)
   for (const level of [0, 5, 1.5])
     assert.throws(() => submit({ ...input, proposed: { level, years: null, note: "" } }), /bốn mức/)
-  for (const years of [-1, 1000, 0.25, NaN])
-    assert.throws(() => submit({ ...input, proposed: { level: 4, years, note: "" } }), /Số năm/)
+  for (const years of [-1, 60.1, 61, 999.9, 1000, 0.25, NaN])
+    assert.throws(
+      () => submit({ ...input, proposed: { level: 4, years, note: "" } }),
+      /Số năm (phải không âm|từ 0 đến 60)/,
+    )
   assert.equal(
     submit({ ...input, proposed: { level: 4, years: null, note: "" } }).requests[0].proposed?.years,
     null,
   )
   assert.deepEqual(state, before)
+})
+
+test("demo nhận tối đa 60 năm khi gửi mới nhưng giữ đề nghị lịch sử khi duyệt", () => {
+  const { state, input, submit, decision } = fixture()
+  const pending = submit({ ...input, proposed: { ...input.proposed!, years: 60 } })
+  assert.equal(pending.requests[0].proposed?.years, 60)
+  // Fixture mô phỏng đề nghị đã lưu trước trần mới; không đi qua submit mới để tạo 999.9.
+  const historical = structuredClone(pending)
+  historical.requests[0].proposed!.years = 999.9
+  const approved = resolveSkillRequest(
+    historical,
+    state.profileState.profiles,
+    "ha",
+    decision,
+    "new",
+    at,
+  )
+  assert.equal(officialValues(approved, "dung", "React")?.years, 999.9)
+  assert.equal(historical.requests[0].status, "PENDING")
+  assert.equal(historical.requests[0].proposed?.years, 999.9)
 })
 
 test("chấp thuận ghi official và quyết định cùng state; HR, tự duyệt, inactive và lý do trống bị chặn", () => {
