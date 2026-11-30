@@ -57,7 +57,7 @@ UI tiếng Anh là giao diện gốc của Swagger; hướng dẫn và mô tả 
 
 Swagger dev có nhóm **Danh mục kỹ năng** tại `/docs/skill-catalog.openapi.json`, lọc tám operation nhóm kỹ năng/kỹ năng từ canonical MSK khi dependency đã lắp. Mọi phiên thường được GET để chọn; chỉ Giám đốc được POST/PATCH/DELETE. Production không mở nhóm tài liệu này.
 
-Đăng nhập Giám đốc, lấy CSRF từ phiên hiện hành, tạo nhóm rồi tạo kỹ năng thuộc nhóm. Trước PATCH/DELETE, đọc tên và category_id hiện hành để gửi đúng `expected_before`. No-op không sinh audit; stale hoặc còn tham chiếu trả409. Các API năng lực/đề nghị kỹ năng chưa được công bố. Lệnh, kết quả HTTP/PG và giới hạn ở [runbook DATN-52](../../scripts/authdb/README.md#datn-52--msk-t03--api-danh-mục-kỹ-năng).
+Đăng nhập Giám đốc, lấy CSRF từ phiên hiện hành, tạo nhóm rồi tạo kỹ năng thuộc nhóm. Trước PATCH/DELETE, đọc tên và category_id hiện hành để gửi đúng `expected_before`. No-op không sinh audit; stale hoặc còn tham chiếu trả409. Sáu API năng lực/đề nghị kỹ năng được công bố riêng tại nhóm DATN-57 bên dưới. Lệnh, kết quả HTTP/PG và giới hạn ở [runbook DATN-52](../../scripts/authdb/README.md#datn-52--msk-t03--api-danh-mục-kỹ-năng).
 
 ## DATN-47 — ba API HR hồ sơ hành chính
 
@@ -198,3 +198,11 @@ Go httptest/HTTP+PostgreSQL test, inventory router và test bootstrap VM đạt 
 Nhóm Swagger **Thông báo hồ sơ và kỹ năng** dùng hai API chính chủ hiện có: GET danh sách và POST đánh dấu đã đọc. Canonical PCA giữ sáu loại sự kiện và hai resource tương ứng; không thêm endpoint hoặc quyền xem đề nghị từ thao tác read.
 
 Dữ liệu kỹ năng cần được tạo bởi luồng gửi/duyệt khi các luồng đó được nối. Fixture trong [runbook DATN-54](../../scripts/authdb/README.md#datn-54--msk-t05--thông-báo-kỹ-năng) chỉ kiểm đọc/read trên PostgreSQL test, không nhận là luồng gửi/duyệt hoặc UI thông báo đã hoàn thành.
+
+## DATN-57 — sáu API năng lực và đề nghị kỹ năng
+
+Swagger dev có nhóm **Năng lực và đề nghị kỹ năng** tại `/docs/skill-change.openapi.json` khi dependency đã lắp. Sáu operation lấy từ canonical MSK; nhóm danh mục giữ nguyên. Production không mở tài liệu.
+
+Đăng nhập nhân viên, lấy CSRF hiện hành, đọc official theo employee_id của mình và gửi ADD/UPDATE với `Idempotency-Key` UUIDv4 chữ thường. Dùng GET list/detail `scope=self` để đối soát; pending chưa thay official. Giám đốc dùng `scope=review`, đọc version rồi approve/reject với lý do; không tự duyệt. Sau lỗi `COMMIT_OUTCOME_UNKNOWN`, GET đối soát trước thao tác mới, không tự gửi lại.
+
+Lệnh, kết quả HTTP/PostgreSQL và giới hạn tại [runbook DATN-57](../../scripts/authdb/README.md#datn-57--msk-t08--sáu-api-năng-lực-và-đề-nghị-kỹ-năng). UI gửi/xét duyệt chưa thuộc đầu ra này.

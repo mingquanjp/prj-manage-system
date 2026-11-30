@@ -2461,7 +2461,7 @@
         "operationId": "readSelfSkills",
         "summary": "Năng lực chính thức chính chủ",
         "description": "ID là employee_id; người khác/missing cùng404, kể cả Admin/Director. Không pending. Sort skill name/idASC. Khi có skill_id, page=1/page_size=20 cho lookup trước mở form, total0/1 và item cùng snapshot; absence chỉ suy từ lookup này, không từ trang official đang hiển thị.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-required-role": "NORMAL",
         "security": [
           {
@@ -2704,7 +2704,7 @@
         "operationId": "submitSkillChange",
         "summary": "Gửi đề nghị kỹ năng chính chủ",
         "description": "Server suy ADD/UPDATE từ before sau so official; MANUAL. Một pending/người/kỹ năng. Key trước stale/pending, chỉ sau commit201; no-op400, không NO_CHANGE/APPROVED giả.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-required-role": "NORMAL",
         "security": [
           {
@@ -3058,7 +3058,7 @@
         "operationId": "listSkillChanges",
         "summary": "Lịch sử self hoặc hàng chờ Director",
         "description": "scope=self mặc định; scope=review cần DIRECTOR. Sort requested_at/idDESC. current permission/active recheck; list không giải trình hoặc private profile.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-required-role": "NORMAL",
         "security": [
           {
@@ -3275,7 +3275,7 @@
         "operationId": "readSkillChange",
         "summary": "Chi tiết self hoặc Director",
         "description": "scope=self mặc định; review chỉ DIRECTOR; người khác/missing404. before/proposed là giá trị đã gửi, current đọc hiện hành; không raw JSONB.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-required-role": "NORMAL",
         "security": [
           {
@@ -3512,7 +3512,7 @@
         "operationId": "approveSkillChange",
         "summary": "Chấp thuận đề nghị",
         "description": "Không tự duyệt, kể cả role tổ hợp. PENDING trước version. Cả hai cần reason; expert_opinion chỉ ghi nguồn/nội dung ý kiến ngoài, không giả chữ ký. So before toàn bộ values/absence; official+terminal+notification nguyên tử.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-required-role": "DIRECTOR",
         "security": [
           {
@@ -3862,7 +3862,7 @@
         "operationId": "rejectSkillChange",
         "summary": "Từ chối đề nghị",
         "description": "Không tự duyệt, kể cả role tổ hợp. PENDING trước version. Cả hai cần reason; expert_opinion chỉ ghi nguồn/nội dung ý kiến ngoài, không giả chữ ký. Giữ official, không cần before còn khớp hoặc targetemployeeACTIVE; vẫn kiểm version/quyền.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-required-role": "DIRECTOR",
         "security": [
           {

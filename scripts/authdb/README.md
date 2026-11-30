@@ -1409,3 +1409,83 @@ Kết quả ngày 29/11/2026: macOS arm64, Go 1.27.4; runner xác minh PostgreSQ
 Tự review và sub-agent review độc lập không còn finding chặn về nghiệp vụ, code hoặc convention. Góp ý mô tả snapshot đọc/khóa mutation và phạm vi bằng chứng trong runbook đã được chỉnh. Review không thay kết quả runtime ở các test nêu trên.
 
 Đây là bằng chứng service/PostgreSQL; chưa có HTTP/UI năng lực và đề nghị kỹ năng hoặc browser mới. Sáu operation official/request vẫn planned, Swagger giữ nguyên. Note terminal tại DATN-55 trước đây dùng fixture; DATN-56 bổ sung approve thật trong test nêu trên. Commit mất phản hồi dùng wrapper sau commit PG thật, không mô phỏng mọi outage vật lý. Bất biến terminal được kiểm qua ports, không tuyên bố cấm DBA sửa SQL. Không mở CV/task/tệp, tự duyệt, REMOVE, direct edit official, email, HTTPS/Neon/deploy.
+
+## DATN-57 / MSK-T08 — sáu API năng lực và đề nghị kỹ năng
+
+Sáu API official/submit/list/detail/approve/reject nối `skillchange.Service` và adapter PostgreSQL từ DATN-55/56. Actor lấy từ phiên; handler không query DB. Nguồn HTTP: [canonical MSK](../../docs/api/manual-skills.openapi.json), quyền/semantics tại [proposal mục 6](../../docs/proposals/backend-manual-skills.md#6-contract-hành-vi). Tám API danh mục giữ nguyên; nhóm Swagger dev năng lực tại `/docs/skill-change.openapi.json` chỉ mở khi dependency có mặt.
+
+- Official chỉ chính chủ, bao gồm lookup `skill_id` cùng snapshot; list/detail nhận scope self/review. Director không được đọc official của người khác qua URL employee; HR/Admin không bypass review.
+- Submit trả201, kể cả replay hợp lệ sau terminal. Approve/reject trả200 sau commit xác nhận. Không auto retry mutation; `503 COMMIT_OUTCOME_UNKNOWN` cần GET đối soát, không đồng nghĩa rollback.
+- JSON strict64KiB thực đọc; key submit UUIDv4 chữ thường; query allowlist riêng từng route. Giữ8KiB của auth/OAP/catalog và64KiB PCA. DTO giữ decimal string/null, note legacy nguyên vẹn, không mở hồ sơ hành chính hoặc credential. Response nghiệp vụ no-store, không cấp cookie.
+
+### Chạy lại
+
+Tại worktree DATN-57 (có thể bỏ GOCACHE nếu môi trường cho phép cache mặc định):
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache go vet ./...
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache go test ./... -count=1
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache go build ./...
+node --test scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs scripts/check-swagger.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+Runner state ở checkout chính; chạy tuần tự từ `/Users/quanjp/Projects/ai-staffing`:
+
+```sh
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-57 test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-57 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=30s
+python3 scripts/authdb/manage.py check
+```
+
+Không copy state/credential giữa worktree hoặc dùng DATABASE_URL/.env/Neon thay runner. Fixture dùng dữ liệu tổng hợp, DB case tự dọn. Các lỗi commit có kiểm soát không đại diện mọi lỗi mạng vật lý. Bằng chứng HTTP/PostgreSQL không thay browser; UI kỹ năng và xét duyệt thuộc task tiếp nhận.
+
+### Ma trận kiểm
+
+| Phạm vi | Test |
+| --- | --- |
+| Sáu route, pending/official, pending trùng, replay trước/sau terminal, DTO và phân trang | `TestSkillChangeHTTPSixRoutesPersistReplayAndDTO` |
+| Self/review/Director, Admin/HR không bypass, limited/locked/mất role, không self-decision | `TestSkillChangeHTTPRightsAndCurrentSession` |
+| Body thực65536/65537 không Content-Length, media/query/key/Unicode/duplicate key/Origin/CSRF | `TestSkillChangeHTTPStrictBoundaryAndProtection`, `TestSkillChangeHTTPDecisionBoundaryAndTargetRules` và unit `TestSkillChangeStrictSubmit`, `TestSkillChangeKeyRejectsNonHexBeforeService` |
+| No-op nguyên giá trị hoặc sau chuẩn hóa trả400 NO_CHANGES; official giữ nguyên, không tạo request/key/notification/audit | `TestSkillChangeHTTPNoChangesDoesNotWrite` |
+| Stale/key hết hạn; note legacy/vị trí legacy/NULL khác0 qua approve và replay | `TestSkillChangeHTTPConflictAndLegacyValues` |
+| Target inactive/locked/limited; approve stale rồi reject giữ official | `TestSkillChangeHTTPDecisionBoundaryAndTargetRules`, `TestSkillChangeHTTPApproveStaleRejectKeepsCurrent` |
+| Rollback notification, commit mất xác nhận của submit/approve/reject, GET đối soát không retry | `TestSkillChangeHTTPFaultAndUnknownCommit` |
+| DB chờ khóa quá hạn | `TestSkillChangeHTTPDatabaseTimeout` |
+| Composition root, login/CSRF thật, catalog → submit → approve → official | `TestSkillChangeApplicationComposition` |
+| Router đủ45 operation và health; Swagger canonical/dev/dependency | `TestSkillCatalogCompleteRouteInventory`, `TestSkillChangeSwaggerCanonicalSubset`, `TestSkillChangeSwaggerDependencyAndDevGate` |
+
+MSK-DB10/11 phần HTTP dùng auth/service/repository PostgreSQL thật. Writer SQL chỉ dựng official/role/status/time của fixture để tạo stale/permission/expired, không đại diện endpoint quản trị mới. Timeout dùng connection thứ hai giữ khóa và deadline, không sleep ngẫu nhiên. Commit unknown dùng wrapper sau commit PostgreSQL thật; không nhận wrapper là outage mạng vật lý. Regression transaction/races hai connection của MSK-T06/T07 nằm trong suite repository.
+
+### Kết quả và review
+
+Ngày29/11/2026, macOS arm64 / Go1.27.4 / Node24.15.0; PostgreSQL18 test được runner xác nhận owner `ai_staffing_test`, system-ID `7705732357505970219`. Các cổng Go vet/test/build và tagged vet HTTP/server đạt. Lượt unit cuối có đầy đủ tests transport mới; race focused transport/inventory đạt1.794s. Full integration chạy tuần tự đạt: migrations38.495s, repository109.054s, HTTP12.416s, server38.792s. Không skip hoặc dùng HTTP giả thay PG ở các ca integration. Contract/harness/Swagger58 tests đạt; harness kiểm kê537 nguồn và `git diff --check` đạt.
+
+Các lệnh bổ sung đã chạy tại worktree:
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache go vet -tags=integration ./internal/transport/http ./cmd/server
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache go test -race ./internal/transport/http -run '^TestSkillChange|^TestSkillCatalogCompleteRouteInventory' -count=1
+```
+
+Tự review và sub-agent review nghiệp vụ/code/convention đã xử lý finding regex UUID bị đổi nhầm khi đổi tên biến; regression ký tự ngoài hex kiểm chặn trước service. Bộ dựng key hết hạn giữ TTL đúng24h và test envelope dùng request-ID middleware. Lượt review nguồn cuối không còn finding cần xử lý; review không thay kiểm runtime. Không có browser mới tại ticket backend này; canonical/Swagger khớp14 MSK operation, inventory router45 operation nghiệp vụ cộng health.
+
+Cleanup `TestAuthRepositoryRootRemainsEmpty` đạt0.572s; guard sau suite xác nhận đúng cluster/owner và DB gốc0 bảng. Không chạy suite DB song song, không dùng DB localdev/Neon hoặc đưa secret/PII thật vào evidence. Chưa commit/push tại thời điểm bàn giao triển khai.
+
+### Kiểm bổ sung NO_CHANGES — 30/11/2026
+
+`TestSkillChangeHTTPNoChangesDoesNotWrite` đọc before qua GET official rồi gửi hai payload: giá trị giữ nguyên và giá trị tương đương sau chuẩn hóa năm/note. Cả hai trả `400 NO_CHANGES` qua HTTP/service thật, dùng PostgreSQL test cho phiên và official; không tạo request, idempotency record, notification hoặc audit. GET sau mỗi lần giữ nguyên toàn bộ official, gồm ID, người duyệt và thời điểm duyệt. Test không dùng stub trả sẵn `ErrNoChanges`.
+
+Mapping pending trùng nằm tại `TestSkillChangeHTTPSixRoutesPersistReplayAndDTO`; stale/key hết hạn/legacy tại `TestSkillChangeHTTPConflictAndLegacyValues`. Không gộp ca no-op vào test không thực hiện ca đó.
+
+Sau guard PG18 owner đạt, chạy tuần tự từ checkout có runner state:
+
+```sh
+GOCACHE=/private/tmp/ai-staffing-DATN-57-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-57 test -tags=integration -p 1 ./internal/transport/http ./cmd/server -run '^TestSkillChangeHTTP|^TestSkillChangeApplicationComposition$' -count=1 -timeout=3m
+```
+
+HTTP đạt 8.162s, composition đạt 1.249s. Go vet/test/build, tagged vet HTTP/server, 58 tests contract/harness/Swagger và diff check đạt. Lượt này chỉ thêm test/evidence; full suite migration/repository đã đạt ở trên được dùng lại, không ghi thành kết quả chạy mới.
+
+Cleanup `TestAuthRepositoryRootRemainsEmpty` đạt 0.575s; guard cuối xác nhận owner và DB gốc 0 bảng. Tự review test và mapping evidence không còn điểm P3 đã nêu.

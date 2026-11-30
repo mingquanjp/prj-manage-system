@@ -15,6 +15,7 @@ type AuthServices struct {
 	PasswordChange         passwordChangeUseCase
 	Catalogs               catalogUseCase
 	SkillCatalogs          skillCatalogUseCase
+	SkillChanges           skillChangeUseCase
 	Profiles               profileUseCase
 	Accounts               accountUseCase
 	ProfileChanges         profileChangeUseCase
@@ -73,8 +74,11 @@ func newAuthRouter(health healthChecker, appEnv, appOrigin string, services Auth
 	if services.SkillCatalogs != nil {
 		registerSkillCatalogRoutes(router, services.Sessions, services.SkillCatalogs, protection)
 	}
-	if services.Profiles != nil || services.Accounts != nil || services.ProfileChanges != nil || services.AdministrativeProfiles != nil {
-		registerEmployeeRoutes(router, services.Sessions, services.Profiles, services.Accounts, protection, services.ProfileChanges, services.AdministrativeProfiles)
+	if services.Profiles != nil || services.Accounts != nil || services.ProfileChanges != nil || services.AdministrativeProfiles != nil || services.SkillChanges != nil {
+		registerEmployeeRoutes(router, services.Sessions, services.Profiles, services.Accounts, protection, services.ProfileChanges, services.AdministrativeProfiles, services.SkillChanges)
+	}
+	if services.SkillChanges != nil {
+		registerSkillChangeRoutes(router, services.Sessions, services.SkillChanges, protection)
 	}
 	if services.ProfileChanges != nil {
 		registerProfileChangeRoutes(router, services.Sessions, services.ProfileChanges, protection)
@@ -87,8 +91,8 @@ func newAuthRouter(health healthChecker, appEnv, appOrigin string, services Auth
 		registerNotificationRoutes(router, services.Sessions, services.Notifications, protection)
 	}
 	if appEnv == "dev" {
-		router.HandleFunc("/docs", swaggerWithSkillCatalogs(services))
-		router.HandleFunc("/docs/*", swaggerWithSkillCatalogs(services))
+		router.HandleFunc("/docs", swaggerWithSkillChanges(services))
+		router.HandleFunc("/docs/*", swaggerWithSkillChanges(services))
 	}
 	return router, nil
 }

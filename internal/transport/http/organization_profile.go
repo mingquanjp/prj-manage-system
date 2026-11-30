@@ -28,9 +28,13 @@ type selfProfileResponse struct {
 	EmploymentStatus string               `json:"employment_status"`
 }
 
-func registerEmployeeRoutes(router chi.Router, sessions sessionAuthenticator, s profileUseCase, accounts accountUseCase, protection authProtection, changes profileChangeUseCase, administrative administrativeProfileUseCase) {
+func registerEmployeeRoutes(router chi.Router, sessions sessionAuthenticator, s profileUseCase, accounts accountUseCase, protection authProtection, changes profileChangeUseCase, administrative administrativeProfileUseCase, skillChanges skillChangeUseCase) {
 	router.Route("/api/employees", func(r chi.Router) {
 		r.Use(serverAuthRequestID, recoverAuth, catalogNoStore, authenticateSession(sessions))
+		if skillChanges != nil {
+			r.Get("/{id}/skills", skillChangeHandler(skillChanges, protection, "official"))
+			r.Post("/{id}/skill-change-requests", skillChangeHandler(skillChanges, protection, "submit"))
+		}
 		if changes != nil {
 			r.Post("/{id}/profile-change-requests", profileChangeHandler(changes, protection, "submit"))
 		}

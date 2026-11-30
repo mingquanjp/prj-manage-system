@@ -14,6 +14,7 @@ import (
 
 	"ai-staffing/internal/service/auth"
 	sc "ai-staffing/internal/service/skillcatalog"
+	"ai-staffing/internal/service/skillchange"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -174,7 +175,7 @@ func TestSkillCatalogHTTPRolesQueriesAndErrors(t *testing.T) {
 func TestSkillCatalogCompleteRouteInventory(t *testing.T) {
 	actor := skillDirector()
 	clock := csrfTestClock{time.Unix(1800000000, 0)}
-	h, e := NewAuthRouter(fakeHealth{}, "prod", loginTestOrigin, AuthServices{Sessions: actor, Login: auth.NewLoginService(&loginHTTPRepo{}, clock, 8*time.Hour), PasswordChange: actor, Clock: clock, Catalogs: &catalogStub{}, Profiles: &profileStub{}, Accounts: &accountStub{}, ProfileChanges: &pcaHTTPStub{}, Notifications: &notificationStub{}, AdministrativeProfiles: &administrativeHTTPStub{}, SkillCatalogs: &skillCatalogStub{}})
+	h, e := NewAuthRouter(fakeHealth{}, "prod", loginTestOrigin, AuthServices{Sessions: actor, Login: auth.NewLoginService(&loginHTTPRepo{}, clock, 8*time.Hour), PasswordChange: actor, Clock: clock, Catalogs: &catalogStub{}, Profiles: &profileStub{}, Accounts: &accountStub{}, ProfileChanges: &pcaHTTPStub{}, Notifications: &notificationStub{}, AdministrativeProfiles: &administrativeHTTPStub{}, SkillCatalogs: &skillCatalogStub{}, SkillChanges: skillchange.NewService(nil)})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -207,7 +208,7 @@ func TestSkillCatalogCompleteRouteInventory(t *testing.T) {
 			}
 		}
 	}
-	if len(expected) != 40 || !reflect.DeepEqual(got, expected) {
+	if len(expected) != 46 || !reflect.DeepEqual(got, expected) {
 		t.Fatalf("inventory sai: got %v expected %v", got, expected)
 	}
 }
