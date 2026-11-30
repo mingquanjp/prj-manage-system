@@ -19,12 +19,10 @@ function parameter(value) {
   return value
 }
 
-test('inventory và ref đủ 14 thao tác; tám API danh mục đã triển khai, sáu API đề nghị còn planned', () => {
+test('inventory và ref đủ 14 thao tác danh mục, năng lực và đề nghị đã triển khai', () => {
   assert.equal(inspectOpenAPI(spec).length, 14)
   for (const {path, op} of operations) {
-    let status = 'planned'
-    if (['/api/skill-categories', '/api/skill-categories/{id}', '/api/skills', '/api/skills/{id}'].includes(path)) status = 'implemented'
-    assert.equal(op['x-implementation-status'], status)
+    assert.equal(op['x-implementation-status'], 'implemented')
     assert.doesNotMatch(path, /withdraw|supplement|upload|reset|remove/)
   }
   assert.deepEqual(schemas.RequestSummary.properties.source, {type:'string', const:'MANUAL'})
