@@ -6,6 +6,7 @@ import {
   canReadCatalogs,
   canManageCatalogs,
   canManageSkillCatalogs,
+  canReviewServerSkills,
   serverHome,
   catalogKindAt,
   parseCatalogQuery,
@@ -34,12 +35,14 @@ test("navigation cộng role server, không coi ADMIN/DIRECTOR là HR; limited c
     assert.equal(canManageCatalogs(p), roles.includes("HR"))
     assert.equal(canManageAccounts(p), roles.includes("ADMIN"))
     assert.equal(canManageSkillCatalogs(p), roles.includes("DIRECTOR"))
+    assert.equal(canReviewServerSkills(p), roles.includes("DIRECTOR"))
     assert.equal(serverHome(p), roles.includes("HR") ? "/organization/departments" : "/profile")
     const limited = principal(roles, true)
     assert.equal(canReadCatalogs(limited), false)
     assert.equal(canManageCatalogs(limited), false)
     assert.equal(canManageAccounts(limited), false)
     assert.equal(canManageSkillCatalogs(limited), false)
+    assert.equal(canReviewServerSkills(limited), false)
     assert.equal(serverHome(limited), "/change-password")
   }
 })
