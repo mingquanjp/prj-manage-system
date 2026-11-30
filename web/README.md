@@ -4,15 +4,23 @@
 
 ### Brief DATN-58 / MSK-T09 — Năng lực và đề nghị kỹ năng cá nhân
 
-Giới hạn năm đề nghị mới theo chốt30/11 là0–60, tối đa một chữ số thập phân; NULL khác0, không tự làm tròn. Parser vẫn đọc số năm lịch sử, before và đề nghị đã lưu theo contract; không sửa dữ liệu cũ. Rà validation tên/mức/văn bản, giữ giới hạn và ngoại lệ legacy đã duyệt; không tự đặt độ dài tối thiểu cho nội dung hay suy mức từ số năm.
-
 Nhân viên xem năng lực chính thức, gửi đề nghị bổ sung/điều chỉnh và đọc lịch sử tại `/skills`. Nguồn áp dụng: [proposal MSK mục 6.2/6.4/7](../docs/proposals/backend-manual-skills.md#6-contract-hành-vi), [OpenAPI MSK](../docs/api/manual-skills.openapi.json) và FR-017/023, phần văn bản của FR-024. Dữ liệu chờ xét duyệt được trình bày riêng, không thay năng lực chính thức.
 
 Form đặt hướng dẫn bốn mức thu gọn ngay dưới lựa chọn mức đề nghị; dùng nhãn “Năng lực hiện tại” và “Minh chứng tham khảo (không bắt buộc)” cùng gợi ý mô tả công việc, kết quả hoặc đường dẫn. Phạm vi vẫn chỉ nhận văn bản, không liên kết dự án/task. Điều chỉnh bố trí/câu chữ giữ nguyên cấu trúc payload; giới hạn năm áp dụng theo đoạn bên dưới. Kiểm lại sau chỉnh form và giới hạn năm: `pnpm check` bản ghép đạt 280 tests frontend/model, 15 harness tests và lint/format/typecheck/build; tự review và review độc lập không có finding mới. Chưa kiểm lại browser sau điều chỉnh này; bằng chứng browser bên dưới thuộc bố trí trước đó.
 
+Giới hạn năm đề nghị mới theo chốt30/11 là0–60, tối đa một chữ số thập phân; NULL khác0, không tự làm tròn. Parser vẫn đọc số năm lịch sử, before và đề nghị đã lưu theo contract; không sửa dữ liệu cũ. Rà validation tên/mức/văn bản, giữ giới hạn và ngoại lệ legacy đã duyệt; không tự đặt độ dài tối thiểu cho nội dung hay suy mức từ số năm.
+
 Màn server dùng `ServerPersonalSkills`, form/detail và resource trong `src/features/skills/`. Phân trang năng lực độc lập với lịch sử trên URL; picker tải đủ danh mục và lookup official theo kỹ năng trước khi dựng before. Form giữ snapshot và nháp trong cùng phiên; năm giữ kiểu chuỗi/null, note không sửa giữ nguyên dữ liệu legacy. Kết quả gửi chưa rõ khóa gửi lại và hướng dẫn GET lịch sử/chi tiết để đối soát. Dữ liệu, nháp và GET bị dọn khi phiên/quyền không còn hiệu lực; không lưu payload/key vào localStorage hoặc URL.
 
 Tiêu chí nghiệm thu: adapter/resource tests và `pnpm check`; browser với PostgreSQL test cho gửi ADD/UPDATE, lịch sử/detail/reload, lookup ngoài trang, năm/null/note legacy, stale/pending/kết quả chưa rõ, deep link/phiên và focus/responsive 375 px. Không nối CV/tệp/căn cứ task, bổ sung/rút pending hoặc sửa official trực tiếp.
+
+### Brief DATN-59 / MSK-T10 — Giám đốc xét duyệt kỹ năng
+
+Giám đốc đối chiếu và quyết định đề nghị của người khác tại `/skill-reviews`. Nguồn áp dụng: [proposal MSK mục 6.1–6.4/7](../docs/proposals/backend-manual-skills.md#6-contract-hành-vi), [OpenAPI MSK](../docs/api/manual-skills.openapi.json), FR-027 và phần văn bản của FR-026. Hàng chờ mặc định PENDING; đóng chi tiết giữ filter/page và lịch sử cùng nhân viên/kỹ năng.
+
+Màn server dùng `ServerSkillReviews`, dialog và review resource riêng. Chi tiết hiển thị before/proposed/current và giữ version đã đọc khi quyết định. Cả approve/reject đều cần lý do; ý kiến chuyên môn chỉ là văn bản ghi nguồn/nội dung, không thêm cấp duyệt. Không tự xử lý đề nghị của mình; target inactive hoặc official stale chặn approve nhưng vẫn cho reject hợp lệ theo server. Sau kết quả chưa rõ, người dùng tải lại GET để đối soát; không tự gửi quyết định lần nữa. Mất DIRECTOR/limited phải dọn ngay list/detail/nháp và bỏ phản hồi cũ, kể cả me tiếp theo lỗi 503.
+
+Tiêu chí nghiệm thu: adapter/resource tests và `pnpm check`; browser với PostgreSQL test cho hàng chờ/detail/history, approve/reject/reload, không self, target inactive, stale/version/terminal, hai tab, mất quyền/phiên, kết quả chưa rõ và focus/responsive 375 px. Không sửa proposed, thêm cấp chuyên gia/chữ ký, mở quyền task/CV hoặc thay thiết kế frontend.
 
 #### Phần dùng chung và cách kiểm hai ticket
 

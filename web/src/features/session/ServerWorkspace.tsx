@@ -8,16 +8,18 @@ import {
   canReviewServerProfiles,
   canManageCatalogs,
   canManageSkillCatalogs,
+  canReviewServerSkills,
   canReadCatalogs,
   catalogKindAt,
   serverHome,
 } from "./server-navigation"
 import { ServerAdministrativeProfiles } from "../profiles/ServerAdministrativeProfiles"
 import { ServerProfileReviews } from "../profiles/ServerProfileReviews"
-import { ServerPersonalSkills } from "../skills/ServerPersonalSkills"
 import { ServerPersonalProfile } from "../profiles/ServerPersonalProfile"
 import { ServerAccounts } from "../accounts/ServerAccounts"
 import { ServerCatalogs } from "../organization/ServerCatalogs"
+import { ServerPersonalSkills } from "../skills/ServerPersonalSkills"
+import { ServerSkillReviews } from "../skills/ServerSkillReviews"
 import { ServerSkillCatalogs } from "../skill-catalog/ServerSkillCatalogs"
 import { skillCatalogKindAt } from "../skill-catalog/skill-catalog-location"
 import { useState, type ReactNode } from "react"
@@ -46,6 +48,12 @@ export function ServerWorkspace({
     skillMenuClass += " filter-active"
     skillMenuCurrent = "page"
   }
+  let skillReviewsMenuClass = "filter-chip"
+  let skillReviewsMenuCurrent: "page" | undefined
+  if (location.pathname === "/skill-reviews") {
+    skillReviewsMenuClass += " filter-active"
+    skillReviewsMenuCurrent = "page"
+  }
   if (
     location.pathname === "/profile" &&
     (location.hash ||
@@ -67,11 +75,13 @@ export function ServerWorkspace({
   const personnelPage =
     location.pathname === "/personnel/employees" ||
     location.pathname.startsWith("/personnel/employees/")
+  const skillReviewsPage = location.pathname === "/skill-reviews"
   const accountsPage = location.pathname === "/accounts"
   const denied =
     ((reviewsPage || personnelPage) && !canReviewServerProfiles(principal)) ||
     (!!kind && !canReadCatalogs(principal)) ||
     (!!skillKind && !canManageSkillCatalogs(principal)) ||
+    (skillReviewsPage && !canReviewServerSkills(principal)) ||
     (accountsPage && !canManageAccounts(principal))
   const personalSkillsPage = location.pathname === "/skills"
   let personalSkillsClass = "filter-chip"
@@ -85,6 +95,15 @@ export function ServerWorkspace({
   if (personalSkillsPage) {
     content = (
       <ServerPersonalSkills
+        key={principal.user_id}
+        session={session}
+        busy={busy}
+        onMutation={refreshNotifications}
+      />
+    )
+  } else if (skillReviewsPage && !denied) {
+    content = (
+      <ServerSkillReviews
         key={principal.user_id}
         session={session}
         busy={busy}
@@ -143,7 +162,9 @@ export function ServerWorkspace({
     let description = "Dữ liệu của chức năng này chưa được kết nối với hệ thống."
     if (denied) {
       title = "Bạn không có quyền truy cập"
-      if (skillKind)
+      if (skillReviewsPage)
+        description = "Xét duyệt kỹ năng chỉ dành cho Giám đốc. Quyền được xác nhận từ máy chủ."
+      else if (skillKind)
         description =
           "Quản lý danh mục kỹ năng chỉ dành cho Giám đốc. Quyền được xác nhận từ máy chủ."
       else if (reviewsPage || personnelPage)
@@ -240,6 +261,15 @@ export function ServerWorkspace({
               to="/organization/departments"
             >
               Danh mục tổ chức
+            </Link>
+          )}
+          {canReviewServerSkills(principal) && (
+            <Link
+              to="/skill-reviews"
+              className={skillReviewsMenuClass}
+              aria-current={skillReviewsMenuCurrent}
+            >
+              Xét duyệt kỹ năng
             </Link>
           )}
           {canManageSkillCatalogs(principal) && (
