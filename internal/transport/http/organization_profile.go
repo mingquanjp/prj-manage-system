@@ -92,6 +92,7 @@ func registerEmployeeRoutes(router chi.Router, sessions sessionAuthenticator, s 
 	})
 }
 func writeProfileError(w http.ResponseWriter, r *http.Request, err error) {
+	abortCanceledRequest(r, err)
 	status, code, message := 500, "INTERNAL_ERROR", "Không thể đọc hồ sơ."
 	switch {
 	case errors.Is(err, org.ErrValidation):

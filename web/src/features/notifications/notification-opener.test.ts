@@ -1,8 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { AuthError, type Principal } from "../session/auth-api.ts"
-import type { SessionState } from "../session/auth-session.ts"
+import { AuthError, type AuthApi, type Principal } from "../session/auth-api.ts"
+import { createAuthSession, type SessionState } from "../session/auth-session.ts"
 import type { RequestDetail } from "../profiles/profile-requests-api.ts"
+import type { SkillRequestDetail } from "../skills/skill-requests-api.ts"
 import type { ServerNotification } from "./server-notifications-api.ts"
 import { createNotificationOpener } from "./notification-opener.ts"
 
@@ -52,12 +53,18 @@ function setup() {
           principal,
           busy: false,
         }) as SessionState,
-      refresh: async () => {
+      check: async () => {
         calls.push("refresh")
       },
     },
     selfApi: { read: (employeeId, id, signal) => read(`self:${employeeId}`, id, signal) },
     reviewApi: { detail: (id, signal) => read("review", id, signal) },
+    skillApi: {
+      detail: async (scope, id, signal) => {
+        await read(`skill:${scope}`, id, signal)
+        return {} as SkillRequestDetail
+      },
+    },
     onState: (state) => {
       lastMessage = state.message
     },
@@ -153,4 +160,131 @@ test("GET mới vô hiệu kết quả thành công/lỗi cũ và chỉ tài ngu
       "read:8",
     ])
   }
+})
+
+test("thông báo kỹ năng kiểm đúng scope trước khi mở self/review và đánh dấu đọc", async () => {
+  for (const kind of [
+    "SKILL_CHANGE_SUBMITTED",
+    "SKILL_CHANGE_APPROVED",
+    "SKILL_CHANGE_REJECTED",
+  ] as const) {
+    const f = setup()
+    const item: ServerNotification = {
+      ...notification,
+      resource_type: "SKILL_CHANGE_REQUEST",
+      notification_type: kind,
+    }
+    let scope = "self"
+    let destination = "/skills?request_id=12"
+    if (kind === "SKILL_CHANGE_SUBMITTED") {
+      scope = "review"
+      destination = "/skill-reviews?request_id=12"
+    }
+    const task = f.opener.open(item)
+    assert.deepEqual(f.calls, [`skill:${scope}:12`])
+    f.pending[0].resolve()
+    await task
+    assert.deepEqual(f.calls, [`skill:${scope}:12`, `open:${destination}`, "read:7"])
+  }
+})
+
+test("GET kỹ năng lỗi hoặc đổi phiên không mở/read", async () => {
+  const item: ServerNotification = {
+    ...notification,
+    resource_type: "SKILL_CHANGE_REQUEST",
+    notification_type: "SKILL_CHANGE_SUBMITTED",
+  }
+  for (const status of [401, 403, 404, 503, 0]) {
+    const f = setup()
+    const task = f.opener.open(item)
+    f.pending[0].reject(new AuthError(status, "TEST_ERROR"))
+    await task
+    const expected = ["skill:review:12"]
+    if (status === 401 || status === 403) expected.push("refresh")
+    assert.deepEqual(f.calls, expected)
+    assert.notEqual(f.message(), "")
+  }
+  const f = setup()
+  const task = f.opener.open(item)
+  f.setPrincipal({ ...f.principal(), user_id: 2 })
+  f.pending[0].resolve()
+  await task
+  assert.deepEqual(f.calls, ["skill:review:12"])
+})
+
+test("GET403 bỏ principal ngay khi me nền còn chờ; me cũ không khôi phục quyền sau503", async () => {
+  const principal: Principal = {
+    user_id: 102,
+    employee_id: 1002,
+    employee_code: "EMP001002",
+    fullname: "Giám đốc tổng hợp",
+    system_roles: ["DIRECTOR"],
+    must_change_password: false,
+  }
+  let meCalls = 0
+  let finishBackground!: (value: Principal) => void
+  let failForeground!: (error: unknown) => void
+  let foregroundStarted!: () => void
+  const checking = new Promise<void>((resolve) => {
+    foregroundStarted = resolve
+  })
+  const session = createAuthSession({
+    me: async () => {
+      meCalls++
+      if (meCalls === 1) return principal
+      if (meCalls === 2) {
+        return new Promise<Principal>((resolve) => {
+          finishBackground = resolve
+        })
+      }
+      return new Promise<Principal>((_resolve, reject) => {
+        failForeground = reject
+        foregroundStarted()
+      })
+    },
+  } as AuthApi)
+  await session.check()
+  const detail = deferred()
+  let opens = 0
+  let reads = 0
+  const opener = createNotificationOpener({
+    session,
+    selfApi: { read: async () => assert.fail("Không được gọi API hồ sơ") },
+    reviewApi: { detail: async () => assert.fail("Không được gọi API hồ sơ") },
+    skillApi: {
+      detail: async () => {
+        await detail.promise
+        return {} as SkillRequestDetail
+      },
+    },
+    onState: () => {},
+    onOpen: () => {
+      opens++
+    },
+    markRead: async () => {
+      reads++
+      return true
+    },
+  })
+  const opening = opener.open({
+    ...notification,
+    resource_type: "SKILL_CHANGE_REQUEST",
+    notification_type: "SKILL_CHANGE_SUBMITTED",
+  })
+  const background = session.refresh()
+  assert.equal(session.getSnapshot().busy, true)
+  detail.reject(new AuthError(403, "FORBIDDEN"))
+  await checking
+  assert.equal(session.getSnapshot().phase, "checking")
+  assert.equal(session.getSnapshot().principal, null)
+  failForeground(new AuthError(503, "SERVICE_UNAVAILABLE"))
+  await opening
+  assert.equal(session.getSnapshot().phase, "unavailable")
+  finishBackground(principal)
+  await background
+  assert.equal(session.getSnapshot().phase, "unavailable")
+  assert.equal(session.getSnapshot().principal, null)
+  assert.equal(meCalls, 3)
+  assert.equal(opens, 0)
+  assert.equal(reads, 0)
 })

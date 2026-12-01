@@ -185,6 +185,9 @@ func profileChangeHandler(s profileChangeUseCase, p authProtection, operation st
 }
 
 func writeProfileChangeError(w http.ResponseWriter, r *http.Request, err error) {
+	if !errors.Is(err, pc.ErrCommitUnknown) {
+		abortCanceledRequest(r, err)
+	}
 	status, code, message := 500, "INTERNAL_ERROR", "Không thể xử lý đề nghị hồ sơ."
 	switch {
 	case errors.Is(err, pc.ErrCommitUnknown):
@@ -209,7 +212,7 @@ func writeProfileChangeError(w http.ResponseWriter, r *http.Request, err error) 
 		status, code, message = 409, "IDEMPOTENCY_KEY_REUSED", "Mã gửi đề nghị đã được dùng với nội dung khác."
 	case errors.Is(err, pc.ErrKeyExpired):
 		status, code, message = 409, "IDEMPOTENCY_KEY_EXPIRED", "Mã gửi đề nghị đã hết thời gian đối soát. Hãy xem lại lịch sử."
-	case errors.Is(err, pc.ErrUnavailable), errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+	case errors.Is(err, pc.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
 		status, code, message = 503, "SERVICE_UNAVAILABLE", "Dịch vụ tạm thời không khả dụng."
 	}
 	if status >= 500 {

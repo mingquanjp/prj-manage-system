@@ -2,6 +2,16 @@
 
 ## Hiện trạng
 
+### Brief DATN-60 / MSK-T11 — Thông báo kỹ năng
+
+Nối ba sự kiện kỹ năng vào chuông/panel server hiện có theo [proposal MSK mục 6.3–6.4/7](../docs/proposals/backend-manual-skills.md#63-thông-báo) và [canonical notifications PCA](../docs/api/profile-change-approval.openapi.json). Giữ danh sách trộn hồ sơ/kỹ năng, filter all/unread, phân trang và count từ server. Không thêm dependency, endpoint, polling hoặc trang mới.
+
+Thông báo gửi mở `/skill-reviews?request_id=<id>` sau GET scope review; thông báo kết quả mở `/skills?request_id=<id>` sau GET scope self. GET phải được phép trước khi mở và đánh dấu đọc; mở chuông/filter/page không tự read. Quyền đọc thông báo chính chủ độc lập quyền tài nguyên. Mở lại đúng URL vẫn tải chi tiết/dữ liệu hiện hành; read lỗi được hiển thị để tải lại đối soát hoặc retry thủ công, không lặp submit/decision.
+
+Adapter/opener/resource và panel nằm trong `src/features/notifications/`. Dọn request đang chờ khi đổi phiên; kiểm quyền không thành công không được giữ workspace đặc quyền chờ me trả về. Kiểm phiên nền bình thường vẫn giữ nháp. Ngoài phạm vi: email/push, sự kiện khác contract và dữ liệu task/CV/tệp.
+
+Tiêu chí: `pnpm check`, bộ contract/harness và browser với PostgreSQL test cho submit → thông báo Giám đốc → quyết định → thông báo owner, mixed hồ sơ/kỹ năng, count/filter/read, lỗi tải/read, phiên/deep link và focus/mobile 375 px. Lệnh, kết quả thực chạy và giới hạn ghi ở [runbook DATN-60](../scripts/authdb/README.md); chưa dùng kết quả adapter thay bằng chứng DB/browser.
+
 ### Brief DATN-58 / MSK-T09 — Năng lực và đề nghị kỹ năng cá nhân
 
 Nhân viên xem năng lực chính thức, gửi đề nghị bổ sung/điều chỉnh và đọc lịch sử tại `/skills`. Nguồn áp dụng: [proposal MSK mục 6.2/6.4/7](../docs/proposals/backend-manual-skills.md#6-contract-hành-vi), [OpenAPI MSK](../docs/api/manual-skills.openapi.json) và FR-017/023, phần văn bản của FR-024. Dữ liệu chờ xét duyệt được trình bày riêng, không thay năng lực chính thức.

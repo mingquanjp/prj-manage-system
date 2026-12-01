@@ -132,3 +132,85 @@ test("HTTP/status/media/mạng lỗi redacted; POST unknown không retry", async
   const wrongRead = createServerNotificationsApi((async () => json({})) as typeof fetch)
   await assert.rejects(wrongRead.read(5, "token"), /INVALID_RESPONSE/)
 })
+
+test("trang trộn hồ sơ/kỹ năng giữ filter/count và mở đúng URL theo loại sự kiện", async () => {
+  const skillSubmitted: ServerNotification = {
+    ...item,
+    notification_id: 6,
+    notification_type: "SKILL_CHANGE_SUBMITTED",
+    resource_type: "SKILL_CHANGE_REQUEST",
+  }
+  const skillApproved: ServerNotification = {
+    ...skillSubmitted,
+    notification_id: 7,
+    notification_type: "SKILL_CHANGE_APPROVED",
+    read_at: item.created_at,
+  }
+  const skillRejected: ServerNotification = {
+    ...skillSubmitted,
+    notification_id: 8,
+    notification_type: "SKILL_CHANGE_REJECTED",
+  }
+  const mixed = {
+    ...page,
+    items: [item, skillSubmitted, skillApproved, skillRejected],
+    total: 4,
+    unread_count: 3,
+  }
+  const api = createServerNotificationsApi((async () => json(mixed)) as typeof fetch)
+  assert.deepEqual(await api.list(), mixed)
+  assert.equal(notificationDestination(skillSubmitted), "/skill-reviews?request_id=12")
+  assert.equal(notificationDestination(skillApproved), "/skills?request_id=12")
+  assert.equal(notificationDestination(skillRejected), "/skills?request_id=12")
+  const unread = { ...mixed, items: [item, skillSubmitted, skillRejected], total: 3 }
+  assert.deepEqual(parseNotificationPage(unread, "unread", 1), unread)
+  assert.throws(() => parseNotificationPage(mixed, "unread", 1), /INVALID_RESPONSE/)
+})
+
+test("loại thông báo phải đi cùng đúng loại tài nguyên, không nhận tên gần giống hoặc ID sai", () => {
+  const events = [
+    "PROFILE_CHANGE_SUBMITTED",
+    "PROFILE_CHANGE_APPROVED",
+    "PROFILE_CHANGE_REJECTED",
+    "SKILL_CHANGE_SUBMITTED",
+    "SKILL_CHANGE_APPROVED",
+    "SKILL_CHANGE_REJECTED",
+  ] as const
+  for (const notification_type of events) {
+    let wrongResource = "SKILL_CHANGE_REQUEST"
+    if (notification_type.startsWith("SKILL_")) {
+      wrongResource = "PROFILE_CHANGE_REQUEST"
+    }
+    const mismatched = { ...item, notification_type, resource_type: wrongResource }
+    assert.throws(
+      () => parseNotificationPage({ ...page, items: [mismatched] }, "all", 1),
+      /INVALID_RESPONSE/,
+    )
+    assert.throws(
+      () => notificationDestination(mismatched as ServerNotification),
+      /INVALID_RESPONSE/,
+    )
+  }
+  for (const change of [
+    { notification_type: "SKILL_SUBMITTED" },
+    { resource_type: "SKILL_REQUEST" },
+    { resource_type: "https://example.com/skills" },
+    { resource_id: 0 },
+    { resource_id: -1 },
+    { resource_id: 1.5 },
+    { resource_id: 2147483648 },
+    { resource_id: "12" },
+  ]) {
+    const invalid = {
+      ...item,
+      notification_type: "SKILL_CHANGE_SUBMITTED",
+      resource_type: "SKILL_CHANGE_REQUEST",
+      ...change,
+    }
+    assert.throws(
+      () => parseNotificationPage({ ...page, items: [invalid] }, "all", 1),
+      /INVALID_RESPONSE/,
+    )
+    assert.throws(() => notificationDestination(invalid as ServerNotification), /INVALID_RESPONSE/)
+  }
+})

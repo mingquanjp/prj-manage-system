@@ -47,10 +47,10 @@ export function ServerPersonalSkills({
   }, [resource, state.preparedEditor])
   useEffect(() => {
     if (parsed) void resource.loadList(parsed.query)
-  }, [resource, parsed])
+  }, [resource, parsed, location.key])
   useEffect(() => {
     if (parsed) void resource.loadOfficial(officialPage)
-  }, [resource, officialPage, parsed])
+  }, [resource, officialPage, parsed, location.key])
   useEffect(() => {
     if (parsed?.requestId)
       void resource.loadDetail(parsed.requestId).then((detail) => {
@@ -60,7 +60,7 @@ export function ServerPersonalSkills({
         }
       })
     else resource.closeDetail()
-  }, [resource, parsed, officialPage])
+  }, [resource, parsed, officialPage, location.key])
   function url(query: SkillRequestQuery, requestId?: number) {
     const params = new URLSearchParams({
       status: query.status,

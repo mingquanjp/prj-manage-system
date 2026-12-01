@@ -210,3 +210,26 @@ test("load chen trong read không thay GET sau commit bằng snapshot cũ", asyn
   assert.equal(lists, 2)
   assert.equal(resource.getSnapshot().data?.unread_count, 0)
 })
+
+test("clear khi CSRF đang chờ ngăn gửi POST read từ lượt đã hủy", async () => {
+  let finish!: (token: string) => void
+  let reads = 0
+  const { resource } = await setup(
+    {
+      read: async () => {
+        reads++
+      },
+    },
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  await resource.load()
+  const reading = resource.markRead(5)
+  resource.clear()
+  finish("token")
+  assert.equal(await reading, false)
+  assert.equal(reads, 0)
+  assert.equal(resource.getSnapshot().phase, "idle")
+})

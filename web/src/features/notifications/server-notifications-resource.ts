@@ -120,6 +120,9 @@ export function createServerNotificationsResource(
       let posted = false
       try {
         await session.catalogMutation((csrf) => {
+          if (current !== generation || owner !== identity() || signal.aborted) {
+            throw new AuthError(409, "REQUEST_BUSY")
+          }
           posted = true
           return api.read(notificationId, csrf, signal)
         })
@@ -133,7 +136,7 @@ export function createServerNotificationsResource(
         else if (owner !== identity()) clear()
         return false
       } finally {
-        if (owner === identity() && state.readingId === notificationId)
+        if (current === generation && owner === identity() && state.readingId === notificationId)
           set({ ...state, readingId: undefined })
       }
     },

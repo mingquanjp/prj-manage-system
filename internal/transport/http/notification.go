@@ -141,6 +141,9 @@ func parseNotificationQuery(raw string) (n.ListQuery, error) {
 	return q, nil
 }
 func writeNotificationError(w http.ResponseWriter, r *http.Request, err error) {
+	if !errors.Is(err, n.ErrCommitUnknown) {
+		abortCanceledRequest(r, err)
+	}
 	status, code, message := 500, "INTERNAL_ERROR", "Không thể xử lý thông báo."
 	switch {
 	case errors.Is(err, n.ErrCommitUnknown):
