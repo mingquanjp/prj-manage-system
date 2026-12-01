@@ -2,6 +2,7 @@ import { AuthError } from "../session/auth-api.ts"
 import type { AuthSession } from "../session/auth-session.ts"
 import type { HrReviewApi } from "../profiles/hr-review-api.ts"
 import type { ProfileRequestsApi } from "../profiles/profile-requests-api.ts"
+import type { SkillRequestsApi } from "../skills/skill-requests-api.ts"
 import { notificationDestination, type ServerNotification } from "./server-notifications-api.ts"
 
 type OpenState = { openingId: number | null; message: string }
@@ -11,13 +12,15 @@ export function createNotificationOpener({
   session,
   selfApi,
   reviewApi,
+  skillApi,
   onState,
   onOpen,
   markRead,
 }: {
-  session: Pick<AuthSession, "getSnapshot" | "refresh">
+  session: Pick<AuthSession, "getSnapshot" | "check">
   selfApi: Pick<ProfileRequestsApi, "read">
   reviewApi: Pick<HrReviewApi, "detail">
+  skillApi: Pick<SkillRequestsApi, "detail">
   onState: (state: OpenState) => void
   onOpen: (destination: string) => void
   markRead: (id: number) => Promise<boolean>
@@ -51,22 +54,31 @@ export function createNotificationOpener({
       let destination: string
       try {
         destination = notificationDestination(item)
-        if (item.notification_type === "PROFILE_CHANGE_SUBMITTED")
+        if (item.notification_type === "SKILL_CHANGE_SUBMITTED") {
+          await skillApi.detail("review", item.resource_id, signal)
+        } else if (item.resource_type === "SKILL_CHANGE_REQUEST") {
+          await skillApi.detail("self", item.resource_id, signal)
+        } else if (item.notification_type === "PROFILE_CHANGE_SUBMITTED") {
           await reviewApi.detail(item.resource_id, signal)
-        else await selfApi.read(employeeId, item.resource_id, signal)
+        } else {
+          await selfApi.read(employeeId, item.resource_id, signal)
+        }
       } catch (error) {
         if (!active()) return
-        onState({
-          openingId: null,
-          message:
-            error instanceof AuthError && (error.status === 403 || error.status === 404)
-              ? "Không thể mở đề nghị này theo quyền hiện hành. Bạn vẫn có thể đánh dấu thông báo của mình đã đọc."
-              : error instanceof AuthError && error.status === 401
-                ? "Phiên không còn hiệu lực. Đang kiểm tra lại với máy chủ."
-                : "Chưa mở được đề nghị. Hãy thử lại khi kết nối hoặc dịch vụ sẵn sàng.",
-        })
-        if (error instanceof AuthError && (error.status === 401 || error.status === 403))
-          await session.refresh()
+        let message = "Chưa mở được đề nghị. Hãy thử lại khi kết nối hoặc dịch vụ sẵn sàng."
+        if (error instanceof AuthError && (error.status === 403 || error.status === 404)) {
+          message =
+            "Không thể mở đề nghị này theo quyền hiện hành. Bạn vẫn có thể đánh dấu thông báo của mình đã đọc."
+        } else if (error instanceof AuthError && error.status === 401) {
+          message = "Phiên không còn hiệu lực. Đang kiểm tra lại với máy chủ."
+        }
+        onState({ openingId: null, message })
+        if (error instanceof AuthError && (error.status === 401 || error.status === 403)) {
+          // Bỏ workspace đặc quyền ngay; me lỗi không được giữ nội dung theo quyền cũ.
+          await session.check(
+            "Không thể mở đề nghị theo quyền hiện hành. Hãy kiểm tra phiên rồi thử lại.",
+          )
+        }
         return
       }
       if (!active()) return

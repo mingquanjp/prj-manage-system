@@ -1,20 +1,34 @@
 import { AuthError } from "../session/auth-api.ts"
 
 export type NotificationFilter = "all" | "unread"
-const notificationTypes = [
+const profileNotificationTypes = [
   "PROFILE_CHANGE_SUBMITTED",
   "PROFILE_CHANGE_APPROVED",
   "PROFILE_CHANGE_REJECTED",
 ] as const
-export type ServerNotification = {
+const skillNotificationTypes = [
+  "SKILL_CHANGE_SUBMITTED",
+  "SKILL_CHANGE_APPROVED",
+  "SKILL_CHANGE_REJECTED",
+] as const
+type NotificationContent = {
   notification_id: number
-  notification_type: (typeof notificationTypes)[number]
-  resource_type: "PROFILE_CHANGE_REQUEST"
   resource_id: number
   message: string
   created_at: string
   read_at: string | null
 }
+export type ServerNotification = NotificationContent &
+  (
+    | {
+        notification_type: (typeof profileNotificationTypes)[number]
+        resource_type: "PROFILE_CHANGE_REQUEST"
+      }
+    | {
+        notification_type: (typeof skillNotificationTypes)[number]
+        resource_type: "SKILL_CHANGE_REQUEST"
+      }
+  )
 export type NotificationPage = {
   items: ServerNotification[]
   page: number
@@ -42,9 +56,9 @@ function invalid(): never {
   throw new AuthError(0, "INVALID_RESPONSE")
 }
 function validNotification(value: unknown): value is ServerNotification {
-  return (
-    object(value) &&
-    exact(value, [
+  if (
+    !object(value) ||
+    !exact(value, [
       "notification_id",
       "notification_type",
       "resource_type",
@@ -52,21 +66,30 @@ function validNotification(value: unknown): value is ServerNotification {
       "message",
       "created_at",
       "read_at",
-    ]) &&
-    id(value.notification_id) &&
-    id(value.resource_id) &&
-    value.resource_type === "PROFILE_CHANGE_REQUEST" &&
-    notificationTypes.includes(
-      value.notification_type as ServerNotification["notification_type"],
-    ) &&
-    typeof value.message === "string" &&
-    [...value.message].length >= 1 &&
-    [...value.message].length <= 200 &&
-    !value.message.includes("\0") &&
-    !/[\uD800-\uDFFF]/u.test(value.message) &&
-    date(value.created_at) &&
-    (value.read_at === null || date(value.read_at))
-  )
+    ]) ||
+    !id(value.notification_id) ||
+    !id(value.resource_id) ||
+    typeof value.message !== "string" ||
+    [...value.message].length < 1 ||
+    [...value.message].length > 200 ||
+    value.message.includes("\0") ||
+    /[\uD800-\uDFFF]/u.test(value.message) ||
+    !date(value.created_at) ||
+    !(value.read_at === null || date(value.read_at))
+  ) {
+    return false
+  }
+  if (value.resource_type === "PROFILE_CHANGE_REQUEST") {
+    return profileNotificationTypes.includes(
+      value.notification_type as (typeof profileNotificationTypes)[number],
+    )
+  }
+  if (value.resource_type === "SKILL_CHANGE_REQUEST") {
+    return skillNotificationTypes.includes(
+      value.notification_type as (typeof skillNotificationTypes)[number],
+    )
+  }
+  return false
 }
 export function parseNotificationPage(
   value: unknown,
@@ -108,9 +131,16 @@ export function parseNotificationPage(
 export function notificationDestination(item: ServerNotification) {
   // Không dùng URL từ nội dung thông báo; GET có quyền vẫn là điều kiện trước điều hướng.
   if (!validNotification(item)) invalid()
-  return item.notification_type === "PROFILE_CHANGE_SUBMITTED"
-    ? `/personnel/profile-requests/${item.resource_id}`
-    : `/profile?request_id=${item.resource_id}`
+  if (item.notification_type === "PROFILE_CHANGE_SUBMITTED") {
+    return `/personnel/profile-requests/${item.resource_id}`
+  }
+  if (item.resource_type === "PROFILE_CHANGE_REQUEST") {
+    return `/profile?request_id=${item.resource_id}`
+  }
+  if (item.notification_type === "SKILL_CHANGE_SUBMITTED") {
+    return `/skill-reviews?request_id=${item.resource_id}`
+  }
+  return `/skills?request_id=${item.resource_id}`
 }
 const errorCodes = [
   "VALIDATION_ERROR",

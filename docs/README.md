@@ -73,6 +73,8 @@ Chuẩn bị backend: [dự thảo FR và tiêu chí nghiệm thu](product/funct
 
 Jira: Epic DATN-49, task DATN-50–61 theo journal local và xác nhận của Quân ngày 27/11. [Importer MSK](../scripts/jira/README-msk.md) giữ cách đối soát snapshot nguồn; [delivery-plan](ai/delivery-plan.md#triển-khai-song-song-từ-đợt-msk) quy định các cặp task làm song song. Bằng chứng tám API danh mục và giới hạn tại [runbook DATN-52](../scripts/authdb/README.md#datn-52--msk-t03--api-danh-mục-kỹ-năng); trạng thái nghiệp vụ thông báo theo MSK-T05/T06/T07.
 
+DATN-58/59 đã merge UI `/skills` và `/skill-reviews` qua PR #75/#77. DATN-60 nối thông báo kỹ năng vào panel PCA, kiểm quyền trước mở và giữ own-read độc lập; [runbook DATN-60](../scripts/authdb/README.md#datn-60--msk-t11--thông-báo-kỹ-năng-và-hồ-sơ-trên-ui-server) giữ lệnh, bằng chứng browser/PostgreSQL và giới hạn. Không nhận toàn FR-059/060 hoặc cả đợt MSK từ riêng luồng này; bàn giao xuyên luồng thuộc DATN-61.
+
 ## 3. Database — không đọc lại toàn bộ bước 1–5
 
 - Điểm vào: [bản hợp nhất 33 bảng](design/database-proposal-2026-10-14.md).

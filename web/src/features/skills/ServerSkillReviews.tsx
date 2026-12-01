@@ -26,6 +26,7 @@ export function ServerSkillReviews({
   )
   const state = useSyncExternalStore(resource.subscribe, resource.getSnapshot)
   const returnFocus = useRef<HTMLElement | null>(null)
+  const detailLocation = useRef<string | undefined>(undefined)
   let queryKey = ""
   if (parsed) queryKey = skillReviewsUrl(parsed.query).slice("/skill-reviews".length)
   const requestId = parsed?.requestId
@@ -37,10 +38,15 @@ export function ServerSkillReviews({
   useEffect(() => {
     if (state.deciding) return
     if (requestId !== undefined) {
-      if (resource.getSnapshot().detail?.request_id !== requestId)
+      // Mở lại từ thông báo phải đọc mới, kể cả URL/request_id không đổi.
+      if (
+        detailLocation.current !== location.key ||
+        resource.getSnapshot().detail?.request_id !== requestId
+      )
         void resource.loadDetail(requestId)
     } else resource.closeDetail()
-  }, [resource, requestId, state.deciding])
+    detailLocation.current = location.key
+  }, [resource, requestId, state.deciding, location.key])
   function go(query: SkillRequestQuery, id?: number) {
     void navigate(skillReviewsUrl(query, id))
   }

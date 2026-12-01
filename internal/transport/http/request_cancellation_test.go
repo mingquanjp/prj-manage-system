@@ -15,7 +15,11 @@ import (
 	"time"
 
 	"ai-staffing/internal/service/auth"
+	n "ai-staffing/internal/service/notification"
+	org "ai-staffing/internal/service/organization"
+	pc "ai-staffing/internal/service/profilechange"
 	sc "ai-staffing/internal/service/skillcatalog"
+	skill "ai-staffing/internal/service/skillchange"
 )
 
 func TestRequestCancellationErrorMapping(t *testing.T) {
@@ -25,14 +29,20 @@ func TestRequestCancellationErrorMapping(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	for _, mapper := range []struct {
-		name        string
-		write       func(http.ResponseWriter, *http.Request, error)
-		persistence error
-		unavailable error
-		unknown     error
+		name          string
+		write         func(http.ResponseWriter, *http.Request, error)
+		persistence   error
+		unavailable   error
+		unknown       error
+		unknownStatus int
+		unknownCode   string
 	}{
-		{"auth", writeAuthSessionError, auth.ErrPersistence, auth.ErrUnavailable, nil},
-		{"skill catalog", writeSkillCatalogError, sc.ErrPersistence, sc.ErrUnavailable, sc.ErrCommitUnknown},
+		{"auth", writeAuthSessionError, auth.ErrPersistence, auth.ErrUnavailable, nil, 0, ""},
+		{"skill catalog", writeSkillCatalogError, sc.ErrPersistence, sc.ErrUnavailable, sc.ErrCommitUnknown, 503, "COMMIT_OUTCOME_UNKNOWN"},
+		{"skill request", writeSkillChangeError, skill.ErrPersistence, skill.ErrUnavailable, skill.ErrCommitUnknown, 503, "COMMIT_OUTCOME_UNKNOWN"},
+		{"notification", writeNotificationError, n.ErrPersistence, n.ErrUnavailable, n.ErrCommitUnknown, 500, "INTERNAL_ERROR"},
+		{"profile request", writeProfileChangeError, pc.ErrPersistence, pc.ErrUnavailable, pc.ErrCommitUnknown, 503, "SERVICE_UNAVAILABLE"},
+		{"self profile", writeProfileError, org.ErrPersistence, org.ErrUnavailable, nil, 0, ""},
 	} {
 		type errorCase struct {
 			name    string
@@ -57,9 +67,14 @@ func TestRequestCancellationErrorMapping(t *testing.T) {
 		}
 		if mapper.unknown != nil {
 			cases = append(cases,
-				errorCase{"commit chưa rõ ghép hủy", "canceled", fmt.Errorf("PRIVATE_MARKER: %w", errors.Join(mapper.unknown, context.Canceled)), 503, "COMMIT_OUTCOME_UNKNOWN", false},
-				errorCase{"commit chưa rõ ghép timeout", "canceled", errors.Join(mapper.unknown, context.DeadlineExceeded), 503, "COMMIT_OUTCOME_UNKNOWN", false},
+				errorCase{"commit chưa rõ", "canceled", mapper.unknown, mapper.unknownStatus, mapper.unknownCode, false},
+				errorCase{"commit chưa rõ ghép hủy", "canceled", fmt.Errorf("PRIVATE_MARKER: %w", errors.Join(mapper.unknown, context.Canceled)), mapper.unknownStatus, mapper.unknownCode, false},
 			)
+			timeoutCode := mapper.unknownCode
+			if mapper.name == "notification" {
+				timeoutCode = "SERVICE_UNAVAILABLE"
+			}
+			cases = append(cases, errorCase{"commit chưa rõ ghép timeout", "canceled", errors.Join(mapper.unknown, context.DeadlineExceeded), 503, timeoutCode, false})
 		}
 		for _, tc := range cases {
 			t.Run(mapper.name+"/"+tc.name, func(t *testing.T) {
@@ -111,21 +126,31 @@ func TestRequestCancellationErrorMapping(t *testing.T) {
 }
 
 func TestCanceledRequestAbortsThroughRouter(t *testing.T) {
-	for _, route := range []string{"/api/auth/me", "/api/skills"} {
-		t.Run(route, func(t *testing.T) {
-			actor := skillDirector()
-			catalog := &skillCatalogStub{err: context.Canceled}
-			if route == "/api/auth/me" {
-				actor.authErr = context.Canceled
-			}
-			router := skillCatalogHTTPRouter(t, actor, catalog)
+	authActor := skillDirector()
+	authActor.authErr = context.Canceled
+	catalog := &skillCatalogStub{err: context.Canceled}
+	notifications := &notificationStub{err: context.Canceled}
+	requests := &pcaHTTPStub{err: context.Canceled}
+	profile := &profileStub{err: context.Canceled}
+	for _, tc := range []struct {
+		path   string
+		router http.Handler
+		calls  *int
+	}{
+		{"/api/auth/me", skillCatalogHTTPRouter(t, authActor, &skillCatalogStub{}), nil},
+		{"/api/skills", skillCatalogHTTPRouter(t, skillDirector(), catalog), &catalog.calls},
+		{"/api/notifications", notificationRouter(t, notifications, "prod"), &notifications.calls},
+		{"/api/profile-change-requests?scope=self", pcaHTTPRouter(t, catalogHR(), requests), &requests.calls},
+		{"/api/employees/25", profileHTTPRouter(t, catalogHR(), profile, "prod"), &profile.calls},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				ctx, cancel := context.WithCancel(r.Context())
 				cancel()
-				router.ServeHTTP(w, r.WithContext(ctx))
+				tc.router.ServeHTTP(w, r.WithContext(ctx))
 			}))
 			defer server.Close()
-			r := passwordChangeRequest(http.MethodGet, server.URL+route, "")
+			r := passwordChangeRequest(http.MethodGet, server.URL+tc.path, "")
 			r.RequestURI = ""
 			client := &http.Client{Timeout: 5 * time.Second}
 			response, err := client.Do(r)
@@ -137,7 +162,7 @@ func TestCanceledRequestAbortsThroughRouter(t *testing.T) {
 			if !errors.Is(err, io.EOF) {
 				t.Fatalf("muốn connection ngắt qua cả hai recover middleware, nhận %v", err)
 			}
-			if route == "/api/skills" && catalog.calls != 1 {
+			if tc.calls != nil && *tc.calls != 1 {
 				t.Fatal("phải kiểm hủy ở handler sau khi xác thực thành công")
 			}
 		})

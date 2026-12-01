@@ -23,6 +23,7 @@ import (
 	"ai-staffing/internal/app"
 	"ai-staffing/internal/config"
 	"ai-staffing/internal/repository/postgres"
+	pc "ai-staffing/internal/service/profilechange"
 	sk "ai-staffing/internal/service/skillchange"
 	"ai-staffing/internal/testutil/authdb"
 	"golang.org/x/crypto/bcrypt"
@@ -141,6 +142,32 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 		_, err = service.Reject(t.Context(), sk.DecisionInput{ActorID: director2.UserID, RequestID: detail.RequestID, ExpectedVersion: 1, Reason: "Lịch sử tổng hợp để kiểm phân trang."})
 		authdb.Require(t, "seed lịch sử phân trang qua reject thật", err)
 	}
+	profileRepo, err := postgres.NewProfileChangeRepository(pool, 10*time.Second)
+	authdb.Require(t, "adapter fixture thông báo hồ sơ", err)
+	profileService := pc.NewService(profileRepo)
+	profileNumber := 0
+	submitProfile := func(field string, before *string, proposed string) pc.Detail {
+		t.Helper()
+		profileNumber++
+		explanation := "Căn cứ tổng hợp để kiểm thông báo hồ sơ cùng kỹ năng."
+		detail, submitErr := profileService.Submit(t.Context(), pc.SubmitInput{
+			ActorID: employee.UserID, EmployeeID: employee.EmployeeID,
+			Key:    fmt.Sprintf("10000000-0000-4000-8000-%012d", profileNumber),
+			Before: pc.Values{field: before}, Proposed: pc.Values{field: &proposed}, Explanation: &explanation,
+		})
+		authdb.Require(t, "seed thông báo qua submit hồ sơ thật", submitErr)
+		return detail
+	}
+	profileAddress := "Địa chỉ tổng hợp đã duyệt"
+	profileApproved := submitProfile("address", nil, profileAddress)
+	_, err = profileService.Approve(t.Context(), pc.DetailQuery{ActorID: hr.UserID, RequestID: profileApproved.RequestID})
+	authdb.Require(t, "seed thông báo qua approve hồ sơ thật", err)
+	profileRejected := submitProfile("address", &profileAddress, "Địa chỉ tổng hợp bị từ chối")
+	_, err = profileService.Reject(t.Context(), pc.RejectInput{ActorID: hr.UserID, RequestID: profileRejected.RequestID, Reason: "Chưa đủ căn cứ tổng hợp."})
+	authdb.Require(t, "seed thông báo qua reject hồ sơ thật", err)
+	profileName := "Nhân viên kiểm kỹ năng"
+	profilePending := submitProfile("fullname", &profileName, "Nhân viên kiểm thông báo")
+
 	_, err = pool.Exec(t.Context(), `CREATE FUNCTION msk_ui_write_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.explanation='MSK_UI_DB' OR NEW.decision_reason='MSK_UI_DB' THEN RAISE EXCEPTION 'fixture cancellation' USING ERRCODE='57014'; END IF; RETURN NEW; END $$; CREATE TRIGGER msk_ui_write_failure BEFORE INSERT OR UPDATE ON employee_skill_change_requests FOR EACH ROW EXECUTE FUNCTION msk_ui_write_failure()`)
 	authdb.Require(t, "fault ghi PG cho submit và decision", err)
 	handler, err := app.AuthHandlerWithMail(&config.Config{AppEnv: "dev", AppOrigin: origin, SessionTTL: 8 * time.Hour}, pool, systemClock{}, profileUIMail{})
@@ -148,12 +175,49 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 
 	var meUnavailable atomic.Bool
 	var lostResponses, staleWrites, versionWrites atomic.Uint64
+	var notificationFault atomic.Int32
+	var notificationListFailures, notificationReadFailures, notificationLostReads atomic.Uint64
 	wrapped := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/auth/me" && meUnavailable.Load() {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = io.WriteString(w, `{"code":"SERVICE_UNAVAILABLE","message":"Fixture service unavailable","request_id":"msk-ui-me-fault"}`)
+			return
+		}
+		notificationList := r.Method == http.MethodGet && r.URL.Path == "/api/notifications"
+		notificationRead := r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/notifications/") && strings.HasSuffix(r.URL.Path, "/read")
+		mode := notificationFault.Load()
+		if (mode == 1 && notificationList) || (mode == 2 && notificationRead) {
+			// Wrapper chỉ kiểm cách UI xử lý lỗi dịch vụ; không mô phỏng DB vật lý ngừng hoạt động.
+			if notificationList {
+				notificationListFailures.Add(1)
+			} else {
+				notificationReadFailures.Add(1)
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = io.WriteString(w, `{"code":"SERVICE_UNAVAILABLE","message":"Fixture service unavailable","request_id":"msk-ui-notification-fault"}`)
+			return
+		}
+		if mode == 3 && notificationRead {
+			output := httptest.NewRecorder()
+			handler.ServeHTTP(output, r)
+			if output.Code == http.StatusNoContent {
+				// Read đã được handler xác nhận; browser phải đối soát khi không nhận được phản hồi.
+				connection, _, hijackErr := w.(http.Hijacker).Hijack()
+				if hijackErr == nil {
+					notificationLostReads.Add(1)
+					_ = connection.Close()
+				}
+				return
+			}
+			for key, values := range output.Header() {
+				w.Header()[key] = values
+			}
+			w.WriteHeader(output.Code)
+			_, _ = w.Write(output.Body.Bytes())
 			return
 		}
 		isSubmit := r.URL.Path == fmt.Sprintf("/api/employees/%d/skill-change-requests", employee.EmployeeID)
@@ -244,12 +308,17 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 	inactiveSignal := make(chan os.Signal, 1)
 	signal.Notify(inactiveSignal, syscall.SIGQUIT)
 	defer signal.Stop(inactiveSignal)
+	notificationSignal := make(chan os.Signal, 1)
+	signal.Notify(notificationSignal, syscall.SIGALRM)
+	defer signal.Stop(notificationSignal)
 	timer := time.NewTimer(50 * time.Minute)
 	defer timer.Stop()
 	hasDirector, isLimited, employeeActive := true, false, true
-	t.Logf("Skill request UI ready: loopback18080 origin=%s PID=%d; no Gmail; stop SIGUSR1; SIGUSR2 DIRECTOR, SIGHUP limited, SIGQUIT employee ACTIVE", origin, os.Getpid())
+	t.Logf("Skill request UI ready: loopback18080 origin=%s PID=%d; no Gmail; stop SIGUSR1; SIGUSR2 DIRECTOR, SIGHUP limited, SIGQUIT employee ACTIVE; SIGALRM notification modes", origin, os.Getpid())
 	t.Logf("Fixture users/employee: employee=%d/%d director=%d/%d director2=%d/%d inactive=%d/%d", employee.UserID, employee.EmployeeID, director.UserID, director.EmployeeID, director2.UserID, director2.EmployeeID, inactiveTarget.UserID, inactiveTarget.EmployeeID)
 	t.Logf("Fixture request IDs: pending=%d approved=%d rejected=%d directorOwn=%d inactiveTarget=%d; pickerBeyond100=%d legacyOfficial=%d", pending.RequestID, approved.RequestID, rejected.RequestID, own.RequestID, inactive.RequestID, skills[122], skills[125])
+	t.Logf("Fixture profile request IDs: pending=%d approved=%d rejected=%d; HR=%d/%d", profilePending.RequestID, profileApproved.RequestID, profileRejected.RequestID, hr.UserID, hr.EmployeeID)
+	t.Log("Notification fault SIGALRM: 0 normal -> 1 GET503 -> 2 read503 -> 3 lost read after204 -> 0 normal")
 	running := true
 	for running {
 		select {
@@ -282,6 +351,10 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 			_, err = pool.Exec(t.Context(), `UPDATE employees SET employment_status=$2 WHERE employee_id=$1`, employee.EmployeeID, status)
 			authdb.Require(t, "đổi trạng thái employee fixture", err)
 			t.Logf("Fixture employee ACTIVE=%t", employeeActive)
+		case <-notificationSignal:
+			mode := (notificationFault.Load() + 1) % 4
+			notificationFault.Store(mode)
+			t.Logf("Fixture notification fault mode=%d", mode)
 		case serveErr := <-result:
 			if serveErr != http.ErrServerClosed {
 				t.Fatal("server UI đề nghị kỹ năng lỗi")
@@ -300,7 +373,7 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 		t.Fatal("request sai owner hoặc actor quyết định fixture")
 	}
 	var invalidNotifications, notifications, invalidWrites, keys int
-	err = pool.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE r.request_id IS NULL OR (n.notification_type='SKILL_CHANGE_SUBMITTED' AND (n.recipient_id=r.requested_by OR n.recipient_id NOT IN ($1,$2))) OR (n.notification_type IN ('SKILL_CHANGE_APPROVED','SKILL_CHANGE_REJECTED') AND (n.recipient_id<>r.requested_by OR n.notification_type<>'SKILL_CHANGE_'||r.status))),count(*) FROM notifications n LEFT JOIN employee_skill_change_requests r ON n.resource_type='SKILL_CHANGE_REQUEST' AND n.resource_id=r.request_id`, director.UserID, director2.UserID).Scan(&invalidNotifications, &notifications)
+	err = pool.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE r.request_id IS NULL OR (n.notification_type='SKILL_CHANGE_SUBMITTED' AND (n.recipient_id=r.requested_by OR n.recipient_id NOT IN ($1,$2))) OR (n.notification_type IN ('SKILL_CHANGE_APPROVED','SKILL_CHANGE_REJECTED') AND (n.recipient_id<>r.requested_by OR n.notification_type<>'SKILL_CHANGE_'||r.status))),count(*) FROM notifications n LEFT JOIN employee_skill_change_requests r ON n.resource_type='SKILL_CHANGE_REQUEST' AND n.resource_id=r.request_id WHERE n.resource_type='SKILL_CHANGE_REQUEST'`, director.UserID, director2.UserID).Scan(&invalidNotifications, &notifications)
 	authdb.Require(t, "đối soát recipient và resource thông báo", err)
 	if invalidNotifications != 0 {
 		t.Fatal("thông báo sai recipient hoặc trạng thái request")
@@ -315,5 +388,24 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 	if invalidWrites != 0 || keys != requests {
 		t.Fatal("fault để lại ghi dở hoặc idempotency không khớp request")
 	}
+	var profileRequests, profileNotifications, profileInvalid, profileKeys int
+	err = pool.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE r.requested_by<>e.user_id OR r.employee_id<>$1 OR (r.resolved_by IS NOT NULL AND r.resolved_by<>$2)) FROM employee_profile_change_requests r JOIN employees e ON e.employee_id=r.employee_id`, employee.EmployeeID, hr.UserID).Scan(&profileRequests, &profileInvalid)
+	authdb.Require(t, "đối soát actor request hồ sơ", err)
+	if profileInvalid != 0 {
+		t.Fatal("request hồ sơ sai owner hoặc actor fixture")
+	}
+	err = pool.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE r.request_id IS NULL OR (n.notification_type='PROFILE_CHANGE_SUBMITTED' AND n.recipient_id<>$1) OR (n.notification_type IN ('PROFILE_CHANGE_APPROVED','PROFILE_CHANGE_REJECTED') AND (n.recipient_id<>r.requested_by OR n.notification_type<>'PROFILE_CHANGE_'||r.status))) FROM notifications n LEFT JOIN employee_profile_change_requests r ON n.resource_id=r.request_id WHERE n.resource_type='PROFILE_CHANGE_REQUEST'`, hr.UserID).Scan(&profileNotifications, &profileInvalid)
+	authdb.Require(t, "đối soát recipient thông báo hồ sơ", err)
+	if profileInvalid != 0 {
+		t.Fatal("thông báo hồ sơ sai recipient hoặc trạng thái request")
+	}
+	err = pool.QueryRow(t.Context(), `SELECT count(*) FROM employee_profile_change_requests r WHERE (SELECT count(*) FROM notifications n WHERE n.resource_type='PROFILE_CHANGE_REQUEST' AND n.resource_id=r.request_id AND n.notification_type='PROFILE_CHANGE_'||r.status)<>CASE WHEN r.status='PENDING' THEN 0 ELSE 1 END OR EXISTS(SELECT 1 FROM notifications n WHERE n.resource_type='PROFILE_CHANGE_REQUEST' AND n.resource_id=r.request_id GROUP BY n.recipient_id,n.notification_type HAVING count(*)>1)`).Scan(&profileInvalid)
+	authdb.Require(t, "đối soát thông báo quyết định hồ sơ duy nhất", err)
+	err = pool.QueryRow(t.Context(), `SELECT count(*) FROM idempotency_records WHERE operation='PROFILE_CHANGE_SUBMIT'`).Scan(&profileKeys)
+	authdb.Require(t, "đối soát key request hồ sơ", err)
+	if profileInvalid != 0 || profileKeys != profileRequests {
+		t.Fatal("thông báo quyết định hồ sơ hoặc key bị thiếu/nhân")
+	}
+	t.Logf("Notification UI đối soát: profileRequests=%d profileNotifications=%d profileKeys=%d; list503=%d read503=%d lostRead204=%d", profileRequests, profileNotifications, profileKeys, notificationListFailures.Load(), notificationReadFailures.Load(), notificationLostReads.Load())
 	t.Logf("Skill request UI đối soát: requests=%d pending=%d approved=%d rejected=%d notifications=%d keys=%d; lostResponses=%d staleWrites=%d versionWrites=%d; browser steps ghi riêng", requests, pendingCount, approvedCount, rejectedCount, notifications, keys, lostResponses.Load(), staleWrites.Load(), versionWrites.Load())
 }

@@ -21,6 +21,7 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
   }
   let recoveryLogin = false
   let generation = 0
+  let backgroundCheck = false
   let csrf: string | null = null
   const listeners = new Set<() => void>()
   function set(next: SessionState) {
@@ -61,14 +62,16 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
           : previous.retryAt,
     })
   }
-  async function check(background = false) {
+  async function check(background = false, message = "") {
     if (
-      state.busy ||
+      (state.busy && (background || !backgroundCheck)) ||
       (recoveryLogin && state.phase === "signed-out") ||
       state.phase === "password-uncertain"
     )
       return
     const id = ++generation
+    // Kiểm quyền foreground phải bỏ principal cũ ngay, kể cả me nền còn chờ.
+    backgroundCheck = background
     const previous = state
     csrf = null
     set(
@@ -84,11 +87,13 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
           phase: "authenticated",
           principal,
           busy: false,
-          message: "",
+          message,
           retryAt: previous.retryAt,
         })
     } catch (error) {
       if (id === generation) failed(error, previous, "check")
+    } finally {
+      if (id === generation) backgroundCheck = false
     }
   }
   return {
@@ -99,7 +104,7 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
         listeners.delete(listener)
       }
     },
-    check: () => check(),
+    check: (message = "") => check(false, message),
     refresh: () => check(true),
     async catalogMutation<T>(operation: (token: string) => Promise<T>): Promise<T> {
       if (state.phase !== "authenticated" || state.principal?.must_change_password || state.busy)

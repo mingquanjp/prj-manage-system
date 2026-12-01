@@ -11,6 +11,48 @@ const person: Principal = {
   system_roles: ["HR"],
   must_change_password: false,
 }
+
+test("kiểm foreground thay me nền, xóa quyền cũ ngay và bỏ phản hồi nền đến muộn", async () => {
+  const background = deferred<Principal>()
+  const foreground = deferred<Principal>()
+  let calls = 0
+  const session = createAuthSession(
+    fake({
+      me: async () => {
+        calls++
+        if (calls === 1) return person
+        if (calls === 2) return background.promise
+        return foreground.promise
+      },
+    }),
+  )
+  await session.check()
+  const refreshing = session.refresh()
+  assert.equal(session.getSnapshot().principal, person)
+  const checking = session.check()
+  assert.equal(session.getSnapshot().principal, null)
+  assert.equal(session.getSnapshot().phase, "checking")
+  foreground.reject(new AuthError(503, "SERVICE_UNAVAILABLE"))
+  await checking
+  background.resolve(person)
+  await refreshing
+  assert.equal(session.getSnapshot().phase, "unavailable")
+  assert.equal(session.getSnapshot().principal, null)
+})
+
+test("thông báo kiểm quyền còn hiển thị sau khi dựng lại workspace, kiểm foreground không chen mutation", async () => {
+  const session = createAuthSession(fake())
+  const message = "Không thể mở đề nghị theo quyền hiện hành."
+  await session.check(message)
+  assert.equal(session.getSnapshot().message, message)
+  const pending = deferred<void>()
+  const writing = session.catalogMutation(async () => pending.promise)
+  await session.check()
+  assert.equal(session.getSnapshot().principal, person)
+  assert.equal(session.getSnapshot().busy, true)
+  pending.resolve()
+  await writing
+})
 function fake(overrides: Partial<AuthApi> = {}): AuthApi {
   return {
     me: async () => person,
