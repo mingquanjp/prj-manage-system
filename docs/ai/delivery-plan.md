@@ -8,6 +8,14 @@ Nguồn: [mục lục](../README.md), [62 FR/AC và các điểm mở](../produc
 
 ## Tiếp nối 27/11/2026 — sau đợt hồ sơ và review code
 
+### Đối chiếu 03/12/2026 — bàn giao kỹ năng MANUAL
+
+`main 6ee263b` đã ghép MSK F1–F3 đến DATN-60/PR78. DATN-61 kiểm browser từ tạo danh mục mới qua ADD approve → UPDATE approve → UPDATE reject → thông báo/official/lịch sử, reload/logout/Back, cùng regression Go/PG/FE/contract. [Kịch bản báo cáo và tài khoản tổng hợp](../api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026) và [ma trận MSK-DB/FR/bằng chứng/giới hạn](../../scripts/authdb/README.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng) là đầu ra bàn giao; chưa tự commit/merge hoặc chuyển Jira Done.
+
+FR-016 đạt phạm vi danh mục, FR-027 đạt quyết định MANUAL; FR-023 ghi đạt luồng MANUAL và chờ liên thông CV. FR-017 giữ Partial toàn FR vì phần task/tra cứu/giao việc chưa kiểm; FR-024/026 và FR-059/060 vẫn Partial theo căn cứ văn bản và sự kiện hồ sơ/kỹ năng. Không tăng phần trăm toàn app từ số test hoặc nhận trọn D03.
+
+Mốc tiếp theo giữ **10/12/2026 — D04**: khởi tạo dự án, trách nhiệm PM/PTCM, nhóm/task/requirements theo lịch bên dưới. Dữ liệu kỹ năng chính thức là đầu vào đã có; projection tra cứu ứng viên và quyền theo dự án phải thiết kế riêng. Chưa code D04 hoặc chốt công thức/điểm/hạng trong DATN-61. CV/storage/tệp và supplement/withdraw còn thuộc phạm vi tiếp nối có thiết kế được duyệt.
+
 Main `8fc3ebd` đã merge PCA F1–F4 cùng PR63–65 sửa lỗi/refactor/convention. Bằng chứng hồ sơ đọc tại [runbook](../api/auth-runbook.md) mục8–10 và [web README](../../web/README.md); không dùng các dòng “chưa triển khai” ở snapshot19/11 bên dưới làm trạng thái hiện tại. Migration head repo là000006, không còn000005. Không tự chuyển Jira Done hoặc tăng phần trăm từ merge.
 
 Đợt tiếp theo giữ mốc03/12: [kỹ năng thủ công MSK](../proposals/backend-manual-skills.md), [contract](../api/manual-skills.openapi.json), [SQL plan](../proposals/backend-manual-skills-sql-plan.md), [tickets](../proposals/backend-manual-skills-tickets.md). Quân xác nhận27/11 URL/giữ home và phạm vi chỉ văn bản; không CV/tệp/task/supplement/withdraw. FR016/017/023/027 là mục tiêu kiểm, FR024/026 còn Partial; không nhận toàn D03 hoặc notifications. Kế hoạch tuần27–28/11 thiết kế/review,29/11–01/12 triển khai xuyên tầng,02/12 kiểm/dữ liệu/demo,03/12 báo cáo. Chưa có giờ thực đủ để cam kết toàn đợt trong15–20h; nếu chậm giữ catalog/official read đã kiểm, ghi submit/decision chưa đạt thay vì cắt bảo vệ hoặc fake dữ liệu.

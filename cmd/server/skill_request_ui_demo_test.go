@@ -388,6 +388,35 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 	if invalidWrites != 0 || keys != requests {
 		t.Fatal("fault để lại ghi dở hoặc idempotency không khớp request")
 	}
+	var catalogAudits, invalidCatalogActors, browserCreatedSkills, invalidBrowserOfficial int
+	err = pool.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE actor_id IS DISTINCT FROM $1 AND actor_id IS DISTINCT FROM $2),count(DISTINCT entity_id) FILTER(WHERE entity_type='SKILL' AND operation='CREATE') FROM audit_events WHERE entity_type IN ('SKILL','SKILL_CATEGORY')`, director.UserID, director2.UserID).Scan(&catalogAudits, &invalidCatalogActors, &browserCreatedSkills)
+	authdb.Require(t, "đối soát actor audit danh mục browser", err)
+	if invalidCatalogActors != 0 {
+		t.Fatal("audit danh mục có actor ngoài Giám đốc fixture")
+	}
+	// Skill tạo qua UI không có official seed hoặc writer stale, nên năng lực phải khớp lần chấp thuận cuối.
+	err = pool.QueryRow(t.Context(), `WITH browser_skills AS (
+ SELECT DISTINCT entity_id AS skill_id FROM audit_events
+ WHERE entity_type='SKILL' AND operation='CREATE' AND actor_id IN ($1,$2)
+), pairs AS (
+ SELECT employee_id,skill_id FROM employee_skill_change_requests WHERE skill_id IN (SELECT skill_id FROM browser_skills)
+ UNION SELECT employee_id,skill_id FROM employee_skills WHERE skill_id IN (SELECT skill_id FROM browser_skills)
+)
+SELECT count(*) FROM pairs p
+LEFT JOIN employee_skills official USING(employee_id,skill_id)
+LEFT JOIN LATERAL (
+ SELECT request_id,proposed_values,resolved_by,resolved_at FROM employee_skill_change_requests r
+ WHERE r.employee_id=p.employee_id AND r.skill_id=p.skill_id AND r.status='APPROVED'
+ ORDER BY resolved_at DESC,request_id DESC LIMIT 1
+) approved ON true
+WHERE (official.employee_id IS NULL)<>(approved.request_id IS NULL)
+ OR (approved.request_id IS NOT NULL AND
+ ROW(official.proficiency_level::text,official.years_experience,official.note,official.approved_by,official.approved_at)
+ IS DISTINCT FROM ROW(approved.proposed_values->>'proficiency_level',(approved.proposed_values->>'years_experience')::numeric,approved.proposed_values->>'note',approved.resolved_by,approved.resolved_at))`, director.UserID, director2.UserID).Scan(&invalidBrowserOfficial)
+	authdb.Require(t, "đối soát official kỹ năng browser với quyết định cuối", err)
+	if invalidBrowserOfficial != 0 {
+		t.Fatal("official kỹ năng browser không khớp chấp thuận cuối hoặc bị đổi bởi pending/reject")
+	}
 	var profileRequests, profileNotifications, profileInvalid, profileKeys int
 	err = pool.QueryRow(t.Context(), `SELECT count(*),count(*) FILTER(WHERE r.requested_by<>e.user_id OR r.employee_id<>$1 OR (r.resolved_by IS NOT NULL AND r.resolved_by<>$2)) FROM employee_profile_change_requests r JOIN employees e ON e.employee_id=r.employee_id`, employee.EmployeeID, hr.UserID).Scan(&profileRequests, &profileInvalid)
 	authdb.Require(t, "đối soát actor request hồ sơ", err)
@@ -406,6 +435,7 @@ func TestSkillRequestUIDemoServer(t *testing.T) {
 	if profileInvalid != 0 || profileKeys != profileRequests {
 		t.Fatal("thông báo quyết định hồ sơ hoặc key bị thiếu/nhân")
 	}
+	t.Logf("Catalog UI đối soát: audits=%d browserCreatedSkills=%d; official khớp chấp thuận cuối, chưa chấp thuận giữ absence", catalogAudits, browserCreatedSkills)
 	t.Logf("Notification UI đối soát: profileRequests=%d profileNotifications=%d profileKeys=%d; list503=%d read503=%d lostRead204=%d", profileRequests, profileNotifications, profileKeys, notificationListFailures.Load(), notificationReadFailures.Load(), notificationLostReads.Load())
 	t.Logf("Skill request UI đối soát: requests=%d pending=%d approved=%d rejected=%d notifications=%d keys=%d; lostResponses=%d staleWrites=%d versionWrites=%d; browser steps ghi riêng", requests, pendingCount, approvedCount, rejectedCount, notifications, keys, lostResponses.Load(), staleWrites.Load(), versionWrites.Load())
 }

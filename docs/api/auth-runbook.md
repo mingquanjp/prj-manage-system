@@ -1,4 +1,6 @@
-# Runbook auth và demo tổ chức, tài khoản, hồ sơ
+# Runbook auth và demo tổ chức, tài khoản, hồ sơ, kỹ năng
+
+Demo kỹ năng ngày03/12/2026: xem [phần11](#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026). Phần1–10 giữ hướng dẫn/bằng chứng các đợt trước; không dùng fixture hoặc migration head lịch sử làm cấu hình MSK hiện hành.
 
 Điểm vào để chạy, demo và đối chiếu bằng chứng auth/OAP/PCA. Thiết kế tại [proposal auth](../proposals/backend-auth-session.md), [proposal OAP](../proposals/backend-organization-accounts-profile.md), [proposal PCA](../proposals/backend-profile-change-approval.md); HTTP tại các OpenAPI canonical tương ứng. Runbook không thay contract. Phần4/6 giữ bằng chứng lịch sử DATN-21; phần7 tiếp nối DATN-35; phần8 bàn giao F1–F3 PCA/DATN-46. Chưa có reset, gửi lại hoặc đổi mật khẩu tự nguyện; phạm vi hồ sơ hiện hành xem phần8, không suy từ các ghi nhận lịch sử bên dưới.
 
@@ -433,3 +435,65 @@ python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-review-fi
 Cả bốn package PASS: migrations14.291s, repository41.175s, HTTP6.337s, server21.355s. Không chạy suite DB cùng lúc với harness browser hoặc một suite DB khác. Regression auth/OAP/PCA giữ các ca body/permission/transaction hiện có; không suy đã kiểm lại toàn bộ luồng browser.
 
 Agent chính tự review diff; hai sub-agent review độc lập không còn finding chặn trong phạm vi bốn điểm sửa. Review hỗ trợ không phải phê duyệt GitHub hoặc runtime proof. Chưa kiểm lại toàn bộ F1–F4 qua browser, mail thật, HTTPS/Neon/deploy/pentest hoặc mọi tình huống mạng; không tự commit/push/PR/merge/Done.
+
+## 11. DATN-61 / MSK-T12 — Demo kỹ năng ngày03/12/2026
+
+### Chuẩn bị và tài khoản
+
+Nguồn bản ghép: `main 6ee263b`, đã có PR78 và F1–F3 MSK. Giữ phạm vi văn bản theo [proposal mục3/6–10](../proposals/backend-manual-skills.md); chưa có CV, tệp hoặc căn cứ task. Đây là demo backend/DB thật trong môi trường test dùng một lần, không phải prototype.
+
+Cần Docker Desktop, Go theo go.mod, Python3, Node24 và pnpm11. Nếu thiếu dependency FE, chạy `pnpm install --frozen-lockfile` tại `web/`. Runner giữ state tại checkout gốc, còn `go -C` và Vite phải cùng trỏ checkout chứa DATN-61. Chỉ bắt đầu khi `manage.py check` xác minh PG18/owner/DB gốc rỗng. Không chạy integration cùng lúc với harness. Hai terminal đã dùng trong lượt kiểm này:
+
+```sh
+# Terminal 1 — backend/PG test, chờ dòng Skill request UI ready
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+SKILL_UI_TEST_PORT=5175 GOCACHE=/private/tmp/ai-staffing-DATN-60-go-cache python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing test -tags=integration,profileuidemo -p 1 ./cmd/server -run '^TestSkillRequestUIDemoServer$' -count=1 -timeout=55m -v
+
+# Terminal 2 — frontend cùng checkout; dùng Node24/pnpm11
+cd /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing/web
+VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5175 --strictPort
+```
+
+Tên thư mục datn-60 được giữ vì tái sử dụng checkout sạch; nhánh nguồn là `feature/DATN-61-skills-demo-handoff`. Sau merge, có thể thay cả hai đường dẫn source bằng checkout main tương ứng. Không copy state runner hoặc file credential giữa các checkout.
+
+URL thống nhất: **http://127.0.0.1:5175/login**, backend test18080. Không dùng localhost thay host này. Mật khẩu fixture tổng hợp cho tất cả tài khoản dưới đây là `12345678`; chỉ dùng trong DB test, không lưu trong browser. Không cần Gmail/OAuth để chạy harness này.
+
+| Vai | Tài khoản tổng hợp | Dùng để |
+|---|---|---|
+| Nhân viên | employee@example.invalid | Gửi ADD/UPDATE, xem official/lịch sử và kết quả |
+| Giám đốc1 | director@example.invalid | CRUD danh mục, xem thông báo, quyết định đề nghị người khác |
+| Giám đốc2 | director2@example.invalid | Kiểm hai người xử lý; dùng cửa sổ/browser có phiên độc lập |
+| HR | hr@example.invalid | Regression hồ sơ; không có quyền quản trị/duyệt kỹ năng |
+| Admin | admin@example.invalid | Kiểm không có quyền Giám đốc mặc định |
+| Phiên hạn chế | limited@example.invalid | Chỉ kiểm cổng đổi mật khẩu, không cần đổi credential để demo MSK |
+
+Fixture có125 kỹ năng,23 official,32 đề nghị kỹ năng ban đầu và thông báo hồ sơ trộn. Đây là dữ liệu nền do SQL/adapter seed tạo, không tính là thao tác browser của buổi demo. Dùng tên mới trong bảng dưới để phân biệt dữ liệu vừa tạo. Khởi động lại harness tạo DB mới: dữ liệu và phiên của lượt trước không còn.
+
+`pnpm dev` tại `web/` vẫn dùng UI5174/backend8080 và có nhân viên/Giám đốc tổng hợp. Startup local hiện cần cấu hình Gmail OAuth hợp lệ như hướng dẫn local; không dùng cách này để hứa chạy từ máy sạch không có credential. Harness5175 độc lập OAuth, có Giám đốc thứ hai và fault phục vụ kiểm chứng. Không trộn hai backend/fixture.
+
+### Flow báo cáo 10–15 phút
+
+Các bước dưới là kịch bản chạy lại; kết quả thực quan sát được ghi riêng trong ma trận DATN-61 tại runbook DB.
+
+| Bước | Thao tác trình bày | Kết quả cần chỉ ra và lời giải thích |
+|---|---|---|
+| 1 — Danh mục | Login Giám đốc1; `/skill-catalogs/categories` thêm `Demo 03/12`; `/skill-catalogs/skills` thêm `Go demo 03/12` thuộc nhóm đó | Danh mục lưu thật. Tên có thể sửa nhưng định danh giữ nguyên; chưa công nhận kỹ năng cho nhân viên |
+| 2 — Gửi ADD | Logout, login nhân viên; `/skills` chọn kỹ năng vừa tạo. Chọn Trung cấp,1.5năm, ghi chú `Xây API tổng hợp`; giải trình `Tự xây API và kiểm transaction trong bài thực hành tổng hợp` | Chưa có official nên server suy ADD. Hướng dẫn bốn mức cạnh lựa chọn, số năm không tự suy mức. Sau gửi chỉ có PENDING, official chưa xuất hiện |
+| 3 — Duyệt ADD | Logout, login Giám đốc1. Mở chuông, chọn đề nghị; xem before/proposed/current. Approve với lý do `Đã đối chiếu phần triển khai và kết quả kiểm thử tổng hợp` | GET kiểm quyền trước khi mở/read. Official, terminal và thông báo owner lưu cùng transaction; không tự duyệt request của mình |
+| 4 — Kết quả | Login nhân viên; chọn thông báo kết quả, xem chi tiết và official rồi reload | Official Trung cấp/1.5năm; lịch sử giữ actor/thời điểm/lý do; pending trước đó không được coi là official |
+| 5 — UPDATE được duyệt | Đề nghị Nâng cao/2.0năm, note giữ nguyên, giải trình `Bổ sung xử lý cạnh tranh và đối soát sau lỗi`. Giám đốc approve với lý do `Đủ căn cứ cho phần điều chỉnh` | Before lấy từ official hiện hành; sau approve official đổi sang Nâng cao/2.0 |
+| 6 — UPDATE bị từ chối | Nhân viên đề nghị Chuyên gia/3.0năm, giải trình `Đề nghị đánh giá khả năng định hướng giải pháp`. Giám đốc reject với lý do `Chưa đủ căn cứ về định hướng và hỗ trợ người khác` | Owner nhận kết quả REJECTED, official vẫn Nâng cao/2.0; quyết định cũ vẫn đọc được |
+| 7 — Bảo toàn và giới hạn | Reload, logout, Back; trình bày ma trận FR và phần tiếp theo | Không khôi phục dữ liệu ngoài phiên. Căn cứ hiện chỉ văn bản; không trình diễn link task/CV giả. Kỹ năng chính thức là đầu vào dữ liệu cho D04, chưa phải công thức gợi ý |
+
+Nếu còn thời gian: mở cùng request PENDING trên hai tab, quyết định tab1 rồi thử tab2 để minh họa conflict; không bấm lại sau mất phản hồi. Không dùng lỗi/fault làm flow chính của buổi báo cáo.
+
+### Dọn, khắc phục và giới hạn
+
+Kết thúc backend bằng `kill -USR1 <PID-binary-test>` lấy từ log ready. Chờ đối soát/cleanup PASS, rồi Ctrl+C Vite và chạy `manage.py check` lại. Không kill9, force version hoặc DROP DB bằng tay để làm xanh guard. Nếu port đã có listener, xác minh lượt đang dùng trước khi dừng; không để Vite tự nhảy port vì Origin không còn khớp.
+
+Lỗi phiên/CSRF: kiểm đúng host/port và backend hiện hành, về login và đăng nhập lại. Nếu mất response submit/decision, tải GET lịch sử/chi tiết để đối soát; không gửi lại mù. Fault markers/signals chỉ thuộc harness, phải khôi phục trước đổi vai và dọn. Các lỗi có kiểm soát, thời điểm thực chạy và FR coverage xem [ma trận DATN-61](../../scripts/authdb/README.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng).
+
+Các marker stale/version/DB/mất phản hồi dùng kỹ năng fixture C05–C09. Không dùng writer `MSK_UI_STALE` trên kỹ năng vừa tạo trong flow báo cáo: đối soát official cuối của nhóm kỹ năng tạo qua UI giả định chỉ adapter approve mới thay official, còn writer stale là phép kiểm nền độc lập.
+
+Không nhận toàn D03 hoặc toàn notifications từ luồng MANUAL; không có bằng chứng HTTPS, Neon, deploy, pentest hoặc mọi outage vật lý. Điểm mở về storage/CV/task và công thức vẫn theo delivery-plan, không được quyết định trong runbook.

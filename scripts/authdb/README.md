@@ -1,5 +1,88 @@
 # PostgreSQL test cho auth — DATN-6 / AUTH-T05
 
+## DATN-61 / MSK-T12 — Ma trận bàn giao kỹ năng
+
+Nguồn kiểm: `main 6ee263b` đã merge PR78, diff DATN-61; Go1.27.4 darwin/arm64, Node24.15.0/pnpm11.19.0, PostgreSQL18 test sở hữu. [Runbook phần11](../../docs/api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026) giữ tài khoản, flow báo cáo, cách chạy/dọn. Ma trận dưới ánh xạ yêu cầu sang test thực; kết quả thực chạy của lượt này ghi riêng, không suy PASS từ tên test hoặc review nguồn.
+
+| Ca | Bằng chứng thực thi / nguồn dùng lại |
+|---|---|
+| MSK-DB01 | `TestMSKEmptyDownUp`, `TestMSKRequestJSONStateFKAndIndexes`, `TestMSKLegacyNoteExceptionAndNameBoundaries`: schema/FK/index/NULL/state và head7 |
+| MSK-DB02 | `TestMSKLegacyPreservesValuesApprovalAndExistingDomains`, `TestMSKPreflightRefusesBeforeDirty`, `TestMSKNameNormalizationParityWithPostgres`: linkage user≠employee, actor import, bảo toàn auth/OAP/PCA và guard legacy |
+| MSK-DB03 | `TestMSKDownRefusesEachDataKindBeforeDDL`, `TestMSKDownRefusesUnreviewedDependency`, `TestMSKDDLFailureAndPostPreflightGuard`, `TestMSKDownDDLFailureRollsBack`: down/guard/dirty/rollback DDL, không coi down là backup |
+| MSK-DB04 | `TestSkillCatalogCRUDPermissionsAndReferences`, `TestSkillCatalogSnapshotLiteralAndAudit`: CRUD, tên Unicode, literal search/snapshot, audit/no-op và chặn tham chiếu |
+| MSK-DB05 | `TestSkillCatalogConcurrentUniqueAndCategoryReference`, `TestSkillChangeRaceActualCatalogDelete`: hai connection/barrier và adapter thật, cả hai thứ tự xóa–submit |
+| MSK-DB06 | `TestSkillChangeSubmitReplayAndRead`, `TestSkillChangeLegacyNoteUpdateTerminalReplay`, `TestSkillChangeLegacyPositionSubmitListDetail`, `TestSkillChangeNewSubmissionYearsBoundaries`: ADD/UPDATE, NULL/0, before/no-op, note/vị trí legacy, giới hạn mới0–60 |
+| MSK-DB07 | `TestSkillChangeConcurrentKeyAndPending`, `TestSkillChangeReplayCorruptionFailsClosed`, `TestSkillChangeHistoricalYearsReadReplayAndApprove`: cùng key/khác key/pending, fail closed, năm lịch sử qua đọc/replay/approve |
+| MSK-DB08 | `TestSkillChangeDecisionConcurrentSingleWinner`, `TestSkillChangeDecisionStaleVersionAndOfficial`, `TestSkillChangeDecisionTargetAndSelfRules`: một người thắng, stale/version/absence, không self, inactive/locked target |
+| MSK-DB09 | `TestSkillChangeActorAndRecipientRecheck`, `TestSkillChangeDirectorActorAndRecipientSnapshot`, `TestSkillChangeDecisionActorRecheckAfterLock`, `TestSkillChangeDecisionTargetRecheckAfterLock`, `TestSkillChangeDecisionLinkageRecheckAfterLock`: recheck quyền/cờ/linkage/recipient |
+| MSK-DB10 | `TestSkillChangeAtomicFaultsAndCommitOutcomes`, `TestSkillChangeDecisionFaultsAndCommitOutcomes`, `TestSkillChangeDecisionLegacyNoteActualApprove`: nguyên tử request/key/official/terminal/notification, lỗi từng write/commit, raw note; không audit trùng quyết định |
+| MSK-DB11 | HTTP+PG catalog application tests, `TestSkillChangeHTTPSixRoutesPersistReplayAndDTO`, `TestSkillChangeHTTPRightsAndCurrentSession`, `TestSkillChangeHTTPStrictBoundaryAndProtection`, `TestSkillChangeHTTPDecisionBoundaryAndTargetRules`, `TestSkillChangeHTTPNoChangesDoesNotWrite`, `TestSkillChangeHTTPFaultAndUnknownCommit`, `TestSkillChangeHTTPDatabaseTimeout`, `TestSkillChangeHTTPYearsLimitKeepsHistoricalBefore`, `TestSkillNotificationApplicationPostgres`; chi tiết từng task bên dưới |
+| MSK-DB12 | Browser F1–F3 DATN-61, có writer UI submit/decision thật. Dùng lại ca giới hạn/phiên/legacy đã kiểm DATN-53/58/59/60 đúng tầng và phiên bản; ghi rõ phần kiểm lại và phần kế thừa |
+
+Đối chiếu route:8 danh mục (`GET/POST /api/skill-categories`, `PATCH/DELETE /api/skill-categories/{id}`, tương tự `/api/skills`) và6 năng lực/đề nghị (`GET /api/employees/{id}/skills`, `POST /api/employees/{id}/skill-change-requests`, `GET /api/skill-change-requests`, `GET /api/skill-change-requests/{id}`, `POST .../{id}/approve`, `POST .../{id}/reject`). Hai API thông báo hiện hữu là `GET /api/notifications`, `POST /api/notifications/{id}/read`; chúng nằm trong10 PCA, không cộng thành endpoint mới. Inventory toàn router45 operation nghiệp vụ +health; tests `TestSkillCatalogCompleteRouteInventory`, `TestSkillChangeSwaggerCanonicalSubset`, `TestSkillChangeSwaggerDependencyAndDevGate`, `TestNotificationSwaggerOperationInventory` đối chiếu router/canonical/Swagger dev.
+
+### FR coverage và đầu vào D04
+
+| FR | Mức bàn giao và phần tiếp nối |
+|---|---|
+| FR-016 | Đạt AC1–2 trong phạm vi quản lý danh mục hiện hành: CRUD/reference/audit và quyền Giám đốc; không trạng thái ACTIVE/INACTIVE danh mục, CRUD không tự công nhận năng lực. Browser lượt này có create/rename/reload/reference, các nhánh CRUD còn lại dùng regression PG và bằng chứng DATN-53 |
+| FR-017 | Partial toàn FR: đọc official tách pending, bốn mức và không suy từ năm đã có; tương tác với task/tra cứu/giao việc ở AC2 thuộc D04 chưa kiểm |
+| FR-023 | Đạt luồng MANUAL theo AC1 và unique pending hiện hành. Chưa kiểm phối hợp writer CV, schema hiện chỉ nhận MANUAL; không nhận trọn liên thông CV từ unique index |
+| FR-024 | Partial: giải trình/căn cứ văn bản ngoài hệ thống; chưa gắn đóng góp task, CV hoặc tệp thật |
+| FR-026 | Partial: before/proposed/current, mã/vị trí/ngày, hướng dẫn mức, lịch sử và ý kiến chuyên môn văn bản; chưa có căn cứ task/nộp/nghiệm thu/CV |
+| FR-027 | Đạt quyết định MANUAL theo AC1–2: approve/reject có lý do, version/before, no-op submit; không tự duyệt hoặc sửa terminal. NO_CHANGE không phải trạng thái được tạo cho MANUAL; không suy đã kiểm quyết định từ nguồn CV |
+| FR-059/060 | Partial theo sự kiện: hồ sơ/kỹ năng, own-list/read, filter/count và GET kiểm quyền đã nối; chưa nhận các sự kiện dự án/task/effort hoặc toàn app |
+| FR-025/028 | Chưa nhận toàn bộ: không supplement/withdraw; lịch sử MANUAL hiện có không thay lịch sử CV/REMOVE hoặc mọi nguồn |
+
+D04 nhận các ID danh mục ổn định, liên kết nhân viên–kỹ năng và mức/năm/note chính thức sau approve; pending/rejected không dùng làm đầu vào năng lực. API hiện có phục vụ self/Director theo mục đích, không phải API tra cứu ứng viên PM/PTCM. D04 phải thiết kế projection/quyền riêng, không mở lại PII hồ sơ hành chính hoặc dùng snapshot pending. CV/task/storage, công thức/điểm/hạng không được chốt từ đợt này.
+
+### Lệnh và kết quả lượt DATN-61
+
+Tại gốc source chạy Go vet/test/build; tại `web/` chạy `pnpm check`. Sau guard PG chạy tuần tự đúng bốn package như mục DATN-60 bên dưới; khi kiểm branch này, thay đường dẫn source bằng checkout DATN-61 đang dùng. Bộ kiểm tĩnh gồm năm file bắt buộc và `scripts/check-swagger.test.mjs` (58 tests); năm file bắt buộc riêng là48. Harness browser dùng build tags `integration,profileuidemo`, độc lập suite integration thường. Không copy state/credential runner giữa checkout.
+
+Kết quả thực chạy ngày03/12/2026:
+
+| Phạm vi | Kết quả |
+|---|---|
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` đạt; tagged vet/compile harness đạt sau thêm assertion |
+| FE/tĩnh | `pnpm check` đạt288 frontend/model +15 harness tests, lint/format/typecheck/build;58 tests contract/harness/Swagger đạt, không skip. Build giữ cảnh báo chunk>500kB |
+| PostgreSQL | Bốn package tuần tự PASS: migrations43.433s, repository123.372s, HTTP14.338s, server39.734s. Gồm các ca MSK-DB01–11 trong ma trận và auth/OAP/PCA regression |
+| Browser F1–F3 | Browser trong app, UI5175→backend18080/PG18 thật. Tạo nhóm `Demo 03/12`, skill `Go demo 03/12`; reload/search thấy DB. ADD#33 Trung cấp/1.5 được approve; UPDATE#34 Nâng cao/2.0 được approve; UPDATE#35 Chuyên gia/3.0 bị reject, current giữ Nâng cao/2.0. Mỗi lần qua chuông→GET→quyết định→thông báo owner; reload terminal đúng |
+| Danh mục và input | Biên60.1 bị UI chặn,1.5 được gửi; A01 pending trùng bị chặn. Skill đang tham chiếu không xóa được; đổi tên sang `Go demo 03/12 chuẩn`, reload giữ liên kết |
+| Quyết định/lỗi | Request#7 hai tab cùng phiên: approve tab1 thắng, reject tab2 được tải lại terminal. #6 marker stale giữ PENDING; #10 marker version yêu cầu tải lại. #4 không có action self-decision. #5 inactive chặn approve, reject thành công. Trigger `MSK_UI_DB` làm submit lỗi và khóa gửi lại; #8 `MSK_UI_LOST` approve không báo success, GET đối soát thấy APPROVED |
+| Phiên/focus | USR2 bỏ DIRECTOR, HUP limited, mỗi ca me503: thao tác cũ không giữ list/detail/nháp. Đã khôi phục flags. Escape trả focus chuông; logout/Back về login, không khôi phục workspace |
+| Đối soát PG/cleanup | Harness PASS369.71s (package369.960s):35 request/35 key,5 pending/5 approved/25 rejected,99 skill notifications;3 profile request/3 key/5 profile notifications.3 audit danh mục/1 browser-created skill; official khớp approved cuối gồm level/years/note/actor/time. Counter1 lost-response,1 stale writer,1 version writer. DB fault không còn row; không nhân terminal notification. Vite dừng,5175/18080 trống |
+| Localdev/guard | `TestPrepareHeadLocaldev` PASS0.904s kiểm seed hiện hành; sau đó `TestAuthRepositoryRootRemainsEmpty` PASS0.309s. Check sau browser xác nhận PG18/owner/public_tables=0 |
+
+Giới hạn phép kiểm: hai tab browser dùng cùng Giám đốc; cạnh tranh hai người/connection thật được kiểm ở `TestSkillChangeDecisionConcurrentSingleWinner`, không gọi hai tab là hai người. Stale/version dùng writer fixture, DB fault dùng trigger57014, lost-response đóng socket sau commit thật; không nhận outage vật lý. Không dùng fault stale trên skill tạo mới qua UI. Lượt này chỉ mở panel trộn hồ sơ/kỹ năng; mở thông báo hồ sơ/own-read/read503/filter/page/count dùng lại DATN-60 vì code tương ứng không đổi. Mobile375px dùng lại kết quả DATN-60 và resource tests; viewport override lượt DATN-61 không có hiệu lực (DOM vẫn1280px), không ghi thành PASS375 mới. Không kiểm mọi trình duyệt,HTTPS/Neon/deploy/pentest hoặc log toàn app sạch.
+
+Tự review và hai sub-agent review đã đối chiếu nghiệp vụ/code/convention/bằng chứng; không còn finding chặn. Các góp ý về phạm vi assertion stale và văn phong hướng dẫn được xử lý. Không phát hiện lỗi sản phẩm mới cần mở Bug trong lượt này; các giới hạn trên vẫn giữ nguyên. Chưa commit/push hoặc tự chuyển Jira Done.
+
+Lệnh thực tại source DATN-61 (checkout tái sử dụng giữ tên datn-60):
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+go vet -tags=integration,profileuidemo ./cmd/server
+go test -tags=integration,profileuidemo ./cmd/server -run '^$' -count=1
+node --test scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs scripts/check-swagger.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+FE tại `web/`: `PATH=/Users/quanjp/.nvm/versions/node/v24.15.0/bin:$PATH pnpm check`. Go dùng `GOCACHE=/private/tmp/ai-staffing-DATN-60-go-cache`. Tại checkout giữ state runner:
+
+```sh
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-60-go-cache python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+# Sau suite mới chạy hai terminal browser theo runbook phần11; dừng/dọn xong mới chạy guard:
+python3 scripts/authdb/manage.py check
+GOCACHE=/private/tmp/ai-staffing-DATN-60-go-cache python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing test -tags=integration -p 1 ./cmd/localdev -run '^TestPrepareHeadLocaldev$' -count=1 -timeout=1m
+GOCACHE=/private/tmp/ai-staffing-DATN-60-go-cache python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
 ## DATN-60 / MSK-T11 — Thông báo kỹ năng và hồ sơ trên UI server
 
 Nguồn: [proposal MSK mục 6.3–6.4/7](../../docs/proposals/backend-manual-skills.md#63-thông-báo), [canonical notifications PCA](../../docs/api/profile-change-approval.openapi.json) và [brief UI](../../web/README.md#brief-datn-60--msk-t11--thông-báo-kỹ-năng). UI dùng lại panel PCA và API thông báo hiện có; GET chi tiết được phép rồi mới mở/read, không suy quyền từ thông báo hoặc URL. Không gửi Gmail, không polling và không thêm endpoint sản phẩm.
