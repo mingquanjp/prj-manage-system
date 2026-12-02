@@ -2,6 +2,10 @@
 
 ## Hiện trạng
 
+### Brief DATN-61 / MSK-T12 — Bàn giao demo kỹ năng 03/12
+
+Kiểm bản ghép từ `main 6ee263b` theo [proposal MSK mục 3/7–10](../docs/proposals/backend-manual-skills.md), [SQL/test plan mục 7–8](../docs/proposals/backend-manual-skills-sql-plan.md) và các brief F1–F3 bên dưới. Mục tiêu là chạy lại catalog → ADD/UPDATE → quyết định → thông báo → official/lịch sử trên UI và PostgreSQL test, tổng hợp MSK-DB01–12/FR cùng giới hạn. Dùng lại harness và test còn khớp nguồn; chỉ bổ sung kiểm chứng hoặc sửa lỗi có căn cứ. Không thêm nghiệp vụ CV/task/storage, công thức, endpoint hoặc dependency. Tiêu chí: các cổng Go/PG/FE/contract/harness, browser và cleanup có kết quả; [runbook demo](../docs/api/auth-runbook.md) ghi cách chạy, tài khoản tổng hợp, flow báo cáo và phần chưa kiểm. Chưa coi checklist là PASS.
+
 ### Brief DATN-60 / MSK-T11 — Thông báo kỹ năng
 
 Nối ba sự kiện kỹ năng vào chuông/panel server hiện có theo [proposal MSK mục 6.3–6.4/7](../docs/proposals/backend-manual-skills.md#63-thông-báo) và [canonical notifications PCA](../docs/api/profile-change-approval.openapi.json). Giữ danh sách trộn hồ sơ/kỹ năng, filter all/unread, phân trang và count từ server. Không thêm dependency, endpoint, polling hoặc trang mới.

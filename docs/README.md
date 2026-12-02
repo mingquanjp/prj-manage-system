@@ -75,6 +75,8 @@ Jira: Epic DATN-49, task DATN-50–61 theo journal local và xác nhận của Q
 
 DATN-58/59 đã merge UI `/skills` và `/skill-reviews` qua PR #75/#77. DATN-60 nối thông báo kỹ năng vào panel PCA, kiểm quyền trước mở và giữ own-read độc lập; [runbook DATN-60](../scripts/authdb/README.md#datn-60--msk-t11--thông-báo-kỹ-năng-và-hồ-sơ-trên-ui-server) giữ lệnh, bằng chứng browser/PostgreSQL và giới hạn. Không nhận toàn FR-059/060 hoặc cả đợt MSK từ riêng luồng này; bàn giao xuyên luồng thuộc DATN-61.
 
+DATN-61 kiểm bản ghép sau PR78 cho báo cáo03/12: [flow/tài khoản/cách chạy-dọn](api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026), [ma trận MSK-DB01–12/route/FR và giới hạn](../scripts/authdb/README.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng). Đầu vào D04 là năng lực chính thức đã được công nhận; chưa có projection ứng viên PM/PTCM, CV/task/storage hoặc công thức phân công.
+
 ## 3. Database — không đọc lại toàn bộ bước 1–5
 
 - Điểm vào: [bản hợp nhất 33 bảng](design/database-proposal-2026-10-14.md).
