@@ -37,7 +37,7 @@ Theo [chốt tiếp nối 28/10](../../docs/business-baseline-2026-10-20.md#quy�
 Phụ trách chuyên môn thực hiện; PM chỉ thực hiện khi kiêm nhiệm trách nhiệm này.
 Chỉ project PLANNING/IN_PROGRESS. Tạo group tên unique trong project.
 Task có group cùng project, mã unique/project, tên, estimate >0, ≥1 requirement hợp lệ.
-Requirements unique skill; PTCM đặt weight theo task trước giao, miền giá trị/chuẩn hóa chờ công thức; level bốn mức chính thức.
+Requirements unique skill; PTCM đặt weight số nguyên 1–5 theo task trước giao (Quân chốt05/12/2026), level bốn mức chính thức. Weight thể hiện mức quan trọng; công thức/chuẩn hóa vẫn mở, không tự suy điểm. [Proposal PST](../../docs/proposals/backend-project-setup.md) giữ contract triển khai đợt setup.
 Ngày task tùy chọn nhưng nhập đủ cặp, trong ngày project; create task+requirements atomically.
 Không parent task/task_type/label, group không được giao người; nhóm là gói công việc/module, được phép trống khi lập kế hoạch.
 Đầu ra nằm trong description, acceptance_criteria giữ riêng; đủ rõ trước giao. Ngày kế hoạch ban đầu được giữ; sửa ngày hiện hành có lý do/audit, không chặn effort muộn hợp lệ.

@@ -149,7 +149,7 @@ Không khẳng định toàn schema “3NF tuyệt đối”: projection và sna
 
 | Phạm vi | Phần còn mở, không tự coi đã triển khai |
 |---|---|
-| Công thức | Miền weight, kiểu vật lý phù hợp, chuẩn hóa, params/input/score_details, dữ liệu effort đủ điều kiện; không tự đưa Q/T vào điểm |
+| Công thức | Chuẩn hóa weight, params/input/score_details và dữ liệu effort đủ điều kiện còn mở; không tự đưa Q/T vào điểm. Miền nhập weight nguyên 1–5 và SMALLINT đã chốt05/12/2026 tại [thiết kế PST](../proposals/backend-project-setup.md), không áp chuyển đổi mất dữ liệu legacy. |
 | CV/API | Provider/model, cách chạy worker; tạm giữ text/retry/lease; mapping trùng muộn không mở lại terminal |
 | Tệp minh chứng | Loại/số/dung lượng, private access và cleanup upload chưa gắn; JSON không tự giải quyết quyền tệp |
 | Session/retry | Timeout tuyệt đối, idle, reset, CSRF contract, phạm vi endpoint/retention; sáu cột chưa cam kết idle timeout |

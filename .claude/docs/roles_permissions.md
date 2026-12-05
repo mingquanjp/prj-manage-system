@@ -10,6 +10,8 @@ Nguồn quyết định: [baseline hiện hành](../../docs/business-baseline-20
 
 ## 1. Vai trò và trách nhiệm hiện hành
 
+**Chốt05/12/2026 — workspace/API dự án:** Giám đốc đọc danh sách/thông tin dự án và tiến độ tổng hợp; nhóm/task/requirements chỉ PM/PTCM của đúng dự án. Quyền Giám đốc không mở execution/log/comment qua workspace này. Quyền đọc projection căn cứ task được dẫn chiếu khi xét kỹ năng theo R06/FR-026 giữ nguyên, chưa được nối ở đợt setup. PM/PTCM là trách nhiệm hiện hành, người chỉ được giao một task không tự được đọc toàn project. Chi tiết đợt setup tại [proposal PST](../../docs/proposals/backend-project-setup.md) mục4.
+
 Quản trị viên, HR và Giám đốc là vai trò ở phạm vi hệ thống/tổ chức. PM và phụ trách chuyên môn là trách nhiệm trong dự án; một người có thể đảm nhiệm khác nhau ở các dự án. Nhân viên là nền tảng chung. Không suy quyền từ chức danh, tag hoặc một enum role toàn hệ thống. Mô hình đề xuất cho doanh nghiệp nhỏ–vừa, không phải quy tắc chung cho mọi doanh nghiệp.
 
 | Chức năng | Người chịu trách nhiệm và phạm vi |

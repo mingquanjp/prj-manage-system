@@ -68,6 +68,8 @@ Bổ sung căn cứ kỹ năng PENDING gồm giải trình, 0..n assignment/subm
 
 ## 3. Dự án, công việc và phân công
 
+**Contract đợt 10/12 chốt05/12/2026:** [canonical PST](../../docs/api/project-setup.openapi.json) có 13 operation planned; PATCH project chỉ chỉ định PTCM, PATCH task lưu toàn bộ đặc tả+requirements cùng transaction. Các route vòng đời/phân công/PUT requirements trong danh sách thiết kế tổng thể bên dưới chưa được đưa vào đợt này; không tự publish Swagger.
+
 ```text
 GET|POST /api/projects                        # POST Giám đốc, chọn PM ngay khi tạo
 GET|PATCH /api/projects/{id}                  # PM metadata; đổi pm_employee_id chỉ Giám đốc
@@ -95,7 +97,7 @@ POST /api/task-submissions/{id}/review        # PTCM hiện hành
 GET|POST /api/tasks/{id}/comments
 ```
 
-Chỉ định technical_lead_employee_id là thao tác PM, kiểm tra điều kiện không thực hiện task cùng dự án; route PATCH project không cho trộn trường khác quyền. Không transfer-pm workflow riêng. description gồm đầu ra, acceptance_criteria riêng; đủ rõ trước giao và đóng băng scope/estimate/requirements sau first_assigned_at. Weight do PTCM đặt theo task, miền/chuẩn hóa theo công thức chưa chốt.
+Chỉ định technical_lead_employee_id là thao tác PM, kiểm tra điều kiện không thực hiện task cùng dự án; route PATCH project không cho trộn trường khác quyền. Không transfer-pm workflow riêng. description gồm đầu ra, acceptance_criteria riêng; đủ rõ trước giao và đóng băng scope/estimate/requirements sau first_assigned_at. Weight do PTCM đặt theo task, số nguyên 1–5 đã chốt05/12/2026; công thức/chuẩn hóa vẫn chưa chốt.
 
 Confirm nhận task_id/employee_id/run_id/item_id khi dùng/adjust_reason và dữ liệu nền cần đối chiếu; không nhận score/rank làm chuẩn. MANUAL không item/score, sau run có run và lý do. Một commit/run. Không roster, PM không duyệt từng phân công. Giao lại manual đóng lượt cũ/tạo lượt mới cùng transaction, gợi ý giao lại phải thu hồi trước. Bộ ended do server ghi, không API PATCH assignment tùy ý. Trạng thái DONE/hủy kết thúc lượt; rejected review giữ lượt mở.
 

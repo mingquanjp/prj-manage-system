@@ -61,7 +61,8 @@ test("kiểm kê giữ công cụ Jira và test offline, không chạy API thậ
   const files = await requiredFiles()
   for (const path of ["scripts/jira/auth_import.py", "scripts/jira/test_auth_import.py", "scripts/jira/README.md",
     "scripts/jira/pca_import.py", "scripts/jira/test_pca_import.py", "scripts/jira/README-pca.md",
-    "scripts/jira/msk_import.py", "scripts/jira/test_msk_import.py", "scripts/jira/README-msk.md"]) {
+    "scripts/jira/msk_import.py", "scripts/jira/test_msk_import.py", "scripts/jira/README-msk.md",
+    "scripts/jira/pst_import.py", "scripts/jira/test_pst_import.py", "scripts/jira/README-pst.md"]) {
     assert.ok(files.includes(path), `Thiếu nguồn công cụ Jira: ${path}`)
   }
 })

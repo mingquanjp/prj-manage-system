@@ -66,7 +66,7 @@ Chuẩn bị backend: [dự thảo FR và tiêu chí nghiệm thu](product/funct
 - DATN-44 nối UI HR hàng chờ/đối chiếu/quyết định tại `/personnel/profile-requests` và `/{id}`; mapping, bằng chứng browser+PG, review và giới hạn tại [web README](../web/README.md#datn-44--pca-t08--hàng-chờ-và-quyết-định-hồ-sơ-hr). Không nhận đã ghép toàn UI self/thông báo hoặc F4.
 - [Bộ ticket PCA](proposals/backend-profile-change-approval-tickets.md):1 Epic/12 Task, đủ WBS/phụ thuộc/AC/lệnh kiểm. Snapshot nội dung import được giữ nguyên; mapping Jira thực DATN-36–48 và nguồn CHECK tại proposal mục10.1, không chạy lại importer để cập nhật tiến độ.
 - [SQL/test plan hồ sơ](proposals/backend-profile-change-approval-sql-plan.md): preflight, request/idempotency, chuyển notification legacy, khóa/stale/rollback và ma trận kiểm chứng dự kiến; chưa chạy DB, không áp Neon.
-- [Công cụ Jira](../scripts/jira/README.md): diagnose/plan/apply/check khi được giao; token nhập ẩn. Đợt OAP dùng [script/hướng dẫn riêng](../scripts/jira/README-oap.md); đợt PCA dùng [importer PCA](../scripts/jira/README-pca.md). Mỗi đợt có journal riêng; không dùng apply auth hoặc journal đợt khác. Không chạy import lại để cập nhật tiến độ.
+- [Công cụ Jira](../scripts/jira/README.md): diagnose/plan/apply/check khi được giao; token nhập ẩn. Đợt OAP dùng [script/hướng dẫn riêng](../scripts/jira/README-oap.md); đợt PCA dùng [importer PCA](../scripts/jira/README-pca.md). Đợt D04 dùng [importer PST](../scripts/jira/README-pst.md). Mỗi đợt có journal riêng; không dùng apply auth hoặc journal đợt khác. Không chạy import lại để cập nhật tiến độ.
 
 ### Đợt kỹ năng thủ công — chuẩn bị báo cáo 03/12/2026
 
@@ -77,6 +77,10 @@ Jira: Epic DATN-49, task DATN-50–61 theo journal local và xác nhận của Q
 DATN-58/59 đã merge UI `/skills` và `/skill-reviews` qua PR #75/#77. DATN-60 nối thông báo kỹ năng vào panel PCA, kiểm quyền trước mở và giữ own-read độc lập; [runbook DATN-60](../scripts/authdb/README.md#datn-60--msk-t11--thông-báo-kỹ-năng-và-hồ-sơ-trên-ui-server) giữ lệnh, bằng chứng browser/PostgreSQL và giới hạn. Không nhận toàn FR-059/060 hoặc cả đợt MSK từ riêng luồng này; bàn giao xuyên luồng thuộc DATN-61.
 
 DATN-61 kiểm bản ghép sau PR78 cho báo cáo03/12: [flow/tài khoản/cách chạy-dọn](api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026), [ma trận MSK-DB01–12/route/FR và giới hạn](../scripts/authdb/README.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng). Đầu vào D04 là năng lực chính thức đã được công nhận; chưa có projection ứng viên PM/PTCM, CV/task/storage hoặc công thức phân công.
+
+### Đợt D04 — thiết lập dự án và task, báo cáo10/12/2026
+
+[Proposal PST](proposals/backend-project-setup.md) ghi phạm vi đã chốt05/12, [canonical gồm 13 API](api/project-setup.openapi.json) là planned, [SQL/test plan](proposals/backend-project-setup-sql-plan.md) giữ guard legacy/transaction và [8 tickets](proposals/backend-project-setup-tickets.md) giữ WBS/phụ thuộc. [Brief UI](../web/README.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012) tái sử dụng workspace hiện có. Dừng ở task Chờ phân công; assignment/Start17/12 và công thức vẫn tiếp nối. Chưa có DB/HTTP/browser D04 được nghiệm thu hoặc Jira key mới.
 
 ## 3. Database — không đọc lại toàn bộ bước 1–5
 
