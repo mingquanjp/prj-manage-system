@@ -69,16 +69,24 @@ Nguồn tham khảo: [GitHub Actions security](https://docs.github.com/en/action
 
 ## Kết quả kiểm ngày 05/12/2026
 
-Nguồn: `main 20da2c1` sau PR #81 và diff CI/dependency đang bàn giao. Môi trường local macOS arm64, Go1.27.4, Node24.15.0/pnpm11.19.0, Python3.9.6 và PG18 test sở hữu. Python3.13 và runner Ubuntu trong workflow còn phải kiểm bằng Actions thật.
+Nguồn local: `main 20da2c1` sau PR #81 và diff CI/dependency. Môi trường macOS arm64, Go1.27.4, Node24.15.0/pnpm11.19.0, Python3.9.6 và PG18 test sở hữu. Kết quả trên Ubuntu/Python3.13 được ghi riêng ở lượt Actions bên dưới.
 
 | Phạm vi | Kết quả |
 |---|---|
 | Workflow/config | Actionlint1.7.12 đạt cho hai workflow; Ruby Psych đọc được ba file YAML. Chưa xác minh cấu hình Dependabot bằng lượt update job trên GitHub. |
 | Go | Vet, unit tests, build và `go mod verify` đạt. |
-| PostgreSQL thật | Lệnh integration năm package trong workflow đạt tuần tự; sau suite `manage.py check` xác nhận root rỗng, `TestAuthRepositoryRootRemainsEmpty` đạt. Giữ container test local; chưa nhận bước destroy của CI đã được thực chạy trên Ubuntu. |
+| PostgreSQL thật | Lệnh integration năm package trong workflow đạt tuần tự; sau suite `manage.py check` xác nhận root rỗng, `TestAuthRepositoryRootRemainsEmpty` đạt. Giữ container test local; phép kiểm này không bao gồm destroy container. |
 | Frontend | Cài frozen lockfile và `pnpm check` đạt: 288 tests frontend/model, 15 harness tests, lint/format/typecheck/build. Cảnh báo chunk build trên500kB còn tồn tại. |
 | Contract/scripts | 69 Node tests đạt, hai test Mermaid skip vì thiếu parser; Python Jira96, authdb8, dev7 đạt; harness567 nguồn và `git diff --check` đạt. |
 | Security | Vá x/text0.40.0→0.41.0, React Router7.18.4→7.18.5 và cross-spawn7.0.6→7.1.2; set-cookie-parser được cập nhật patch cùng React Router. Govulncheck không còn đường gọi bị ảnh hưởng, vẫn ghi nhận bốn advisory cấp module không được gọi. Audit hết High/Critical, còn hai Moderate; không thêm ignore/override. |
-| Settings GitHub | Dependabot alerts đã bật; security updates đọc lại `enabled=true`, `paused=false`. Secret scanning/push protection giữ bật. Bảo vệ main chưa bật vì chưa có lượt Actions thật cho cấu hình này. |
+| Settings GitHub | Dependabot alerts đã bật; security updates đọc lại `enabled=true`, `paused=false`. Secret scanning/push protection giữ bật. |
 
-Hai lượt review độc lập đã rà workflow, dependency, quyền, cleanup và cách ghi bằng chứng. Góp ý về ngưỡng hiển thị audit đã sửa trong mục quét bảo mật. Review nguồn và kiểm local không thay CI hosted hoặc browser regression sau khi nâng router.
+Hai lượt review độc lập đã rà workflow, dependency, quyền, cleanup và cách ghi bằng chứng. Góp ý về ngưỡng hiển thị audit đã sửa trong mục quét bảo mật. Các phép kiểm này không thay browser regression sau khi nâng router.
+
+### GitHub Actions và bảo vệ main
+
+[PR #84](https://github.com/mingquanjp/prj-manage-system/pull/84), commit `dcd189827db7198958a2d32240815d9c35ee579e`: [lượt CI đầu tiên](https://github.com/mingquanjp/prj-manage-system/actions/runs/47519771633) đạt toàn bộ bảy check trên Ubuntu24.04, gồm Go, Frontend, Contracts and scripts, PostgreSQL18, hai job Security và `CI passed`. Ba bước integration, verify cleanup và destroy DB sở hữu đều success; đây là bằng chứng hosted, riêng với kết quả local ở trên.
+
+Sau lượt đạt này, đã bật và đọc lại bảo vệ `main`: bắt buộc PR, required check `CI passed` từ GitHub Actions (app15368), nhánh phải cập nhật theo main, áp dụng cả admin, không cho force push hoặc xóa nhánh. Không bắt reviewer thứ hai (`required_approving_review_count=0`). Không auto-merge PR.
+
+Dependabot version-update job và lịch quét hằng ngày chỉ hoạt động theo YAML sau khi cấu hình vào nhánh mặc định; chưa nhận đã kiểm một lượt cập nhật/lịch chạy từ cấu hình chưa merge. Các commit tiếp theo vẫn phải qua CI của chính commit đó; lần chạy đầu không thay kết quả head mới.
