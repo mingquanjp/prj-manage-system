@@ -21,19 +21,19 @@ import (
 func TestMSKEmptyDownUp(t *testing.T) {
 	db := authdb.NewCase(t)
 	m := db.OpenMigrator(t, migrations.FS)
-	authdb.Require(t, "nâng DB rỗng qua toàn bộ lịch sử", m.Up())
+	authdb.Require(t, "nâng DB rỗng đến mốc MSK lịch sử", m.Migrate(migrations.MSKVersion))
 	head(t, m, migrations.MSKVersion)
 	assertMSKPresent(t, db, true)
 	assertM2Present(t, db)
 	assertPCAPresent(t, db, true)
-	if !errors.Is(m.Up(), migrate.ErrNoChange) {
-		t.Fatal("up head phải không thay đổi")
+	if !errors.Is(m.Migrate(migrations.MSKVersion), migrate.ErrNoChange) {
+		t.Fatal("mốc MSK lặp lại phải không thay đổi")
 	}
 	authdb.Require(t, "down MSK trên DB case rỗng", m.Steps(-1))
 	head(t, m, migrations.PCAVersion)
 	assertMSKPresent(t, db, false)
 	assertPCAPresent(t, db, true)
-	authdb.Require(t, "up MSK lại", m.Up())
+	authdb.Require(t, "up MSK lại", m.Migrate(migrations.MSKVersion))
 	head(t, m, migrations.MSKVersion)
 	assertMSKPresent(t, db, true)
 }
@@ -70,7 +70,7 @@ func TestMSKLegacyPreservesValuesApprovalAndExistingDomains(t *testing.T) {
 	before := mskPreservedSnapshot(t, db, true)
 	var began time.Time
 	authdb.Require(t, "thời điểm trước import", db.Conn.QueryRow(context.Background(), `SELECT clock_timestamp()`).Scan(&began))
-	authdb.Require(t, "nâng legacy lên MSK", m.Up())
+	authdb.Require(t, "nâng legacy lên MSK", m.Migrate(migrations.MSKVersion))
 	head(t, m, migrations.MSKVersion)
 	assertMSKPresent(t, db, true)
 	sameJSON(t, before, mskPreservedSnapshot(t, db, false))
@@ -91,7 +91,7 @@ func TestMSKLegacyPreservesValuesApprovalAndExistingDomains(t *testing.T) {
 	if !imported {
 		t.Fatal("import phải giữ provenance, không giả người duyệt hoặc request")
 	}
-	if !errors.Is(m.Up(), migrate.ErrNoChange) {
+	if !errors.Is(m.Migrate(migrations.MSKVersion), migrate.ErrNoChange) {
 		t.Fatal("up lặp lại không được import thêm")
 	}
 	sameJSON(t, before, mskPreservedSnapshot(t, db, false))
@@ -156,7 +156,7 @@ func TestMSKPreflightRefusesBeforeDirty(t *testing.T) {
 			}
 			before := mskRawSnapshot(t, db)
 			m := db.OpenMSKMigrator(t, migrations.FS, tc.actor)
-			if err := m.Up(); err == nil || !strings.HasPrefix(err.Error(), "MSK:") {
+			if err := m.Migrate(migrations.MSKVersion); err == nil || !strings.HasPrefix(err.Error(), "MSK:") {
 				t.Fatal("preflight phải từ chối trước dirty, không xuất dữ liệu lỗi")
 			}
 			head(t, m, migrations.PCAVersion)
@@ -174,7 +174,7 @@ const mskAdvanced = `{"schema_version":1,"proficiency_level":"ADVANCED","years_e
 
 func TestMSKRequestJSONStateFKAndIndexes(t *testing.T) {
 	db, m := mskLegacy(t, false)
-	authdb.Require(t, "nâng schema MSK", m.Up())
+	authdb.Require(t, "nâng schema MSK", m.Migrate(migrations.MSKVersion))
 	assertMSKPresent(t, db, true)
 	for _, tc := range []struct {
 		name      string
@@ -262,7 +262,7 @@ func mskValues(level string, years any, note any) string {
 
 func TestMSKLegacyNoteExceptionAndNameBoundaries(t *testing.T) {
 	db, m := mskLegacy(t, false)
-	authdb.Require(t, "nâng MSK", m.Up())
+	authdb.Require(t, "nâng MSK", m.Migrate(migrations.MSKVersion))
 	for _, note := range []string{"", " ", "  note legacy  ", strings.Repeat("ế", 2001)} {
 		before := mskValues("BASIC", nil, note)
 		proposed := mskValues("ADVANCED", "0.0", note)
@@ -307,14 +307,14 @@ func TestMSKNameNormalizationParityWithPostgres(t *testing.T) {
 			t.Fatal("Go và collation PG chuẩn hóa tên khác nhau; cần review mapping")
 		}
 	}
-	authdb.Require(t, "nâng legacy có tên Unicode", m.Up())
+	authdb.Require(t, "nâng legacy có tên Unicode", m.Migrate(migrations.MSKVersion))
 }
 
 func TestMSKDownRefusesEachDataKindBeforeDDL(t *testing.T) {
 	for _, kind := range []string{"skill", "official", "request", "key", "notification", "catalog audit", "import archive"} {
 		t.Run(kind, func(t *testing.T) {
 			db, m := mskLegacy(t, false)
-			authdb.Require(t, "nâng MSK", m.Up())
+			authdb.Require(t, "nâng MSK", m.Migrate(migrations.MSKVersion))
 			switch kind {
 			case "official":
 				exec(t, db.Conn, `INSERT INTO employee_skills(employee_id,skill_id,proficiency_level,approved_by,approved_at)
@@ -361,7 +361,7 @@ func TestMSKDDLFailureAndPostPreflightGuard(t *testing.T) {
 				exec(t, db.Conn, `SELECT pg_advisory_lock(638051)`)
 				defer db.Conn.Exec(context.Background(), `SELECT pg_advisory_unlock(638051)`)
 				result := make(chan error, 1)
-				go func() { result <- broken.Up() }()
+				go func() { result <- broken.Migrate(migrations.MSKVersion) }()
 				// Lịch chạy chỉ đi tiếp khi PG xác nhận migration đã qua preflight và chờ barrier.
 				for {
 					var waiting bool
@@ -386,7 +386,7 @@ func TestMSKDDLFailureAndPostPreflightGuard(t *testing.T) {
 					t.Fatal("guard DDL không kết thúc")
 				}
 			} else {
-				upErr = broken.Up()
+				upErr = broken.Migrate(migrations.MSKVersion)
 			}
 			if upErr == nil {
 				t.Fatal("fault/guard phải làm migration thất bại")
@@ -397,7 +397,7 @@ func TestMSKDDLFailureAndPostPreflightGuard(t *testing.T) {
 			assertPCADirty(t, db, migrations.MSKVersion)
 			retry := db.OpenMSKMigrator(t, migrations.FS, 101)
 			var dirty migrate.ErrDirty
-			if !errors.As(retry.Up(), &dirty) || dirty.Version != migrations.MSKVersion {
+			if !errors.As(retry.Migrate(migrations.MSKVersion), &dirty) || dirty.Version != migrations.MSKVersion {
 				t.Fatal("driver phải giữ dirty và từ chối retry, không force")
 			}
 		})
@@ -407,7 +407,7 @@ func TestMSKDDLFailureAndPostPreflightGuard(t *testing.T) {
 func TestMSKDownDDLFailureRollsBack(t *testing.T) {
 	db := authdb.NewCase(t)
 	m := db.OpenMigrator(t, migrations.FS)
-	authdb.Require(t, "nâng MSK rỗng", m.Up())
+	authdb.Require(t, "nâng MSK rỗng", m.Migrate(migrations.MSKVersion))
 	m.Close(t)
 	before := mskRawSnapshot(t, db)
 	broken := db.OpenMigrator(t, mskFaultSource(t, "000007_manual_skills.down.sql", "after DDL"))
@@ -435,7 +435,7 @@ func TestMSKDownRefusesUnreviewedDependency(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db := authdb.NewCase(t)
 			m := db.OpenMigrator(t, migrations.FS)
-			authdb.Require(t, "nâng MSK rỗng", m.Up())
+			authdb.Require(t, "nâng MSK rỗng", m.Migrate(migrations.MSKVersion))
 			exec(t, db.Conn, tc.sql)
 			before := mskRawSnapshot(t, db)
 			if m.Steps(-1) == nil {

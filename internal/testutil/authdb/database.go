@@ -223,6 +223,7 @@ func (db *Case) openMigrator(t *testing.T, source fs.FS, cfg *pgx.ConnConfig, ap
 	guarded = migrations.WithM2Preflight(guarded, sqlDB)
 	guarded = migrations.WithPCAPreflight(guarded, sqlDB)
 	guarded = migrations.WithMSKPreflight(guarded, sqlDB, importActorID)
+	guarded = migrations.WithPSTPreflight(guarded, sqlDB)
 	m, err := migrate.NewWithInstance("iofs", src, "pgx", guarded)
 	Require(t, "runner migration", err)
 	r := &Migrator{migrationEngine: m}
