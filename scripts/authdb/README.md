@@ -1,5 +1,64 @@
 # PostgreSQL test cho auth — DATN-6 / AUTH-T05
 
+## DATN-64 / PST-T02 — Schema thiết lập dự án và task
+
+Nguồn: [SQL/test plan PST mục 1–2/6](../../docs/proposals/backend-project-setup-sql-plan.md), [proposal](../../docs/proposals/backend-project-setup.md) và main `688982b` sau PR #90. Migration `000008_project_setup` chỉ nâng tự động khi toàn miền D04 rỗng; dữ liệu auth/OAP/PCA/MSK được giữ. Các migration 000001–000007 giữ nguyên.
+
+### Cách nâng, kiểm và dọn
+
+CLI migrate, localdev và runner integration đều dùng preflight PST. Trước khi ghi dirty, preflight đọc snapshot schema/data ở head7 sạch khi up, head8 sạch khi down; DDL kiểm lại cùng guard dưới khóa bảng. Manifest trong SQL mô tả columns/types/defaults/nullability/identity/collation, constraints/indexes/triggers, FK vào miền D04, enum và definition Unicode validator đang tái sử dụng. Dependency lạ hoặc dữ liệu dự án, lịch sử, audit/notification/key liên quan D04 đều yêu cầu review mapping. Không tự sửa/gộp/xóa dữ liệu, không force version.
+
+Up thêm PTCM, ngày gốc và lịch sử dự án; task có nhóm cùng project, tiêu chí nghiệm thu/ngày gốc/dấu mốc khóa; trọng số `SMALLINT` 1–5 và `is_mandatory` không default. Actor lịch sử là user_id, khác employee_id. Thay enum task trong cùng transaction, giữ type `change_source` cho work_logs. Không thêm bảng submission, assignment writer, endpoint hoặc UI.
+
+Chạy bằng runner tại checkout đang giữ state sở hữu. Các lệnh dưới dùng source DATN-64; thay đường dẫn source khi đã bàn giao sang checkout khác. Không copy state/credential, không dùng DATABASE_URL/.env/Neon, không chạy hai suite DB cùng lúc.
+
+```sh
+# Tại gốc source DATN-64
+go vet ./...
+go test ./... -count=1
+go build ./...
+
+# Tại checkout giữ state runner
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+python3 scripts/authdb/manage.py check
+```
+
+Mỗi test tự tạo/dọn DB case thuộc runner; guard cuối xác nhận DB gốc rỗng và không còn case bỏ lại. Không dùng down để dọn rows. Down chỉ hợp lệ trên DB case hy sinh có toàn D04 rỗng, khôi phục schema head7 chứ không phục hồi dữ liệu. Nếu preflight từ chối, version/dirty không đổi. Ở các ca fault/guard DDL đã kiểm sau preflight, schema/data rollback nhưng driver giữ dirty8 khi up hoặc dirty7 khi down. Khi gặp lỗi thực, kiểm cả schema lẫn metadata trước khi xử lý; không force/retry tự động.
+
+Các lệnh kiểm tĩnh đã chạy tại gốc source, theo [SQL plan mục8](../../docs/proposals/backend-project-setup-sql-plan.md#8-lệnh-kiểm-và-bàn-giao):
+
+```sh
+node scripts/check-feature-plan.mjs --proposal docs/proposals/backend-project-setup.md --tickets docs/proposals/backend-project-setup-tickets.md --openapi docs/api/project-setup.openapi.json --sql-plan docs/proposals/backend-project-setup-sql-plan.md --source .claude/docs/project_task_assignment_workflow.md --source docs/product/functional-requirements.md
+node --test scripts/check-feature-plan.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+### Bằng chứng và giới hạn
+
+| Ca | Test thực trong `migrations/pst_integration_test.go` |
+|---|---|
+| PST-DB01 | `TestPSTEmptyDownUpAndHistoricalSchema`, `TestPSTUpgradePreservesExistingDomainsAndActorLinkage`, `TestPSTConstraintsDatesUnicodeAndForeignKeys`: up qua lịch sử, bảo toàn các miền trước và user≠employee, enum/Unicode/date/type/unique/FK/index |
+| PST-DB02 | `TestPSTPreflightRefusesDataDriftAndDependenciesBeforeDirty`, `TestPSTLegacyGraphRefusalPreservesEveryDataKind`, `TestPSTDDLFailureAndPostPreflightGuard`: từ chối legacy/drift/dependency, giữ dữ liệu/schema, chen project sau preflight bằng hai connection/barrier |
+| PST-DB03 | `TestPSTEmptyDownUpAndHistoricalSchema`, `TestPSTDownRefusesDataAndUnreviewedDependency`, `TestPSTDownDDLFailureRollsBack`, `TestPSTDownPostPreflightGuard`: down/up rỗng, từ chối dữ liệu/history/audit/key/notification, rollback schema/data và kiểm metadata dirty riêng |
+
+Môi trường kiểm ngày 06/12/2026: Go 1.27.4 darwin/arm64, Node 24.15.0, Python 3.9.6, PostgreSQL 18 test sở hữu. Go vet/unit/build đã đạt. Bộ kiểm thiết kế PST và 61 tests tĩnh đạt 59, không lỗi; 2 test Mermaid skip do máy thiếu parser local (PST không có Mermaid). Harness 571 nguồn và diff check đạt. Regression PG chạy tuần tự đủ 6 package đạt: migrations 39.383s, repository 83.518s, HTTP 12.562s, server 35.934s, localdev 0.950s, seed 1.111s; gồm auth/OAP/PCA/MSK và PST-DB01–03. Ca down có dữ liệu chen sau preflight bổ sung sau suite đạt 0.944s. Guard root/case cleanup đạt 0.476s; check cuối xác nhận PG18 đúng owner, `public_tables=0`, không còn DB case bỏ lại.
+
+Lệnh focused bổ sung đã chạy tại checkout giữ state runner:
+
+```sh
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-60-skill-notifications/ai-staffing test -tags=integration -p 1 ./migrations -run '^TestPSTDownPostPreflightGuard$' -count=1 -timeout=1m
+```
+
+Tự review và sub-agent review đã đối chiếu nghiệp vụ, DDL up/down, Go/consumer, convention và bằng chứng. Đã bổ sung guard/regression cho validator Unicode bị drift và dependency enum/array/row type; sửa assertion metadata không giữ OID enum cũ sau type replacement. Lượt review nguồn cuối không còn finding chặn. Review nguồn không thay kết quả PG ở trên.
+
+Các phép kiểm fault dùng lỗi chia0 và advisory barrier có kiểm soát trên DB case, không phải outage vật lý. Snapshot dữ liệu chỉ so trong bộ nhớ; không xuất hash/credential/PII. Invariant tối thiểu một requirement, estimate scale trước cast, ngày task nằm trong project và quyền/trách nhiệm thuộc transaction T03/T04; schema không thay các kiểm tra đó.
+
+Seed/localdev dùng head8 nhưng giữ tài khoản/dữ liệu demo trước đó; seed không tạo D04. Fixture có trách nhiệm PM-only/PTCM-only/kiêm nhiệm cần bổ sung khi triển khai T03/T04, chưa có fixture/UI D04 để demo. Chưa chạy API/browser D04, chưa nâng DB chứa project legacy, Neon/HTTPS/deploy hoặc phục hồi dữ liệu production. Canonical 13 operation vẫn planned; không nhận FR hoặc task kế tiếp đã hoàn thành từ migration.
+
 ## DATN-61 / MSK-T12 — Ma trận bàn giao kỹ năng
 
 Nguồn kiểm: `main 6ee263b` đã merge PR78, diff DATN-61; Go1.27.4 darwin/arm64, Node24.15.0/pnpm11.19.0, PostgreSQL18 test sở hữu. [Runbook phần11](../../docs/api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026) giữ tài khoản, flow báo cáo, cách chạy/dọn. Ma trận dưới ánh xạ yêu cầu sang test thực; kết quả thực chạy của lượt này ghi riêng, không suy PASS từ tên test hoặc review nguồn.

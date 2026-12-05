@@ -73,6 +73,7 @@ func run() error {
 	guarded = migrations.WithM2Preflight(guarded, db)
 	guarded = migrations.WithPCAPreflight(guarded, db)
 	guarded = migrations.WithMSKPreflight(guarded, db, importActorID)
+	guarded = migrations.WithPSTPreflight(guarded, db)
 	m, err := migrate.NewWithInstance("iofs", source, "postgres", guarded)
 	if err != nil {
 		return fmt.Errorf("không khởi tạo được migrate: %w", err)

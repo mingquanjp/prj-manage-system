@@ -191,6 +191,7 @@ func prepare(ctx context.Context, cfg *pgx.ConnConfig, systemID string) error {
 	guarded = migrations.WithM2Preflight(guarded, sqlDB)
 	guarded = migrations.WithPCAPreflight(guarded, sqlDB)
 	guarded = migrations.WithMSKPreflight(guarded, sqlDB, 0)
+	guarded = migrations.WithPSTPreflight(guarded, sqlDB)
 	m, err := migrate.NewWithInstance("iofs", source, "pgx", guarded)
 	if err != nil {
 		_ = source.Close()
