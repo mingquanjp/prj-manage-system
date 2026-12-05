@@ -1,6 +1,6 @@
 # Tickets — thiết lập dự án và đặc tả công việc D04
 
-Ngày 05/12/2026. **1 Epic, 8 Task**; mã nguồn PST chưa là mã Jira. Phạm vi đã xác nhận: dự án→PTCM→nhóm/task/requirements, dừng Chờ phân công cho báo cáo 10/12. Không nhập Jira hoặc ấn định estimate/remaining/actual từ bộ tài liệu này.
+Ngày 05/12/2026. **1 Epic, 8 Task**; mã PST giữ truy vết nguồn. Đã nhập Epic DATN-62 và task DATN-63–70; [mapping WBS → Jira và bàn giao nguồn](backend-project-setup.md#9-wbs-và-triển-khai-song-song) nằm trong proposal. Phạm vi đã xác nhận: dự án→PTCM→nhóm/task/requirements, dừng Chờ phân công cho báo cáo 10/12. Snapshot nhập được giữ riêng theo [hướng dẫn PST](../../scripts/jira/README-pst.md#2-snapshot-đã-nhập-và-cách-check-lại); không nhập lại từ bản cập nhật hoặc ấn định estimate/remaining/actual từ bộ tài liệu này.
 
 Nguồn: [proposal](backend-project-setup.md), [canonical](../api/project-setup.openapi.json), [SQL/test plan](backend-project-setup-sql-plan.md), [brief UI](../../web/README.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012), [FR](../product/functional-requirements.md), [workflow](../ai/workflow.md).
 

@@ -19,7 +19,7 @@ Offline kiểm cấu trúc, WBS, Rank, hai chiều phụ thuộc và chuyển t�
 
 Bộ đã nhập dùng nguồn tại commit `0207f6130405f59b25160b11a6c79bd7cbe7ec0b`, không có `--source-base`. Vì vậy description giữ đường dẫn repo và mục tham chiếu kèm “link remote chờ bàn giao”. Script không tự thay description đã tạo. Không thêm source-base hoặc sửa fingerprint của journal để cố làm khớp tài liệu mới.
 
-Proposal sau lượt nhập có thêm ghi nhận bàn giao nên hash đã đổi. Để check bộ trên Jira, dùng checkout riêng từ snapshot trên (chọn đường dẫn mới nếu thư mục đã tồn tại):
+Proposal và phần mở đầu bộ ticket sau lượt nhập có cập nhật bàn giao DATN-63 nên hash đã đổi; snapshot nhập không đổi. Để check bộ trên Jira, dùng checkout riêng từ snapshot trên (chọn đường dẫn mới nếu thư mục đã tồn tại):
 
 ```sh
 git fetch origin 0207f6130405f59b25160b11a6c79bd7cbe7ec0b
