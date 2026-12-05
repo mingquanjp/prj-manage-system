@@ -113,6 +113,7 @@ Không chuyển hàng loạt file đang được dẫn chiếu sang thư mục k
 - [Skill lập kế hoạch feature](../.agents/skills/datn-feature-planning/SKILL.md): tiếp nối từ delivery-plan/FR tới proposal, contract/SQL/brief/tickets và hai lượt review độc lập; giữ quyền quyết định của Quân và không tự ghi Jira/Git/DB. [Cách kiểm dùng chung](../.agents/skills/datn-feature-planning/references/checks.md) hướng dẫn [tool kiểm cấu trúc](../scripts/check-feature-plan.mjs) và [tests](../scripts/check-feature-plan.test.mjs), gồm cú pháp Mermaid local; không thay review ngữ nghĩa hoặc bằng chứng runtime.
 
 - Nhận việc, branch/commit/PR và liên kết Jira: [workflow solo](ai/workflow.md), [mẫu brief/bàn giao](ai/task-template.md), [PR template](../.github/pull_request_template.md). Quy trình không thay nguồn nghiệp vụ; hướng học Go giữ phần người dùng tự viết. Chưa xác minh Development nhận liên kết trên Jira chỉ từ việc Git remote đã cấu hình.
+- [CI và Dependabot](ai/ci.md): các cổng kiểm PR/PostgreSQL, quét dependency, lịch cập nhật và trình tự bật bảo vệ main sau khi GitHub Actions thực chạy đạt.
 - Viết và review comment: [quy ước comment trong code](ai/code-comments.md), gồm lý do/ràng buộc, doc comment cho caller, ví dụ và nơi lưu lịch sử/bằng chứng. Áp dụng khi sửa code; không phải yêu cầu dọn toàn repo hoặc thêm comment máy móc.
 - Thay quyết định đã chốt: hỏi người dùng; sửa nguồn đúng miền và phần UI/DB có liên quan, không thêm một bản sao “final-vN”.
 - Mỗi đợt frontend cập nhật sổ công việc trong web/README; không tạo thêm báo cáo Markdown cho từng nút/icon.

@@ -46,6 +46,7 @@ web/dist/
 !/docs/ai/
 /docs/ai/*
 !/docs/ai/workflow.md
+!/docs/ai/ci.md
 !/docs/ai/code-comments.md
 !/docs/ai/ui-testing.md
 !/docs/ai/task-template.md
