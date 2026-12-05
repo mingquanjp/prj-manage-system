@@ -59,6 +59,69 @@ Các phép kiểm fault dùng lỗi chia0 và advisory barrier có kiểm soát 
 
 Seed/localdev dùng head8 nhưng giữ tài khoản/dữ liệu demo trước đó; seed không tạo D04. Fixture có trách nhiệm PM-only/PTCM-only/kiêm nhiệm cần bổ sung khi triển khai T03/T04, chưa có fixture/UI D04 để demo. Chưa chạy API/browser D04, chưa nâng DB chứa project legacy, Neon/HTTPS/deploy hoặc phục hồi dữ liệu production. Canonical 13 operation vẫn planned; không nhận FR hoặc task kế tiếp đã hoàn thành từ migration.
 
+## DATN-66 / PST-T04 — Nhóm công việc và đặc tả task trước phân công
+
+Nền triển khai: main `8121789` sau PR #91, schema `000008`. Nguồn là [proposal PST](../../docs/proposals/backend-project-setup.md) mục5.2–7, [SQL/test plan](../../docs/proposals/backend-project-setup-sql-plan.md) mục3–5 và canonical PST. Service/ports nằm tại `internal/service/projectstructure`; adapter là `postgres.NewProjectStructureRepository`. Hai file common PST giống hệt DATN-65 để các nhánh dùng cùng lỗi, quyền actor và giao thức khóa; không yêu cầu code use case DATN-65 để build riêng nhánh này.
+
+### Hành vi và đầu vào cho tầng HTTP
+
+Ports gồm Groups/CreateGroup/UpdateGroup và Tasks/Task/CreateTask/UpdateTask. List/create cần ProjectID; item GET/PATCH có thể để ProjectID=0 để adapter suy từ ID nhóm/task rồi kiểm quyền. Handler không cần query DB. Danh sách task hỗ trợ q/status/group/page; danh sách nhóm hỗ trợ q/page. Item DTO HTTP và query allowlist thuộc DATN-67, chưa có endpoint PST trong ticket này.
+
+Chỉ PM/PTCM đúng dự án được đọc cấu trúc; chỉ PTCM ghi khi dự án PLANNING/IN_PROGRESS. Giám đốc không được mở cấu trúc chỉ từ role DIRECTOR. Mutation khóa users → employees → project → categories → skills → groups → tasks → requirements; catalog giữ KEY SHARE. Nhóm có thể rỗng, sửa giữ ID/project. Task tạo PENDING_ASSIGNMENT cùng requirements và initial history, không assignee hoặc audit trùng lịch sử tạo.
+
+PATCH dùng full before/changes, giữ raw before và so requirements theo tập skill_id/level/weight/mandatory, không theo label/array order/task_req_id. Sửa giữ ID requirement còn lại, chỉ xóa/thêm dòng thực sự đổi. Chỉ sửa task PENDING_ASSIGNMENT, chưa first_assigned_at và chưa có assignment. No-op vẫn kiểm quyền/state/frozen nhưng không audit. Task update và audit nguyên tử; không sửa ngày/status/assignee qua đặc tả.
+
+Estimate là chuỗi decimal, không float hoặc làm tròn; response chuẩn hai số lẻ. Ngày cùng NULL hoặc đủ cặp trong khoảng dự án; ngày gốc chụp lúc tạo. Weight là số nguyên1–5, mandatory tường minh, ít nhất1 và tối đa50 kỹ năng khác nhau. Không dùng weight để chốt công thức phân công. Nhãn kỹ năng/nhóm là tên hiện hành; read header/requirements/count/items cùng snapshot. Timeout/cancellation và commit chưa rõ dùng lỗi chung PST; `ErrCommitUnknown` yêu cầu GET đối soát, không tự gửi lại mutation.
+
+### Chạy và dọn
+
+```sh
+cd /Users/quanjp/.codex/worktrees/datn-66-project-structure/ai-staffing
+go vet ./...
+go test ./... -count=1
+go build ./...
+node scripts/check-feature-plan.mjs --proposal docs/proposals/backend-project-setup.md --tickets docs/proposals/backend-project-setup-tickets.md --openapi docs/api/project-setup.openapi.json --sql-plan docs/proposals/backend-project-setup-sql-plan.md --source .claude/docs/project_task_assignment_workflow.md --source docs/product/functional-requirements.md
+node --test scripts/check-feature-plan.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-66-project-structure/ai-staffing test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-66-project-structure/ai-staffing test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+python3 scripts/authdb/manage.py check
+```
+
+Thay đường dẫn source khi đổi checkout; state/credential runner giữ nguyên nơi sở hữu. Chỉ chạy một suite PG tại một thời điểm sau check PG18/owner/system-ID. Mỗi test tự tạo/dọn DB case; không fallback DATABASE_URL/.env/Neon hoặc down để xóa dữ liệu.
+
+### Ma trận kiểm
+
+| Phạm vi | Test PostgreSQL thực |
+|---|---|
+| PST-DB06 | `TestProjectStructureCreateEditAndIdentity`, `TestProjectStructureRightsFiltersAndReferences`: group/task create/edit, initial actor history, requirement ID, no-op/stale, reference/date và unique. Unit kiểm Unicode, calendar, decimal, requirements và kích thước payload chuẩn; không nhận là kiểm raw body HTTP |
+| PST-DB07 | `TestProjectStructureConcurrentStale`, `TestProjectStructureRechecksLeadAndTimeout`, `TestProjectStructureFrozenAndCatalogLabels`: stale hai connection, đổi PTCM/limited dưới khóa, state/frozen và nhãn danh mục không gây stale giả |
+| PST-DB08 | `TestProjectStructureRaceActualCatalogDelete`: adapter MSK delete và adapter PST task create/update thật, hai thứ tự mỗi thao tác, hai connection/barrier/lock observer. `TestProjectStructureCategoryMoveAfterReferenceSnapshot`: actual catalog Update chuyển nhóm sau snapshot, create/update trả reference conflict và không ghi nửa chừng |
+| PST-DB09 | `TestProjectStructureReadSnapshot`, `TestProjectStructureDetailRequirementsShareSnapshot`, nhóm rights/filter: count/items/quyền cùng snapshot, header/requirements giữ cùng phiên bản khi writer UpdateTask thật commit giữa hai query, status/group/literal/page rỗng |
+| Atomicity/lỗi | `TestProjectStructureAtomicWritesAndCommit`, `TestProjectStructureUpdateRollbackAtEveryWrite`: fault create/history/requirements/group/audit; update task, xóa/sửa/thêm requirements và audit rollback toàn bộ; known rollback, commit đã lưu nhưng mất xác nhận và caller cancellation |
+
+Project/assignment và writer thay trách nhiệm trong fixture chỉ kiểm quyền/guard hiện có, không chứng minh adapter project/assignment liên thông. Không có adapter assignment hoặc Start trong ticket này. Trigger fault và wrapper mất xác nhận commit là lỗi kiểm soát trên PostgreSQL thật, không thay outage vật lý. READ ONLY REPEATABLE READ bảo vệ toàn projection; mutation giữ project lock tới commit. Không thêm dependency, migration, HTTP route hoặc UI.
+
+### Kết quả lượt kiểm ngày06/12/2026
+
+Go1.27.4 darwin/arm64, Node24.15.0, Python3.9.6, PG18 test đã xác minh sở hữu. Go vet/test/build đạt. Suite PG đầy đủ đạt tuần tự: migrations37.403s, repository89.082s, HTTP12.240s, server35.502s, gồm auth/OAP/PCA/MSK regression. Bộ kiểm thiết kế/contract đạt59, skip2 ca cần parser Mermaid local; PST không có sơ đồ Mermaid. Harness kiểm580 nguồn và `git diff --check` đạt; đây là kiểm tĩnh, không thay PG.
+
+Bản ghép DATN-65/66 từ main và các file mới đã compile integration; nhóm `^TestProject` đạt15.943s trên PG. Hai file common byte-identical, cả hai patch runbook áp được cùng source. Lệnh thực tại checkout runner:
+
+```sh
+python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-65-66-lcl5d_2k test -tags=integration -p 1 ./internal/repository/postgres -run '^TestProject' -count=1 -timeout=3m
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-65-project-use-cases/ai-staffing test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+python3 scripts/authdb/manage.py check
+```
+
+Snapshot tạm dùng cho kiểm chung; khi chạy lại đổi `-C` sang checkout chứa cả hai ticket. Guard cleanup chung sau các suite đạt0.596s; check cuối xác nhận PG18/owner đúng, public_tables=0 và không còn DB case bỏ lại. Không nhận phép kiểm bản ghép là HTTP/browser PST.
+
+Review nguồn và review chéo độc lập đã đối chiếu status filter, doc comment, snapshot chi tiết và category move; không còn finding chặn. FR-032/037/039 giữ Partial theo phần trước phân công, không nhận FR-040, scorer, assignment/execution, HTTP/browser, Neon/HTTPS/deploy hoặc audit-read UI.
+
 ## DATN-61 / MSK-T12 — Ma trận bàn giao kỹ năng
 
 Nguồn kiểm: `main 6ee263b` đã merge PR78, diff DATN-61; Go1.27.4 darwin/arm64, Node24.15.0/pnpm11.19.0, PostgreSQL18 test sở hữu. [Runbook phần11](../../docs/api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026) giữ tài khoản, flow báo cáo, cách chạy/dọn. Ma trận dưới ánh xạ yêu cầu sang test thực; kết quả thực chạy của lượt này ghi riêng, không suy PASS từ tên test hoặc review nguồn.
