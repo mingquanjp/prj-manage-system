@@ -1,5 +1,65 @@
 # PostgreSQL test cho auth — DATN-6 / AUTH-T05
 
+## DATN-65 / PST-T03 — Tạo, tra cứu dự án và chỉ định PTCM
+
+Nền triển khai: main `8121789` sau PR #91, schema `000008`. Nguồn nghiệp vụ là [proposal PST](../../docs/proposals/backend-project-setup.md) mục5–7, [SQL/test plan](../../docs/proposals/backend-project-setup-sql-plan.md) mục3–5 và canonical PST. Đây là bàn giao service/ports/PostgreSQL, chưa nối HTTP hoặc UI; 13 operation PST vẫn planned.
+
+### Ports và hành vi cho task tiếp nhận
+
+`internal/service/projectsetup` cung cấp `List`, `Detail`, `Candidates`, `Create`, `Appoint`; adapter là `postgres.NewProjectRepository`. Tầng HTTP lấy ActorID từ phiên và gọi service, không query DB. `Candidates` dùng ProjectID=0 cho picker PM, ID dự án dương cho picker PTCM. `List` hỗ trợ q/status/page/page_size; count, items, capability và quyền cùng snapshot. Tìm q là literal, sort ID tăng; dự án ngoài quyền không được tính vào total.
+
+Giám đốc đọc thông tin/progress mọi dự án, không có quyền cấu trúc từ role này. PM/PTCM chỉ đọc dự án của mình; chỉ PM hiện hành chỉ định PTCM khi PLANNING/IN_PROGRESS. Picker trả nhận diện và tên công tác tối thiểu, không email/phone/address. Project mới PLANNING, chưa có PTCM, ngày gốc bằng cặp ngày tạo; project và initial history cùng transaction, actor là user_id. Đổi PTCM và audit cùng transaction, không đổi PM/phân công. No-op vẫn kiểm quyền, trạng thái và eligibility nhưng không tạo audit.
+
+Guard PTCM từ chối người đang giữ task mở hoặc có bất kỳ assignment legacy trong dự án. Đây là giới hạn tạm theo SQL plan, không xác nhận toàn FR-031 hoặc kiểm được đóng góp cũ đã kết thúc. Không query bảng submission chưa có.
+
+Các lỗi dùng `errors.Is`: validation/quyền/not-found/stale/state/candidate/responsibility/unique, unavailable, persistence và `ErrCommitUnknown`. Khi kết quả có `ErrCommitUnknown`, ưu tiên nhánh đối soát GET; không trả success hoặc tự gọi lại Create/Appoint. Caller cancellation trước commit được giữ riêng, timeout nội bộ có `ErrUnavailable`; không biến cancellation thành lỗi DB chung.
+
+### Chạy và dọn
+
+Go và kiểm tĩnh chạy tại source DATN-65. Runner chạy tại checkout đang giữ state sở hữu; thay đường dẫn source nếu đổi worktree, không copy credential/state.
+
+```sh
+cd /Users/quanjp/.codex/worktrees/datn-65-project-use-cases/ai-staffing
+go vet ./...
+go test ./... -count=1
+go build ./...
+node scripts/check-feature-plan.mjs --proposal docs/proposals/backend-project-setup.md --tickets docs/proposals/backend-project-setup-tickets.md --openapi docs/api/project-setup.openapi.json --sql-plan docs/proposals/backend-project-setup-sql-plan.md --source .claude/docs/project_task_assignment_workflow.md --source docs/product/functional-requirements.md
+node --test scripts/check-feature-plan.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-65-project-use-cases/ai-staffing test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-65-project-use-cases/ai-staffing test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+python3 scripts/authdb/manage.py check
+```
+
+Chỉ chạy một suite DB tại một thời điểm, sau khi check xác nhận PG18/owner/system-ID. Mỗi test tạo/dọn DB case; guard cuối xác nhận DB gốc rỗng và không còn case. Không dùng DATABASE_URL/.env/Neon hoặc down để dọn dữ liệu.
+
+### Ma trận kiểm và kết quả
+
+| Phạm vi | Test PostgreSQL thực |
+|---|---|
+| PST-DB04 | `TestProjectCreateVisibilityCandidatesAndProgress`, `TestProjectConcurrentCodeAndAppointStale`, `TestProjectCurrentActorAndCandidateUnderLocks`, `TestProjectParticipantLinkageAndPMRecheck`: create/history/progress, code phân biệt hoa, unique race, user≠employee, actor/candidate đổi role/status/cờ/linkage |
+| PST-DB05 | `TestProjectAppointNoopStaleStateAndResponsibility`, `TestProjectAppointNoopStillRequiresEligibleTarget`, các ca appointment trong hai test concurrency/linkage trên: self/replacement/null-before/stale/state/no-op, candidate locked/limited/inactive, guard task/assignment và actor audit |
+| PST-DB09 | `TestProjectListStatusAndReadSnapshot`, `TestProjectResponsibilityFilteredBeforePagination` và projection trong create test: status/q literal/page rỗng, quyền trước count/page, snapshot capability/items/eligibility, nhãn công tác nullable và không PII ngoài mục đích |
+| Atomicity/lỗi | `TestProjectWriteFaultsRollbackAtomically`, `TestProjectCommitOutcomesAndNoRetry`, `TestProjectLockTimeoutAndCallerCancellation`: lỗi project/history/update/audit, rollback xác định, commit không được xác nhận, timeout và caller cancellation |
+
+Kết quả thực ngày06/12/2026 trên Go1.27.4 darwin/arm64, Node24.15.0, Python3.9.6 và PG18 test sở hữu: Go vet/test/build đạt. Suite PG đầy đủ đạt tuần tự: migrations44.310s, repository88.841s, HTTP11.739s, server35.462s; gồm regression auth/OAP/PCA/MSK. Bộ kiểm thiết kế/contract đạt59, skip2 ca cần parser Mermaid local; PST không có sơ đồ Mermaid. Đây là kiểm tĩnh, không thay PG. Harness kiểm580 nguồn đạt; `git diff --check` đạt. Guard cleanup chung đạt0.596s sau khi cả hai suite và bản ghép kết thúc; check cuối xác nhận PG18/owner đúng, public_tables=0 và không còn DB case bỏ lại.
+
+Race dùng hai connection/barrier hoặc lock observer, không random sleep. Vị trí NULL được dựng bằng nới NOT NULL chỉ trong DB case để kiểm projection legacy, không nói head8 mặc định cho phép position NULL. Task/assignment fixtures và writer đổi PM chỉ kiểm progress/guard/recheck, không là bằng chứng adapter phân công. Trigger fault và wrapper trả mất xác nhận sau commit PG thật là lỗi kiểm soát, không phải outage vật lý. Không in SQL/credential hoặc dữ liệu cá nhân thật.
+
+Bản ghép hai nhánh được dựng từ main cùng các file mới, kiểm hai file common byte-identical và áp cả hai patch runbook không xung đột. Integration compile bản ghép đạt; nhóm `^TestProject` trên PG thật đạt15.943s. Lệnh thực bổ sung tại checkout runner:
+
+```sh
+python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-65-66-lcl5d_2k test -tags=integration -p 1 ./internal/repository/postgres -run '^TestProject' -count=1 -timeout=3m
+```
+
+Đường dẫn này là snapshot kiểm chung của lượt bàn giao; sau khi ghép source có thể thay `-C` bằng checkout chứa cả hai ticket. Không coi compile hoặc phép kiểm này là luồng HTTP/browser.
+
+Tự review và review độc lập đã khép thiếu status filter và hai gap regression về phân trang theo quyền/no-op eligibility. Chưa có HTTP/browser PST, assignment writer, Neon/HTTPS/deploy hoặc UI đọc audit/history. FR-031 vẫn Partial; Git/Jira được bàn giao khi người dùng yêu cầu, không tự chuyển Done.
+
 ## DATN-64 / PST-T02 — Schema thiết lập dự án và task
 
 Nguồn: [SQL/test plan PST mục 1–2/6](../../docs/proposals/backend-project-setup-sql-plan.md), [proposal](../../docs/proposals/backend-project-setup.md) và main `688982b` sau PR #90. Migration `000008_project_setup` chỉ nâng tự động khi toàn miền D04 rỗng; dữ liệu auth/OAP/PCA/MSK được giữ. Các migration 000001–000007 giữ nguyên.
