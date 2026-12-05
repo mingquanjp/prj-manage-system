@@ -1,6 +1,6 @@
 # Thiết lập dự án và đặc tả công việc — D04
 
-Ngày 05/12/2026. Bộ thiết kế cho mốc báo cáo **10/12/2026**, mã nguồn **PST** (Project Setup and Tasks); chưa có mã Jira. Nền đối chiếu là `main 64d4bb6` sau PR #80, migration head repo `000007`. Các API dưới đây đều **planned**; prototype dự án không phải bằng chứng backend.
+Ngày 05/12/2026. Bộ thiết kế cho mốc báo cáo **10/12/2026**, mã nguồn **PST** (Project Setup and Tasks). Nền thiết kế ban đầu là `main 64d4bb6` sau PR #80, migration head repo `000007`. Bộ nguồn đã merge tại PR #81; Jira gồm Epic DATN-62 và task DATN-63–70. [Bàn giao DATN-63](#bàn-giao-datn-63--pst-t01) ghi phiên bản đối chiếu và đầu vào triển khai. Các API dưới đây đều **planned**; prototype dự án không phải bằng chứng backend.
 
 ## 1. Nguồn và hiện trạng
 
@@ -116,18 +116,18 @@ Lịch 15–20 giờ/tuần dành khoảng 25% Quân đọc/review/thử/demo; c
 
 ## 9. WBS và triển khai song song
 
-| WBS | Mã nguồn | Đầu ra | Consumer |
-|---|---|---|---|
-| PST-01 | PST-T01 | Bàn giao bộ thiết kế đã chuẩn bị | PST-02 |
-| PST-02 | PST-T02 | Migration/fixture/guard legacy | PST-03, PST-04 |
-| PST-03 | PST-T03 | Use cases dự án, picker, quyền đọc và trách nhiệm | PST-05 |
-| PST-04 | PST-T04 | Use cases nhóm/task/requirements và catalog races | PST-05 |
-| PST-05 | PST-T05 | 13 API, composition và Swagger dev | PST-06, PST-07 |
-| PST-06 | PST-T06 | UI Giám đốc tạo, PM chỉ định, list/detail dự án | PST-08 |
-| PST-07 | PST-T07 | UI PTCM nhóm/task/requirements trước phân công | PST-08 |
-| PST-08 | PST-T08 | E2E, FR coverage, runbook và demo 10/12 | Đợt phân công17/12 |
+| WBS | Mã nguồn | Jira | Đầu ra | Consumer |
+|---|---|---|---|---|
+| PST-01 | PST-T01 | [DATN-63](https://datn-mingquanjp.atlassian.net/browse/DATN-63) | Bàn giao bộ thiết kế đã chuẩn bị | PST-02 |
+| PST-02 | PST-T02 | [DATN-64](https://datn-mingquanjp.atlassian.net/browse/DATN-64) | Migration/fixture/guard legacy | PST-03, PST-04 |
+| PST-03 | PST-T03 | [DATN-65](https://datn-mingquanjp.atlassian.net/browse/DATN-65) | Use cases dự án, picker, quyền đọc và trách nhiệm | PST-05 |
+| PST-04 | PST-T04 | [DATN-66](https://datn-mingquanjp.atlassian.net/browse/DATN-66) | Use cases nhóm/task/requirements và catalog races | PST-05 |
+| PST-05 | PST-T05 | [DATN-67](https://datn-mingquanjp.atlassian.net/browse/DATN-67) | 13 API, composition và Swagger dev | PST-06, PST-07 |
+| PST-06 | PST-T06 | [DATN-68](https://datn-mingquanjp.atlassian.net/browse/DATN-68) | UI Giám đốc tạo, PM chỉ định, list/detail dự án | PST-08 |
+| PST-07 | PST-T07 | [DATN-69](https://datn-mingquanjp.atlassian.net/browse/DATN-69) | UI PTCM nhóm/task/requirements trước phân công | PST-08 |
+| PST-08 | PST-T08 | [DATN-70](https://datn-mingquanjp.atlassian.net/browse/DATN-70) | E2E, FR coverage, runbook và demo 10/12 | Đợt phân công17/12 |
 
-Sau T02 có thể chạy T03/T04 song song; sau T05 chạy T06/T07 song song, tối đa hai task. Mỗi task branch/worktree/PR riêng khi được giao; người điều phối giữ router/navigation/file chung, test PG/browser dùng lượt. T01 ghi nhận bàn giao thiết kế hiện có, không scaffold hoặc tính lại công sức này thành remaining. Mã PST không phải mã DATN; chưa nhập Jira/ước lượng/đổi Done.
+Sau T02 có thể chạy T03/T04 song song; sau T05 chạy T06/T07 song song, tối đa hai task. Mỗi task branch/worktree/PR riêng khi được giao; người điều phối giữ router/navigation/file chung, test PG/browser dùng lượt. T01 ghi nhận bàn giao thiết kế hiện có, không scaffold hoặc tính lại công sức này thành remaining. Mã PST giữ truy vết nguồn, mã DATN dùng khi triển khai/Git. Bảng mapping không xác nhận trạng thái Done hoặc số giờ trên Jira.
 
 ## 10. Bàn giao thiết kế
 
@@ -139,7 +139,7 @@ Quân chốt PST-A01–A04 trong chat ngày 05/12/2026. Bộ thiết kế đối
 
 Lượt rà lại ngày05/12 đã sửa và được ba sub-agent kiểm lại: giới hạn quyền mới đúng ngữ cảnh workspace dự án, giữ R06/FR-026; picker nhóm tải đủ trang; liên kết lệnh kiểm từ từng ticket; schema estimate dương; trường tìm kiếm và thứ tự parse/kiểm quyền khớp kiến trúc. Sổ quyết định và DB proposal đã dẫn chốt weight hiện hành. Không còn finding P1/P2/P3 mở từ các lượt review này; review không chứng minh runtime hoặc bảo đảm không còn lỗi.
 
-Nguồn đã đối chiếu ghi dưới đây. Hash SHA-256 lấy12 ký tự đầu để nhận diện nội dung, không là chứng nhận phê duyệt. Proposal tự chứa bảng này nên không chèn hash của chính nó; hash proposal lấy ở output checker cuối.
+Nguồn đã đối chiếu trước nhập Jira ghi dưới đây, được giữ tại snapshot `0207f6130405f59b25160b11a6c79bd7cbe7ec0b`. Hash SHA-256 lấy12 ký tự đầu để nhận diện nội dung lịch sử, không là chứng nhận phê duyệt hoặc hash của các cập nhật bàn giao sau đó. Proposal tự chứa bảng này nên không chèn hash của chính nó; hash proposal lấy ở output checker tương ứng.
 
 | File | Phạm vi đã review | SHA-256 (12 đầu) |
 |---|---|---|
@@ -201,3 +201,28 @@ Kết quả: offline chuyển đủ chín description sang ADF; 96 tests Jira gi
 Snapshot nguồn nhập được giữ tại commit `0207f6130405f59b25160b11a6c79bd7cbe7ec0b`. Tài liệu bàn giao hiện tại có thêm ghi nhận này nên không dùng nó để ép journal cũ khớp hash mới. [Hướng dẫn PST](../../scripts/jira/README-pst.md#2-snapshot-đã-nhập-và-cách-check-lại) có lệnh check từ checkout snapshot; giữ journal gốc, không sửa fingerprint. Description trên Jira vẫn dùng đường dẫn repo theo cấu hình lúc nhập; chưa cập nhật sang link remote.
 
 Đợt bàn giao chỉ gồm thiết kế và công cụ Jira. 13 API vẫn planned; chưa có migration hoặc bằng chứng runtime D04. Nguồn triển khai bắt đầu tại [DATN-63](https://datn-mingquanjp.atlassian.net/browse/DATN-63), sau đó DATN-64; các cặp song song là DATN-65/66 và DATN-68/69 khi đủ phụ thuộc.
+
+### Bàn giao DATN-63 — PST-T01
+
+**Nguồn triển khai:** bộ thiết kế đã merge ở [PR #81](https://github.com/mingquanjp/prj-manage-system/pull/81), commit `20da2c145d6af720ada18acf73753b196d524868`. Ngày 05/12/2026 đối chiếu lại với `main 010f4c181bcdcc19331de22ecc0fd9728718d47c`: proposal, canonical, SQL plan, tickets và brief UI không đổi giữa hai commit. Đợt DATN-63 chỉ cập nhật thông tin bàn giao và mapping tại mục9; quyết định PST-A01–A05, DTO, schema dự kiến và phạm vi FR tại mục8 giữ nguyên.
+
+| Task tiếp nhận | Nguồn áp dụng và đầu vào |
+|---|---|
+| DATN-64 / T02 | [SQL mục1–2/6–8](backend-project-setup-sql-plan.md#1-preflight-và-đường-nâng-cấp): preflight, DDL/guard, down/up và PST-DB01–03. Phải xác minh PG18 test sở hữu, head/dirty/drift/dependency thực trước khi nâng. |
+| DATN-65 / T03 | Proposal mục4–7; SQL mục3–5: quyền đọc, picker PM/PTCM và transaction trách nhiệm. Nhận schema/fixture đã kiểm từ T02. |
+| DATN-66 / T04 | Proposal mục5.2–7; SQL mục3–5/7: nhóm/task/requirements, frozen spec và race catalog bằng hai adapter thật. Nhận schema/fixture từ T02. |
+| DATN-67 / T05 | [Canonical 13 thao tác](../api/project-setup.openapi.json), proposal mục6 và các port/outcome T03/T04; chỉ công bố Swagger khi route đã triển khai. |
+| DATN-68 / T06, DATN-69 / T07 | [Brief PST](../../web/README.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012), proposal mục4–6 và API T05; giữ URL/quyền và ranh giới trách nhiệm giao diện đã chốt. |
+| DATN-70 / T08 | Proposal mục8; SQL mục7–8 và đầu ra T06/T07: tổng hợp PST-DB01–12, runbook/demo và FR coverage theo kết quả thực. |
+
+**Đầu vào legacy còn phải kiểm tại DATN-64:** repo hiện có migration đến `000007`; đây không phải xác nhận head của DB. Kiểm đầy đủ các bảng/tham chiếu đa hình trong SQL mục1 và dependency thực; chỉ nâng tự động khi toàn miền D04 rỗng. Có dữ liệu, drift hoặc linkage/actor chưa rõ thì dừng trước dirty để review mapping; guard phải kiểm lại dưới khóa DDL. Không suy PTCM/ngày gốc/criteria/actor hoặc làm tròn weight từ dữ liệu cũ. Bảo toàn dữ liệu auth/OAP/PCA/MSK; down chỉ DB case hy sinh rỗng theo guard. T02 bàn giao kết quả từ chối có bảo toàn khi gặp legacy, không nhận đó là nâng cấp dữ liệu thành công.
+
+Giới hạn trách nhiệm tiếp nối vẫn ở proposal mục5.1 và SQL mục4: guard task mở/assignment legacy chưa chứng minh toàn AC2 của FR-031. DATN-65 giữ guard này; đợt assignment/execution thay bằng kiểm lượt giao/đầu ra thật. FR-031/032/037/039 còn Partial theo mục8; bàn giao thiết kế chưa xác nhận FR nào đạt runtime.
+
+Nguồn Jira đã nhập vẫn là snapshot `0207f6130405f59b25160b11a6c79bd7cbe7ec0b`; không apply lại từ tài liệu đang cập nhật hoặc sửa fingerprint của journal. Không truy cập Jira/DB trong DATN-63; các ghi nhận nhập và review cũ ở trên là bằng chứng tại thời điểm tương ứng.
+
+**Kiểm tĩnh DATN-63 ngày 05/12/2026:** tại gốc repo trên macOS arm64, Node `24.15.0`, chạy bốn lệnh ở [tickets mục4 — Kiểm tĩnh](backend-project-setup-tickets.md#kiểm-tĩnh--mọi-task). Checker đạt 13 operation `planned`, 8 WBS/task và 9 cạnh phụ thuộc; bộ test đạt 59 PASS, 0 FAIL, 2 SKIP do thiếu parser Mermaid local. PST không có Mermaid; hai ca skip không được tính PASS. Harness kiểm kê 567 nguồn đạt; `git diff --check` đạt. Đây là kiểm cấu trúc/contract và nguồn, không chứng minh SQL/HTTP/PG/browser D04. Không chạy Go/FE runtime hoặc migration trong task tài liệu này.
+
+Kiểm thêm bằng `python3 scripts/jira/pst_import.py --mode plan --offline` trên Python `3.9.6`: đọc đủ 1 Epic, 8 Task và 9 Blocks, chuyển description sang ADF; không gọi Jira hoặc ghi journal. Nội dung Epic, tám task và bảng Rank/Blocks giữ nguyên so với main; 17 hash lịch sử đã đối chiếu lại với snapshot nhập, không ghi đè bằng hash mới.
+
+Đã tự review và có hai lượt sub-agent review độc lập: nghiệp vụ/contract và nguồn/bằng chứng/cách viết. Phần thiết kế không đổi dùng lại review trước; phần bàn giao mới đã rà lại, không còn finding cần sửa từ các lượt này. Kết luận chỉ áp dụng cho tài liệu thiết kế, không thay kiểm thử triển khai. Chưa commit/push hoặc chuyển Jira Done.
