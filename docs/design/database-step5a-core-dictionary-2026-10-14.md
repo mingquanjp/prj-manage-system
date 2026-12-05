@@ -84,7 +84,7 @@ Index đề xuất: task_group_id; (current_assignee_id, status, project_id) cho
 | task_req_id | PK | Một kỹ năng yêu cầu |
 | task_id, skill_id | INT NN / — | FK tasks/skills; UQ(task_id, skill_id) |
 | required_level | proficiency_level NN / — | Bốn mức chính thức hiện hành |
-| weight | SMALLINT NN / — | PTCM đặt trước giao theo task; miền giá trị/chuẩn hóa chờ công thức. SMALLINT chỉ là kiểu tạm kế thừa, chưa chốt DDL; không áp CHECK 1..5 |
+| weight | SMALLINT NN / — | PTCM đặt trước giao theo task, số nguyên 1–5 đã chốt05/12/2026; CHECK 1..5 theo [SQL PST](../proposals/backend-project-setup-sql-plan.md). Công thức/chuẩn hóa vẫn mở, không chuyển legacy mất giá trị |
 | is_mandatory | BOOLEAN NN / — | PTCM chỉ rõ, không default ngầm |
 
 PTCM ghi cùng task. ≥1 requirement/task tại commit do giao dịch bảo vệ; FK chỉ bảo đảm mỗi requirement có task. Không coi requirement tùy chọn là điều kiện loại cứng.

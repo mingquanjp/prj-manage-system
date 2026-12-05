@@ -68,6 +68,9 @@ web/dist/
 !/docs/proposals/backend-manual-skills.md
 !/docs/proposals/backend-manual-skills-sql-plan.md
 !/docs/proposals/backend-manual-skills-tickets.md
+!/docs/proposals/backend-project-setup.md
+!/docs/proposals/backend-project-setup-sql-plan.md
+!/docs/proposals/backend-project-setup-tickets.md
 !/docs/api/
 /docs/api/*
 !/docs/api/embed.go
@@ -78,6 +81,7 @@ web/dist/
 !/docs/api/organization-accounts-profile.openapi.json
 !/docs/api/profile-change-approval.openapi.json
 !/docs/api/manual-skills.openapi.json
+!/docs/api/project-setup.openapi.json
 !/docs/business-baseline-2026-10-13.md
 !/docs/business-baseline-2026-10-20.md
 !/docs/design/database-review-decisions-2026-10-14.md
@@ -103,6 +107,7 @@ web/dist/
 /.local/jira-oap/
 /.local/jira-pca/
 /.local/jira-msk/
+/.local/jira-pst/
 __pycache__/
 *.pyc
 

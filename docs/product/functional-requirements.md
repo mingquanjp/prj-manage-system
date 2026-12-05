@@ -287,9 +287,9 @@ FR mô tả hệ thống phải làm được gì; AC mô tả kết quả để
 
 #### FR-032 — Xem và theo dõi dự án theo trách nhiệm
 
-**Actor/điều kiện:** người có quyền đọc dự án tương ứng. **Nguồn:** S02 mục 1/R06; S04 activity/UC001; S03 mục 3; S13 UI-10.
+**Actor/điều kiện:** Giám đốc đọc thông tin dự án; PM/PTCM đọc cấu trúc đúng dự án. **Nguồn:** S02 mục1/R06 và chốt05/12/2026 tại [proposal PST](../proposals/backend-project-setup.md) mục3–4; S04 activity/UC001; S03 mục3; S13 UI-10.
 
-- **AC1:** PM/PTCM xem thông tin, trách nhiệm, nhóm/task, trạng thái và tiến độ trong quyền; PM-only không có thao tác cấu trúc/phân công/nghiệm thu, PTCM-only không có thao tác vòng đời PM.
+- **AC1:** Giám đốc xem danh sách/thông tin, trách nhiệm và tiến độ tổng hợp; trong workspace/API dự án, nhóm/task/requirements chỉ PM/PTCM của đúng dự án, không mở execution/log/comment từ quyền Director. Không thay quyền đọc projection căn cứ task được dẫn chiếu theo FR-026/R06. PM/PTCM xem thông tin, trách nhiệm, nhóm/task, trạng thái và tiến độ trong quyền; PM không kiêm PTCM không có thao tác cấu trúc/phân công/nghiệm thu, PTCM không kiêm PM không có thao tác vòng đời PM.
 - **AC2:** tiến độ bằng DONE/CLOSED trên task không CANCELLED; không có task hiệu lực thì hiển thị chưa có dữ liệu, không tự 100%/hoàn thành. Người chỉ được giao một task không tự xem toàn dự án.
 
 #### FR-033 — PM bắt đầu triển khai dự án
@@ -334,7 +334,7 @@ FR mô tả hệ thống phải làm được gì; AC mô tả kết quả để
 **Actor/điều kiện:** PTCM; project PLANNING/IN_PROGRESS. **Nguồn:** S04 UC002; S03 mục 3; S13 UI-11.
 
 - **AC1:** task có mã duy nhất/project, tên, group, mô tả gồm đầu ra, tiêu chí nghiệm thu riêng, estimate dương, ưu tiên theo đặc tả và ít nhất một requirement; tạo task/requirements cùng lần lưu, trạng thái PENDING_ASSIGNMENT.
-- **AC2:** requirement không trùng skill, dùng bốn mức, mandatory và weight do PTCM đặt. Không deliverable riêng hoặc chốt miền weight 1–5 khi còn O02. Ngày tùy chọn phải đủ cặp, đúng thứ tự và nằm trong kế hoạch project.
+- **AC2:** requirement không trùng skill, dùng bốn mức, mandatory tường minh và weight số nguyên 1–5 do PTCM đặt theo chốt05/12/2026. Không deliverable riêng; miền nhập weight đã chốt không đồng nghĩa công thức/chuẩn hóa ở O02 đã chốt. Ngày tùy chọn phải đủ cặp, đúng thứ tự và nằm trong kế hoạch project.
 
 #### FR-039 — Sửa đặc tả trước phân công và bảo vệ phạm vi đã giao
 
@@ -563,7 +563,7 @@ Các UC hỗ trợ danh mục được bao phủ dù không cần sơ đồ phâ
 | ID | Cần làm rõ/chốt ở bước thiết kế | FR ảnh hưởng | Cách xử lý hiện tại |
 |---|---|---|---|
 | O01 | A01–A09 đã chốt email/chuẩn hóa, mật khẩu mới, phiên 8 giờ/CSRF/đổi lần đầu, hướng test/migration; 15/11 đã chốt không username sản phẩm và mã mới EMP000001; còn SQL bỏ username theo chốt cuối 15/11, cơ chế cấp số, chi tiết triển khai sinh/gửi và contract lỗi, reset, đổi tự nguyện và retention phiên | FR-001, FR-003–FR-008, FR-063–FR-064 | Proposal auth phân biệt quyết định đã duyệt với OpenAPI/ports/SQL/mapping legacy/fixture chưa hoàn thiện. Không áp username demo/mật khẩu seed hoặc tự thêm invite/JWT; mật khẩu tạm chưa có hạn. Chốt 15/11 chọn Gmail API/OAuth gmail.send, duyệt OAP-A01–A08; chi tiết SQL/contract/cấu hình chưa là runtime. Hoãn cấp lại/gửi lại, ghi rõ giới hạn và lỗi gửi sau commit; không còn là điều kiện phải triển khai trong đợt tạo tài khoản này. Estimate/dự phòng còn đề xuất, không phải giờ đã làm. |
-| O02 | Công thức gợi ý cuối, miền/chuẩn hóa weight, tham số/phiên bản và tiêu chí dữ liệu lịch sử tin cậy | FR-038, FR-044–FR-046, FR-065 | Giữ định hướng và quy tắc eligibility; bộ 0,7/0,2/0,1, 80h, 1–5… chỉ thử nghiệm. Chưa chốt điều kiện nghiệm thu điểm số cụ thể. |
+| O02 | Công thức gợi ý cuối, chuẩn hóa weight, tham số/phiên bản và tiêu chí dữ liệu lịch sử tin cậy | FR-038, FR-044–FR-046, FR-065 | Giữ định hướng và quy tắc eligibility; bộ 0,7/0,2/0,1 và80h chỉ thử nghiệm. Miền nhập weight nguyên 1–5 đã được Quân chốt05/12/2026 tại proposal PST; cách chuẩn hóa và điều kiện nghiệm thu điểm số vẫn mở. |
 | O03 | Cloud/provider, vòng đời tệp/cleanup, xác thực download và cơ chế gắn tệp thật vào CV/căn cứ | FR-018–FR-021, FR-024 | Không chọn dependency/provider hoặc gọi metadata demo là đã lưu tệp. HR xác nhận CV hiện tại thay nhân viên chưa được mở quyền. |
 | O04 | API/model/parser, mapping/adapter, worker/lease/retry và bộ CV đánh giá được phép dùng | FR-021–FR-022 | Hoãn tích hợp theo chốt người dùng; không biến đề xuất model thành lựa chọn đã xác nhận. |
 | O05 | Loại/số/dung lượng tệp minh chứng ngoài CV, giữ/xóa tệp chưa gắn | FR-024–FR-025 | Không áp giới hạn 10 MiB của CV sang mọi minh chứng; giữ giải trình/căn cứ không cần tệp. |

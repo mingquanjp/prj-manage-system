@@ -55,7 +55,7 @@ Không tự suy mức từ số năm hoặc từ tên kỹ năng trong CV.
 
 Project code unique toàn hệ thống; ngày kết thúc ≥ ngày bắt đầu. Giám đốc khởi tạo kèm chọn PM trong cùng giao dịch; người tạo không mặc nhiên là PM.
 Mỗi task bắt buộc thuộc một group cùng project, mã unique trong project, estimate > 0, ít nhất một requirement.
-Tạo task và requirements cùng transaction. Requirement unique task/skill, weight do PTCM đặt theo task trước giao, miền giá trị/chuẩn hóa chờ công thức (không chốt 1–5); required level bốn mức.
+Tạo task và requirements cùng transaction. Requirement unique task/skill, weight do PTCM đặt theo task trước giao, số nguyên 1–5 theo chốt05/12/2026; công thức/chuẩn hóa vẫn mở; required level bốn mức.
 Ngày task hoặc cùng trống hoặc cùng có, đúng thứ tự và trong ngày project; sửa ngày project không làm task ra ngoài.
 Group là gói công việc/module, được phép trống khi lập kế hoạch; dự án nhỏ có thể dùng một nhóm chung. Không label/cây task nhiều cấp.
 Task gộp đầu ra trong description, giữ acceptance_criteria; phải đủ rõ trước khi giao; một người chịu trách nhiệm. Group chỉ tổng hợp từ task.

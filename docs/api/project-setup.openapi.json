@@ -1,0 +1,3893 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "D04 — Project setup and task specification",
+    "version": "0.1.0",
+    "description": "Thiết kế planned ngày05/12/2026: 13 operation cho báo cáo10/12 dừng PENDING_ASSIGNMENT. Không Start/assignment/execution, thay PM, gia hạn, audit-read, engine hoặc notification mới. Source: backend-project-setup.md và SQL plan. Không tự publish planned lên Swagger. Strict UTF-8/NUL/duplicate keys/unknown fields, no-store mọi response, không Set-Cookie nghiệp vụ; GET cấm query trùng/lạ và snapshots cùng transaction. Input trim/nullable/date/decimal/business gates do service kiểm, JSON Schema không thay runtime. Mutation max65536 bytes thực đọc kể cả chunked/không Content-Length; auth/OAP/catalog giữ8192. Context cancel trước commit không thành ERROR giả; DBtimeout và unknown vẫn riêng. Không tự retry mutation hoặc key/replay trong đợt này. Frontend GET item404 phải dọn cache/detail/draft của tài nguyên bị mất và bỏ phản hồi cũ, kể cả me503; GET ProjectInfo200 nhưng read_structure=false phải dọn cấu trúc. Quyền cấu trúc chỉ áp dụng cho 13 API/workspace dự án này; không thay quyền đọc projection căn cứ task được dẫn chiếu theo R06/FR-026 khi luồng xét kỹ năng được nối. Middleware gate/Origin/CSRF trước parse; quyền tài nguyên do service/repository kiểm sau parse hợp lệ và trước stale/FK/write, không query DB từ handler."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "Danh sách dự án theo quyền hiện hành",
+        "description": "Director đọc thông tin mọi dự án; PM/PTCM chỉ dự án có trách nhiệm. Phiên thường khác items=[],total=0. Quyền lọc trước count/page; không mở cấu trúc. Không status=all: bỏ status là tất cả trạng thái. q tìm trên project_code, project_name.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Query"
+          },
+          {
+            "$ref": "#/components/parameters/ProjectStatus"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection đúng quyền trong cùng read snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PASSWORD_CHANGE_REQUIRED hoặc FORBIDDEN theo quyền của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProject",
+        "summary": "Giám đốc tạo dự án kèm PM",
+        "description": "Chỉ DIRECTOR; không tự trở thành PM/PTCM. History và project cùng transaction, không notification mới hoặc key/replay.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã commit xác nhận; không Set-Cookie.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (gồm Origin/CSRF) / PASSWORD_CHANGE_REQUIRED theo nguồn",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict theo x-conflict-codes của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE; mutation có thể COMMIT_OUTCOME_UNKNOWN",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-conflict-codes": [
+          "PROJECT_CODE_CONFLICT",
+          "TARGET_INELIGIBLE"
+        ],
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreate"
+              },
+              "example": {
+                "project_code": "PST-DEMO",
+                "project_name": "Cổng công việc nội bộ",
+                "pm_employee_id": 27,
+                "start_date": "2026-12-10",
+                "planned_end_date": "2027-01-14",
+                "priority": "HIGH",
+                "description": "Thiết lập luồng hồ sơ và kỹ năng cho demo.",
+                "note": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}": {
+      "get": {
+        "operationId": "getProject",
+        "summary": "Thông tin dự án theo quyền",
+        "description": "Director hoặc PM/PTCM của project; không có quyền đọc trả404. Detail chỉ thông tin, không cấu trúc.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection đúng quyền trong cùng read snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PASSWORD_CHANGE_REQUIRED hoặc FORBIDDEN theo quyền của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "appointTechnicalLead",
+        "summary": "PM chỉ định hoặc thay PTCM",
+        "description": "PM hiện hành, PLANNING/IN_PROGRESS, không yêu cầu DIRECTOR. Người ngoài đọc404; Director/PTCM-only đã đọc được nhưng không là PM thì403.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã commit xác nhận; không Set-Cookie.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (gồm Origin/CSRF) / PASSWORD_CHANGE_REQUIRED theo nguồn",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict theo x-conflict-codes của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE; mutation có thể COMMIT_OUTCOME_UNKNOWN",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-conflict-codes": [
+          "STALE_DATA",
+          "PROJECT_NOT_EDITABLE",
+          "RESPONSIBILITY_CONFLICT",
+          "TARGET_INELIGIBLE"
+        ],
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechnicalLeadPatch"
+              },
+              "example": {
+                "expected_before_values": {
+                  "technical_lead_employee_id": null
+                },
+                "changes": {
+                  "technical_lead_employee_id": 37
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/project-manager-candidates": {
+      "get": {
+        "operationId": "listProjectManagerCandidates",
+        "summary": "Chọn PM để tạo dự án",
+        "description": "Chỉ DIRECTOR; projection active/nonlimited tối thiểu; không API HR full profile. q tìm trên employee_code, fullname.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Query"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection đúng quyền trong cùng read snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PASSWORD_CHANGE_REQUIRED hoặc FORBIDDEN theo quyền của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/technical-lead-candidates": {
+      "get": {
+        "operationId": "listTechnicalLeadCandidates",
+        "summary": "PM chọn PTCM cho dự án",
+        "description": "Chỉ PM hiện hành project mở. Người ngoài404; Director/PTCM-only không có quyền PM403. Guard assignment legacy từ chối chưa đủ mapping; không giả có task_submissions. q tìm trên employee_code, fullname.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Query"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection đúng quyền trong cùng read snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PASSWORD_CHANGE_REQUIRED hoặc FORBIDDEN theo quyền của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_NOT_EDITABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/task-groups": {
+      "get": {
+        "operationId": "listTaskGroups",
+        "summary": "Nhóm công việc trong dự án",
+        "description": "Chỉ PM/PTCM; Director-only và người ngoài404, không lộ group. q tìm trên group_name.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Query"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection đúng quyền trong cùng read snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PASSWORD_CHANGE_REQUIRED hoặc FORBIDDEN theo quyền của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTaskGroup",
+        "summary": "PTCM tạo nhóm công việc",
+        "description": "PTCM, project mở; PM-only403, người ngoài cấu trúc404. Group và audit cùng transaction.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã commit xác nhận; không Set-Cookie.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Group"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (gồm Origin/CSRF) / PASSWORD_CHANGE_REQUIRED theo nguồn",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict theo x-conflict-codes của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE; mutation có thể COMMIT_OUTCOME_UNKNOWN",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-conflict-codes": [
+          "GROUP_NAME_CONFLICT",
+          "PROJECT_NOT_EDITABLE"
+        ],
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCreate"
+              },
+              "example": {
+                "group_name": "Hồ sơ",
+                "description": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/task-groups/{id}": {
+      "patch": {
+        "operationId": "updateTaskGroup",
+        "summary": "PTCM sửa nhóm công việc",
+        "description": "PTCM project mở, full before+changes, no-op200 không audit. Không đổi project.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã commit xác nhận; không Set-Cookie.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Group"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (gồm Origin/CSRF) / PASSWORD_CHANGE_REQUIRED theo nguồn",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict theo x-conflict-codes của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE; mutation có thể COMMIT_OUTCOME_UNKNOWN",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-conflict-codes": [
+          "STALE_DATA",
+          "GROUP_NAME_CONFLICT",
+          "PROJECT_NOT_EDITABLE"
+        ],
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupPatch"
+              },
+              "example": {
+                "expected_before_values": {
+                  "group_name": "Hồ sơ",
+                  "description": null
+                },
+                "changes": {
+                  "group_name": "Hồ sơ cá nhân",
+                  "description": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{id}/tasks": {
+      "get": {
+        "operationId": "listProjectTasks",
+        "summary": "Danh sách task trong project",
+        "description": "Chỉ PM/PTCM; task không CANCELLED trong progress, task filter độc lập. Không row execution/comment. q tìm trên task_code, task_name.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Query"
+          },
+          {
+            "$ref": "#/components/parameters/TaskStatus"
+          },
+          {
+            "$ref": "#/components/parameters/GroupId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection đúng quyền trong cùng read snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PASSWORD_CHANGE_REQUIRED hoặc FORBIDDEN theo quyền của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProjectTask",
+        "summary": "PTCM tạo task và requirements",
+        "description": "PTCM, project mở, group cùng project. Task/requirements/status history commit chung, không chia POST+PUT requirement.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã commit xác nhận; không Set-Cookie.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (gồm Origin/CSRF) / PASSWORD_CHANGE_REQUIRED theo nguồn",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict theo x-conflict-codes của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE; mutation có thể COMMIT_OUTCOME_UNKNOWN",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-conflict-codes": [
+          "TASK_CODE_CONFLICT",
+          "REFERENCE_CONFLICT",
+          "PROJECT_NOT_EDITABLE"
+        ],
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCreate"
+              },
+              "example": {
+                "task_group_id": 12,
+                "task_code": "PROFILE-01",
+                "task_name": "Xây dựng trang hồ sơ",
+                "description": "Tạo trang xem hồ sơ từ API; đầu ra là giao diện sử dụng được.",
+                "acceptance_criteria": "Hiển thị đúng người, có trạng thái tải/lỗi và giữ dữ liệu sau reload.",
+                "estimate_hours": "8.00",
+                "priority": "HIGH",
+                "requirements": [
+                  {
+                    "skill_id": 5,
+                    "required_level": "INTERMEDIATE",
+                    "weight": 3,
+                    "is_mandatory": true
+                  }
+                ],
+                "planned_start_date": null,
+                "planned_end_date": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{id}": {
+      "get": {
+        "operationId": "getProjectTask",
+        "summary": "Chi tiết đặc tả task",
+        "description": "PM/PTCM đúng project; Director-only/assigned-only/người ngoài404. Query không có allowlist key: cấm mọi query.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection đúng quyền trong cùng read snapshot.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PASSWORD_CHANGE_REQUIRED hoặc FORBIDDEN theo quyền của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateProjectTask",
+        "summary": "PTCM sửa đặc tả trước giao lần đầu",
+        "description": "PTCM/project mở, chưa từng assignment. Frozen không mở lại sau thu hồi; no-op200 không audit. Không đổi dates hoặc group sau phân công.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Id"
+          },
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Đã commit xác nhận; không Set-Cookie.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (gồm Origin/CSRF) / PASSWORD_CHANGE_REQUIRED theo nguồn",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict theo x-conflict-codes của operation",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE; mutation có thể COMMIT_OUTCOME_UNKNOWN",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-conflict-codes": [
+          "STALE_DATA",
+          "TASK_CODE_CONFLICT",
+          "REFERENCE_CONFLICT",
+          "PROJECT_NOT_EDITABLE",
+          "SPEC_FROZEN"
+        ],
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskPatch"
+              },
+              "example": {
+                "expected_before_values": {
+                  "task_group_id": 12,
+                  "task_code": "PROFILE-01",
+                  "task_name": "Xây dựng trang hồ sơ",
+                  "description": "Tạo trang xem hồ sơ từ API; đầu ra là giao diện sử dụng được.",
+                  "acceptance_criteria": "Hiển thị đúng người, có trạng thái tải/lỗi và giữ dữ liệu sau reload.",
+                  "estimate_hours": "8.00",
+                  "priority": "HIGH",
+                  "requirements": [
+                    {
+                      "skill_id": 5,
+                      "required_level": "INTERMEDIATE",
+                      "weight": 3,
+                      "is_mandatory": true
+                    }
+                  ]
+                },
+                "changes": {
+                  "task_group_id": 12,
+                  "task_code": "PROFILE-01",
+                  "task_name": "Xây dựng trang hồ sơ",
+                  "description": "Tạo trang xem hồ sơ từ API; đầu ra là giao diện sử dụng được.",
+                  "acceptance_criteria": "Hiển thị đúng người, có trạng thái tải/lỗi và giữ dữ liệu sau reload.",
+                  "estimate_hours": "10.00",
+                  "priority": "HIGH",
+                  "requirements": [
+                    {
+                      "skill_id": 5,
+                      "required_level": "INTERMEDIATE",
+                      "weight": 3,
+                      "is_mandatory": true
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "staffing_session",
+        "description": "Tên/path/flags cookie theo config auth hiện hành; localdev có thể khác, không đổi chuẩn cookie tại PST."
+      },
+      "csrfHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token"
+      }
+    },
+    "parameters": {
+      "Page": {
+        "name": "page",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647,
+          "default": 1
+        }
+      },
+      "PageSize": {
+        "name": "page_size",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "Query": {
+        "name": "q",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+          "x-after-trim-maxLength": 150
+        },
+        "description": "Trim Unicode, tối đa150 code point sau trim; trắng là không lọc. Tìm không phân biệt hoa/thường, coi %/_ là ký tự thường; trường tìm được nêu ở từng operation. Sort ID ASC; không duplicate query hoặc khóa lạ. Quy tắc tìm không đổi unique code/tên nhóm phân biệt hoa/thường."
+      },
+      "Origin": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Exact configured same-origin theo auth, không wildcard."
+      },
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "ProjectStatus": {
+        "name": "status",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "PLANNING",
+            "IN_PROGRESS",
+            "COMPLETED",
+            "CLOSED",
+            "CANCELLED"
+          ]
+        }
+      },
+      "TaskStatus": {
+        "name": "status",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "PENDING_ASSIGNMENT",
+            "ASSIGNED",
+            "IN_PROGRESS",
+            "PAUSED",
+            "PENDING_REVIEW",
+            "DONE",
+            "CLOSED",
+            "CANCELLED"
+          ]
+        }
+      },
+      "GroupId": {
+        "name": "group_id",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "description": "Group phải cùng project; ID ngoài quyền/missing404."
+      }
+    },
+    "schemas": {
+      "EmployeeLabel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "employee_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "employee_code": {
+            "type": "string"
+          },
+          "fullname": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "fullname"
+        ]
+      },
+      "Candidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "employee_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "employee_code": {
+            "type": "string"
+          },
+          "fullname": {
+            "type": "string"
+          },
+          "position_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Giữ null của hồ sơ legacy theo projection; không suy điều kiện chọn từ tên vị trí."
+          },
+          "department_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job_level_name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "fullname",
+          "position_name",
+          "department_name",
+          "job_level_name"
+        ]
+      },
+      "Progress": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "done_or_closed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_effective": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "percent": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "done_or_closed",
+          "total_effective",
+          "percent"
+        ],
+        "description": "n=DONE/CLOSED, d=task không CANCELLED; d=0 thì percent=null, còn lại floor(100*n/d). Không suy project hoàn thành."
+      },
+      "ProjectPermissions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "appoint_technical_lead": {
+            "type": "boolean"
+          },
+          "read_structure": {
+            "type": "boolean"
+          },
+          "edit_structure": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "appoint_technical_lead",
+          "read_structure",
+          "edit_structure"
+        ],
+        "description": "read_structure=PM hoặc PTCM hiện hành; appoint_technical_lead=PM và projectPLANNING/IN_PROGRESS; edit_structure=PTCM và projectPLANNING/IN_PROGRESS. spec_frozen kiểm theo từng task. Capabilities không thay permission mutation. create_project ở collection."
+      },
+      "ProjectInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "planned_end_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "original_start_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "original_end_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "pm": {
+            "$ref": "#/components/schemas/EmployeeLabel"
+          },
+          "technical_lead": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/ProjectPermissions"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_code",
+          "project_name",
+          "description",
+          "note",
+          "start_date",
+          "planned_end_date",
+          "original_start_date",
+          "original_end_date",
+          "priority",
+          "status",
+          "pm",
+          "technical_lead",
+          "progress",
+          "permissions"
+        ],
+        "description": "Director đọc thông tin dự án, PM/PTCM hiện hành và progress tổng hợp; không nhóm/task/requirements, execution, log, comment hoặc raw audit."
+      },
+      "ProjectCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_code": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 30
+          },
+          "project_name": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 150
+          },
+          "pm_employee_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "planned_end_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+                "x-after-trim-minLength": 0,
+                "x-after-trim-maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+                "x-after-trim-minLength": 0,
+                "x-after-trim-maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "project_code",
+          "project_name",
+          "pm_employee_id",
+          "start_date",
+          "planned_end_date",
+          "priority"
+        ],
+        "description": "Director tạo PLANNING và history cùng transaction, technical_lead=NULL, ngày gốc từ cặp input. PM normal/active; code unique case-sensitive. Không actor/status/technical_lead hoặc ngày gốc từ client. Text optional bỏ qua/null/trắng đều lưu null."
+      },
+      "TechnicalLeadBefore": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "technical_lead_employee_id": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "technical_lead_employee_id"
+        ]
+      },
+      "TechnicalLeadChanges": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "technical_lead_employee_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "technical_lead_employee_id"
+        ]
+      },
+      "TechnicalLeadPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_before_values": {
+            "$ref": "#/components/schemas/TechnicalLeadBefore"
+          },
+          "changes": {
+            "$ref": "#/components/schemas/TechnicalLeadChanges"
+          }
+        },
+        "required": [
+          "expected_before_values",
+          "changes"
+        ],
+        "description": "Chỉ PM hiện hành, PLANNING/IN_PROGRESS kể cả no-op; không trộn trường khác. Before giữ đúng giá trị GET. Guard candidate/current assignment theo SQL plan; không bỏ PTCM về null trong đợt này."
+      },
+      "GroupCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "group_name": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 150
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+                "x-after-trim-minLength": 0,
+                "x-after-trim-maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "group_name"
+        ],
+        "description": "PTCM, project mở; nhóm trống hợp lệ. Tên unique case-sensitive trong project, description trắng/null/không gửi lưu null."
+      },
+      "GroupValues": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "group_name": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "group_name",
+          "description"
+        ],
+        "description": "Before giữ projection nguyên vẹn; proposed qua validator/normalization mới."
+      },
+      "GroupPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_before_values": {
+            "$ref": "#/components/schemas/GroupValues"
+          },
+          "changes": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "group_name": {
+                "type": "string",
+                "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+                "x-after-trim-minLength": 1,
+                "x-after-trim-maxLength": 150
+              },
+              "description": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+                    "x-after-trim-minLength": 0,
+                    "x-after-trim-maxLength": 5000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "group_name",
+              "description"
+            ]
+          }
+        },
+        "required": [
+          "expected_before_values",
+          "changes"
+        ],
+        "description": "Cả hai field phải có ở before và changes; giữ ID/project, no-op không audit, tạo/sửa nhóm có audit cùng transaction."
+      },
+      "Group": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_group_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "project_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "group_name": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "task_group_id",
+          "project_id",
+          "group_name",
+          "description"
+        ]
+      },
+      "RequirementInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "required_level": {
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "INTERMEDIATE",
+              "ADVANCED",
+              "EXPERT"
+            ]
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "is_mandatory": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "skill_id",
+          "required_level",
+          "weight",
+          "is_mandatory"
+        ],
+        "description": "Không trùng skill trong task. Weight là độ quan trọng, không điểm ứng viên hay công thức. Level dùng enum MSK; không suy từ số năm."
+      },
+      "Requirement": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_req_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "skill_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "skill_name": {
+            "type": "string"
+          },
+          "category_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "category_name": {
+            "type": "string"
+          },
+          "required_level": {
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "INTERMEDIATE",
+              "ADVANCED",
+              "EXPERT"
+            ]
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "is_mandatory": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "task_req_id",
+          "skill_id",
+          "skill_name",
+          "category_id",
+          "category_name",
+          "required_level",
+          "weight",
+          "is_mandatory"
+        ]
+      },
+      "EstimateInput": {
+        "type": "string",
+        "pattern": "^(?!0(?:\\.0{1,2})?$)(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,2})?$",
+        "description": "Giờ 0<estimate<=99999999.99 theo NUMERIC(10,2), tối đa2 số lẻ, không exponent/round/float. Đây là miền lưu trữ, không mức giờ gợi ý."
+      },
+      "EstimateValue": {
+        "type": "string",
+        "pattern": "^(?!0\\.00$)(?:0|[1-9][0-9]{0,7})\\.[0-9]{2}$",
+        "description": "Canonical decimal đúng2 số lẻ, giá trị dương; before dùng đúng response."
+      },
+      "TaskCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_group_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "task_code": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 30
+          },
+          "task_name": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 150
+          },
+          "description": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 2000
+          },
+          "acceptance_criteria": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 2000
+          },
+          "estimate_hours": {
+            "$ref": "#/components/schemas/EstimateInput"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RequirementInput"
+            },
+            "description": "Unique skill_id, thứ tự không mang ý nghĩa; tối đa50 để payload chuẩn UI sinh với full before+changes vừa body64KiB. Serialization phình lớn vẫn chịu raw byte cap."
+          },
+          "planned_start_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned_end_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "task_group_id",
+          "task_code",
+          "task_name",
+          "description",
+          "acceptance_criteria",
+          "estimate_hours",
+          "priority",
+          "requirements"
+        ],
+        "description": "PTCM, project mở; group cùng project, skill còn tồn tại. Dates cùng null/không gửi hoặc đủ cặp trong ngày project; chụp ngày gốc. Tạo PENDING_ASSIGNMENT+requirements+history atomically; không assignee/status/actor."
+      },
+      "TaskSpecChanges": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_group_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "task_code": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 30
+          },
+          "task_name": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 150
+          },
+          "description": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 2000
+          },
+          "acceptance_criteria": {
+            "type": "string",
+            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
+            "x-after-trim-minLength": 1,
+            "x-after-trim-maxLength": 2000
+          },
+          "estimate_hours": {
+            "$ref": "#/components/schemas/EstimateInput"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RequirementInput"
+            },
+            "description": "Unique skill_id, thứ tự không mang ý nghĩa; tối đa50 để payload chuẩn UI sinh với full before+changes vừa body64KiB. Serialization phình lớn vẫn chịu raw byte cap."
+          }
+        },
+        "required": [
+          "task_group_id",
+          "task_code",
+          "task_name",
+          "description",
+          "acceptance_criteria",
+          "estimate_hours",
+          "priority",
+          "requirements"
+        ]
+      },
+      "TaskSpecBefore": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_group_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "acceptance_criteria": {
+            "type": "string"
+          },
+          "estimate_hours": {
+            "$ref": "#/components/schemas/EstimateValue"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RequirementInput"
+            },
+            "description": "Unique skill_id, thứ tự không mang ý nghĩa; tối đa50 để payload chuẩn UI sinh với full before+changes vừa body64KiB. Serialization phình lớn vẫn chịu raw byte cap."
+          }
+        },
+        "required": [
+          "task_group_id",
+          "task_code",
+          "task_name",
+          "description",
+          "acceptance_criteria",
+          "estimate_hours",
+          "priority",
+          "requirements"
+        ],
+        "description": "Snapshot GET đầy đủ, bỏ task_req_id và labels, requirements so như tập theo skill_id; không normalize raw before."
+      },
+      "TaskPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_before_values": {
+            "$ref": "#/components/schemas/TaskSpecBefore"
+          },
+          "changes": {
+            "$ref": "#/components/schemas/TaskSpecChanges"
+          }
+        },
+        "required": [
+          "expected_before_values",
+          "changes"
+        ],
+        "description": "Một lần lưu whole spec+requirements, giữ ID requirement cùng skill. Chỉ PENDING_ASSIGNMENT, first_assigned_at NULL và chưa từng có assignment. Dates/status/project/actor không được PATCH. No-op không audit; after-first-assignment luôn frozen, kể cả unassign. Text mô tả/criteria tối đa2000 code point sau trim, requirements tối đa50; kiểm byte-boundary cả full before+changes, không chỉ create. Byte budget dành cho payload chuẩn UI sinh (JSON.stringify UTF-8); serialization với escaping/whitespace phình lớn vẫn nhận413 theo raw cap, không tự nén/đổi serializer."
+      },
+      "TaskSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "project_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "task_group_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "group_name": {
+            "type": "string"
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "estimate_hours": {
+            "$ref": "#/components/schemas/EstimateValue"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_ASSIGNMENT",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "PAUSED",
+              "PENDING_REVIEW",
+              "DONE",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "planned_start_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned_end_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spec_frozen": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "task_id",
+          "project_id",
+          "task_group_id",
+          "group_name",
+          "task_code",
+          "task_name",
+          "estimate_hours",
+          "priority",
+          "status",
+          "planned_start_date",
+          "planned_end_date",
+          "spec_frozen"
+        ]
+      },
+      "TaskDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "project_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "task_group_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "group_name": {
+            "type": "string"
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "estimate_hours": {
+            "$ref": "#/components/schemas/EstimateValue"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_ASSIGNMENT",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "PAUSED",
+              "PENDING_REVIEW",
+              "DONE",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "planned_start_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned_end_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spec_frozen": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "acceptance_criteria": {
+            "type": "string"
+          },
+          "original_start_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "original_end_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_assigned_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            }
+          }
+        },
+        "required": [
+          "task_id",
+          "project_id",
+          "task_group_id",
+          "group_name",
+          "task_code",
+          "task_name",
+          "estimate_hours",
+          "priority",
+          "status",
+          "planned_start_date",
+          "planned_end_date",
+          "spec_frozen",
+          "description",
+          "acceptance_criteria",
+          "original_start_date",
+          "original_end_date",
+          "first_assigned_at",
+          "requirements"
+        ],
+        "description": "PM/PTCM project; không assignment/effort/comment/PII. spec_frozen=true nếu first_assigned_at có giá trị hoặc có lịch sử assignment, dù hiện pending. Frontend trong /projects/{id} phải đối chiếu project_id response với URL project trước hiển thị/lưu; mismatch bỏ response, không sửa hoặc tự chuyển project."
+      },
+      "ProjectPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "can_create_project": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "can_create_project"
+        ]
+      },
+      "CandidatePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "GroupPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "TaskPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_ERROR",
+              "UNAUTHENTICATED",
+              "PASSWORD_CHANGE_REQUIRED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "PROJECT_CODE_CONFLICT",
+              "GROUP_NAME_CONFLICT",
+              "TASK_CODE_CONFLICT",
+              "STALE_DATA",
+              "PROJECT_NOT_EDITABLE",
+              "SPEC_FROZEN",
+              "RESPONSIBILITY_CONFLICT",
+              "TARGET_INELIGIBLE",
+              "REFERENCE_CONFLICT",
+              "PAYLOAD_TOO_LARGE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "SERVICE_UNAVAILABLE",
+              "COMMIT_OUTCOME_UNKNOWN",
+              "INTERNAL_ERROR"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "description": "Envelope code/message giống API hiện hữu. Không raw SQL/before/PII; lỗi field chi tiết kiểm frontend, server vẫn validate lại."
+      },
+      "ProjectSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "planned_end_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Ngày ISO thực, năm 0001–9999; không so ngày bằng regex đơn thuần."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "pm": {
+            "$ref": "#/components/schemas/EmployeeLabel"
+          },
+          "technical_lead": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeLabel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/ProjectPermissions"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_code",
+          "project_name",
+          "start_date",
+          "planned_end_date",
+          "priority",
+          "status",
+          "pm",
+          "technical_lead",
+          "progress",
+          "permissions"
+        ],
+        "description": "List nhẹ: nhận diện, ngày hiện hành, người phụ trách, trạng thái/tiến độ/quyền; description/note/ngày gốc chỉ detail."
+      }
+    }
+  }
+}

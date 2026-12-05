@@ -78,7 +78,7 @@ Hai lần prepare trước không thành công do bộ tách SQL của connector
 | project_members | Bỏ ở đích | Kiểm kê MANUAL, không assignment, joined_at; không DROP hoặc tạo assignment giả để ép khớp |
 | task_groups | Giữ, UQ(id, project) | Giữ ID, đổi cascade có kiểm soát |
 | tasks | Bỏ cây/type/actual_hours nguồn độc lập; đầu ra gộp description, criteria/mốc; không version/spec_version | Task group NULL, parent/type, ngày một phía, DONE/CLOSED cũ cần phân loại; không tự bịa nhóm/criteria/ngày nghiệm thu |
-| task_requirements | Giữ; weight theo task do PTCM đặt, miền/kiểu chờ công thức; mandatory explicit | Weight DECIMAL cũ cần đối chiếu contract mới, không round/clamp về 1..5. Task không requirement cần xử lý trước giao dịch đích |
+| task_requirements | Giữ; weight theo task do PTCM đặt, SMALLINT 1–5 theo chốt05/12/2026; mandatory explicit, công thức/chuẩn hóa còn mở | Weight DECIMAL cũ cần đối chiếu contract mới, không round/clamp về 1..5. Task không requirement cần xử lý trước giao dịch đích |
 | recommendation_runs | Thêm snapshot/schema/actor user, bỏ spec_version | Không tái dựng snapshot quá khứ từ dữ liệu hôm nay; run legacy không đủ replay phải được nhận diện trong kế hoạch chuyển đổi |
 | recommendation_items | Bỏ is_selected; score_details có contract đề xuất | Giữ điểm/căn cứ cũ, không gọi là kết quả công thức mới; chốt D12 rồi ánh xạ không mất giá trị |
 | assignments | AI→RECOMMENDED khi đủ căn cứ, item/run ghép; ended_at/ended_by/end_reason trên lượt | Kiểm tra item đúng người/task, run dùng nhiều lần, điểm lặp khác item; không suy unassign/reassign đầy đủ chỉ từ timestamp |
