@@ -363,6 +363,10 @@ Adapter chỉ giữ credential trong thời gian request, CSRF trong bộ nhớ 
 - [Prettier config](.prettierrc.json): hai dấu cách mặc định, nháy kép, không chấm phẩy, trailing comma và độ rộng mục tiêu 100. Không thêm plugin sắp xếp class/import. [Phạm vi bỏ qua](.prettierignore): Markdown giữ định dạng tài liệu hiện hành, lockfile do pnpm quản lý, dependency/build bị loại; source/test TS/TSX, CSS, HTML và config được kiểm tra. ESLint-config-prettier tách trách nhiệm lint khỏi định dạng.
 - `pnpm check` chỉ đọc source; không thay bằng `lint --fix` hoặc `format`. Định dạng lần đầu có thể tạo diff nhiều file nhưng phải review riêng với sửa logic. Không tự stage hoặc chạy formatter cả repo/backend/export.
 
+### Kiểm UI trên Chrome và desktop
+
+Kiểm UI chạy thật theo [hướng dẫn agent-desktop](../docs/ai/ui-testing.md): chọn công cụ, quan sát–thao tác–xác minh, phối hợp phiên và xử lý timeout macOS. Công cụ cài trên máy, không phải dependency frontend. Dựng backend/DB và chạy cổng kiểm theo phạm vi feature hiện hành.
+
 ### Ranh giới module hiện hành
 
 - `src/models/workspace.ts` giữ type frontend dùng chung, `workspace-labels.ts` giữ nhãn hiển thị; không phải DTO/schema và không import fixture/UI.
