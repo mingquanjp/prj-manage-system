@@ -80,7 +80,7 @@ DATN-61 kiểm bản ghép sau PR78 cho báo cáo03/12: [flow/tài khoản/cách
 
 ### Đợt D04 — thiết lập dự án và task, báo cáo10/12/2026
 
-[Proposal PST](proposals/backend-project-setup.md) ghi phạm vi đã chốt05/12, [canonical gồm 13 API](api/project-setup.openapi.json) là planned, [SQL/test plan](proposals/backend-project-setup-sql-plan.md) giữ guard legacy/transaction và [8 tickets](proposals/backend-project-setup-tickets.md) giữ WBS/phụ thuộc. [Brief UI](../web/README.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012) tái sử dụng workspace hiện có. Dừng ở task Chờ phân công; assignment/Start17/12 và công thức vẫn tiếp nối. Chưa có DB/HTTP/browser D04 được nghiệm thu hoặc Jira key mới.
+[Proposal PST](proposals/backend-project-setup.md) ghi phạm vi đã chốt05/12, [canonical gồm 13 API](api/project-setup.openapi.json) là planned, [SQL/test plan](proposals/backend-project-setup-sql-plan.md) giữ guard legacy/transaction và [8 tickets](proposals/backend-project-setup-tickets.md) giữ WBS/phụ thuộc. [Brief UI](../web/README.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012) tái sử dụng workspace hiện có. Dừng ở task Chờ phân công; assignment/Start17/12 và công thức vẫn tiếp nối. Chưa có DB/HTTP/browser D04 được nghiệm thu. Jira đã nhập và CHECK đủ Epic [DATN-62](https://datn-mingquanjp.atlassian.net/browse/DATN-62), task DATN-63–70; [hướng dẫn PST](../scripts/jira/README-pst.md) giữ snapshot và cách đối soát.
 
 ## 3. Database — không đọc lại toàn bộ bước 1–5
 

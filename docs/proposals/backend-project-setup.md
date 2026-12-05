@@ -131,7 +131,7 @@ Sau T02 có thể chạy T03/T04 song song; sau T05 chạy T06/T07 song song, t�
 
 ## 10. Bàn giao thiết kế
 
-Quân chốt PST-A01–A04 trong chat ngày05/12/2026. Bộ thiết kế đối chiếu `main 64d4bb6` (PR80 đã merge); chưa có mã Jira/commit/PR mới. T01 dùng lại đầu ra này, không tạo scaffold hoặc tính công sức đã làm thành remaining. Importer Jira đã được chuẩn bị và kiểm offline theo phần bên dưới. Chưa nhập Jira hoặc bàn giao Git; các bước đó chỉ thực hiện khi được giao riêng.
+Quân chốt PST-A01–A04 trong chat ngày 05/12/2026. Bộ thiết kế đối chiếu `main 64d4bb6` (PR80 đã merge); T01 dùng lại đầu ra này, không tạo khung code hoặc tính lại công sức thiết kế. Các kiểm thiết kế/offline bên dưới ghi nhận bước chuẩn bị trước nhập Jira; kết quả Jira thật và snapshot Git nằm ở cuối mục này.
 
 ### Review và giới hạn
 
@@ -193,3 +193,11 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/jira -p 'test_
 ```
 
 Kết quả: offline chuyển đủ chín description sang ADF; 96 tests Jira giả PASS, gồm 10 tests PST, source/Rank/Blocks, read-only, mất phản hồi, source-base và journal riêng. Bộ kiểm tĩnh ở trên đạt 59 PASS, 2 SKIP do parser Mermaid local chưa có; kiểm lại harness sau khi bổ sung importer đạt 15/15 tests và kiểm kê 563 nguồn. `git diff --check` đạt. Không gọi Jira, hỏi token hoặc tạo journal PST thật; chưa chạy Go/PG/FE/browser, stage/commit/push. Link GitHub theo commit chỉ dùng sau khi nguồn đã được bàn giao và xác minh mở được.
+
+### Bàn giao Jira và nguồn Git ngày 05/12/2026
+
+Đã chạy plan → apply → check trên site DATN thật bằng importer PST: Epic [DATN-62](https://datn-mingquanjp.atlassian.net/browse/DATN-62), PST-T01–T08 tương ứng DATN-63–70. CHECK đạt 9/9 issue, 9/9 Blocks, nội dung, parent, assignee, labels và Rank; không còn mutation pending. Không ghi status, priority, sprint hoặc số giờ; không có token trong nguồn hay báo cáo.
+
+Snapshot nguồn nhập được giữ tại commit `0207f6130405f59b25160b11a6c79bd7cbe7ec0b`. Tài liệu bàn giao hiện tại có thêm ghi nhận này nên không dùng nó để ép journal cũ khớp hash mới. [Hướng dẫn PST](../../scripts/jira/README-pst.md#2-snapshot-đã-nhập-và-cách-check-lại) có lệnh check từ checkout snapshot; giữ journal gốc, không sửa fingerprint. Description trên Jira vẫn dùng đường dẫn repo theo cấu hình lúc nhập; chưa cập nhật sang link remote.
+
+Đợt bàn giao chỉ gồm thiết kế và công cụ Jira. 13 API vẫn planned; chưa có migration hoặc bằng chứng runtime D04. Nguồn triển khai bắt đầu tại [DATN-63](https://datn-mingquanjp.atlassian.net/browse/DATN-63), sau đó DATN-64; các cặp song song là DATN-65/66 và DATN-68/69 khi đủ phụ thuộc.
