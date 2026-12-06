@@ -1,5 +1,75 @@
 # PostgreSQL test cho auth — DATN-6 / AUTH-T05
 
+## DATN-67 / PST-T05 — 13 API thiết lập dự án
+
+Nền `main 5d6d9f6` sau PR #92/#93, schema `000008`. HTTP gọi các service/repository DATN-65/66, actor lấy từ phiên; handler không query DB. [Canonical PST](../../docs/api/project-setup.openapi.json) là nguồn DTO, query, quyền và lỗi; [proposal mục 6](../../docs/proposals/backend-project-setup.md#6-api-lỗi-và-orchestration) giữ ranh giới nghiệp vụ. Không thêm migration, dependency, biến môi trường hoặc endpoint ngoài 13 thao tác.
+
+### Đầu vào cho DATN-68/69
+
+| Nhóm | API |
+|---|---|
+| Dự án | GET/POST `/api/projects`, GET/PATCH `/api/projects/{id}` |
+| Picker | GET `/api/project-manager-candidates`, GET `/api/projects/{id}/technical-lead-candidates` |
+| Nhóm công việc | GET/POST `/api/projects/{id}/task-groups`, PATCH `/api/task-groups/{id}` |
+| Task | GET/POST `/api/projects/{id}/tasks`, GET/PATCH `/api/tasks/{id}` |
+
+Create trả 201, PATCH/no-op trả 200. Mọi response nghiệp vụ có no-store và không Set-Cookie; không thêm Idempotency-Key/replay. Quyền/capability hiện hành đi cùng projection đọc. Giám đốc xem thông tin tổng hợp, cấu trúc chỉ PM/PTCM đúng dự án. Picker giữ nhãn công tác nullable, không trả dữ liệu liên hệ. List là projection nhẹ; detail mới có nội dung đầy đủ và ngày gốc.
+
+PATCH giữ raw `expected_before_values` từ GET và tập trường theo canonical; không gửi nguyên DTO có ID/labels làm before. `is_mandatory=false` hợp lệ nhưng khóa thiếu hoặc null không hợp lệ. Estimate là chuỗi decimal, response hai chữ số lẻ; ngày chỉ gửi khi tạo task. TaskDetail.project_id phải khớp URL workspace trước hiển thị hoặc mở form.
+
+Sau `503 COMMIT_OUTCOME_UNKNOWN`, GET list/detail theo quyền để đối soát, không tự gửi lại create/PATCH hoặc đổi mã để né conflict. No-op không sinh audit, nhưng vẫn kiểm quyền/state/frozen. Error giữ envelope hiện hữu code/message và request_id optional trong canonical. Client cancellation thuần trước commit chỉ ghi DEBUG/ngắt response; DB timeout và commit chưa rõ vẫn trả lỗi/log riêng, không thành success.
+
+Swagger chỉ dev, thêm nhóm `/docs/project-setup.openapi.json` từ canonical đã wire; router lắp cả hai service công bố 13 operation. Hai dependency có thể được lắp riêng trong test, chỉ xuất 6 operation dự án hoặc 7 operation cấu trúc. Các nhóm tài liệu và 45 operation cũ giữ nguyên; hai notification đã nằm trong PCA, không đếm thêm.
+
+### Lệnh thực chạy và cleanup
+
+Lệnh Go/Node tại source DATN-67; runner tại checkout đang giữ state sở hữu. Thay `-C` bằng source có DATN-67 nếu checkout khác; không copy state/credential, không dùng DATABASE_URL/.env/Neon.
+
+```sh
+cd /Users/quanjp/.codex/worktrees/datn-67-project-setup-api/ai-staffing
+go vet ./...
+go test ./... -count=1
+go build ./...
+node scripts/check-feature-plan.mjs --proposal docs/proposals/backend-project-setup.md --tickets docs/proposals/backend-project-setup-tickets.md --openapi docs/api/project-setup.openapi.json --sql-plan docs/proposals/backend-project-setup-sql-plan.md --source .claude/docs/project_task_assignment_workflow.md --source docs/product/functional-requirements.md
+node --test scripts/check-feature-plan.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node --test scripts/check-project-contract.test.mjs scripts/check-swagger.test.mjs
+node --test scripts/*.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-67-project-setup-api/ai-staffing test -tags=integration -p 1 ./internal/transport/http ./cmd/server -run '^TestProject' -count=1 -timeout=5m
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-67-project-setup-api/ai-staffing test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-67-project-setup-api/ai-staffing test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+python3 scripts/authdb/manage.py check
+```
+
+Integration chỉ sau check xác nhận PG18/owner/system-ID, một suite DB tại một thời điểm. Mỗi test nâng schema qua migrations và tự dọn DB case. Guard cuối phải xác nhận DB gốc rỗng và không còn case, không dùng down để dọn rows.
+
+### Ma trận PST-DB10 và mức bằng chứng
+
+| Phần kiểm | Test thực và điều được chứng minh |
+|---|---|
+| 13 API, DTO, dữ liệu sau GET |`TestProjectSetupHTTPPostgresDirectorPMLeadAndCanonicalDTO`: Giám đốc tạo/chọn PM, PM chỉ định PTCM, PTCM nhóm/task/full PATCH, ID requirement còn lại, no-op/history/audit đúng actor; assert tập khóa DTO kể cả nested/null/false |
+| Quyền và conflict | `TestProjectStructureHTTPPostgresResourceRightsAndTypedConflicts`: Director-only/PM/PTCM/Admin+HR, item ngoài quyền, stale/unique/reference/target/state/frozen/responsibility, PM tự kiêm và PTCM cũ mất quyền |
+| Strict JSON/query/Unicode | `TestProjectSetupHTTPPostgresStrictInputLeavesDataUnchanged`: duplicate/escaped duplicate/nested unknown, null/thiếu bool, UTF-8 lỗi/NUL/surrogate, decimal/date/query/ID; so toàn bộ rows trong 7 bảng setup/history/audit trước/sau lỗi trong bộ nhớ |
+| Body và mutation protection | `TestProjectSetupHTTPPostgresBodyMediaAndMutationProtection`: cả 6 mutation với 65536/65537 byte không Content-Length, media/encoding/Origin/CSRF sai không ghi; no-store/không Set-Cookie |
+| Phiên hiện hành | `TestProjectSetupHTTPPostgresAllThirteenRoutesRespectSessionGate`: 13 route từ chối thiếu cookie/limited, mất DIRECTOR và phiên bị thu hồi không giữ quyền |
+| Lỗi lưu/đối soát | `TestProjectSetupHTTPPostgresTimeoutUnknownCommitAndRollback`: lock timeout trả 503, project/task đã commit nhưng mất xác nhận→COMMIT_OUTCOME_UNKNOWN và GET đối soát; trigger lỗi history/audit rollback, không tự retry |
+| Composition/socket HTTP | `TestProjectSetupApplicationCompositionAndRealChunkedLimits` tại cmd/server: 13 route qua composition thật, actor user_id≠employee_id, PM=PTCM; HTTP chunked qua socket thật kiểm PST 65536/65537 và department 8192/8193, đối chiếu DB không ghi khi 413 |
+| Inventory/Swagger | `TestProjectApplicationInventoryPreservesExistingRoutes`, `TestProjectSwaggerMatchesWiredOperations`, `TestProjectSwaggerDevAndMethodGate`: union canonical/router/Swagger 58 method/path (45 cũ + 13 PST), docs chỉ dev và chỉ operation có dependency |
+| Unit/kiểm tĩnh | `TestProjectJSON*`, `TestProjectTaskJSON*`, `TestProjectQueryAllowlist`, `TestProjectTaskStandardUnicodePayloadFitsBodyLimit`, `TestProjectHTTPGatePrecedesParsingAndActorComesFromSession`, `TestProjectHTTPErrorMapping` và nhánh project setup trong `TestRequestCancellationErrorMapping`; contract/Swagger Node kiểm nguồn/bootstrap, không thay HTTP/PG/browser |
+
+Kiểm ngày 06/12/2026: Go 1.27.4 darwin/arm64, Node 26.14.0, Python 3.9.6, PostgreSQL 18 test sở hữu. Go vet/test/build đạt. Nhóm HTTP/PG PST đạt: transport 4.564s và server 1.295s. Node toàn bộ 76 test: 74 đạt, 2 skip cần parser Mermaid local (PST không có Mermaid); 15 kiểm contract PST/Swagger đạt, không skip. Regression PG đầy đủ đạt tuần tự: migrations 38.372s, repository 98.399s, HTTP 16.728s, server 36.419s, gồm auth/OAP/PCA/MSK và các ca PST đã merge. Guard cleanup đạt 0.504s; check cuối xác nhận đúng PG18/owner/system-ID, public_tables=0 và không còn DB case bỏ lại. Bộ kiểm thiết kế, harness 600 nguồn và diff check đạt; đây là kiểm tĩnh, không thay runtime. Tự review và hai lượt review độc lập đã đối chiếu code, nghiệp vụ, convention và bằng chứng; không còn finding mở trong phạm vi này. Review nguồn không thay kiểm runtime.
+
+### Giới hạn bàn giao
+
+PST-DB10 là bằng chứng HTTP/PG; kiểm UI và browser Giám đốc→PM→PTCM thuộc DATN-68/69/70. Chưa có bộ fixture local PST để người dùng demo UI. Không nhận FR UI đã hoàn thành hoặc toàn D04 từ API này; FR-031/032/037/039 giữ Partial theo proposal. Guard PTCM với assignment legacy giữ giới hạn đã bàn giao ở DATN-65.
+
+Skill fixture trong kiểm HTTP chỉ cung cấp catalog; race catalog–task dùng hai adapter thật đã có tại DATN-66 và được chạy lại trong regression repository. Frozen/assignee/state ghi trực tiếp là fixture kiểm guard, không là adapter phân công/Start. Mất xác nhận dùng wrapper sau Commit PG thật, lỗi lưu dùng trigger và timeout dùng khóa hai connection; đây là fault kiểm soát, không outage DB/mạng vật lý. Budget Unicode/escape lớn nhất của full PATCH được kiểm unit; HTTP/PG kiểm raw byte boundary riêng. Chưa kiểm browser Swagger, Neon/HTTPS/deploy/pentest hoặc tất cả tổ hợp thiết bị/quyền.
+
 ## DATN-65 / PST-T03 — Tạo, tra cứu dự án và chỉ định PTCM
 
 Nền triển khai: main `8121789` sau PR #91, schema `000008`. Nguồn nghiệp vụ là [proposal PST](../../docs/proposals/backend-project-setup.md) mục5–7, [SQL/test plan](../../docs/proposals/backend-project-setup-sql-plan.md) mục3–5 và canonical PST. Đây là bàn giao service/ports/PostgreSQL, chưa nối HTTP hoặc UI; 13 operation PST vẫn planned.

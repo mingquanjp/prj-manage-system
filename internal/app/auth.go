@@ -1,4 +1,4 @@
-// Package app lắp ghép adapter, service và HTTP cho auth/danh mục/hồ sơ/tài khoản; không chứa quy tắc nghiệp vụ.
+// Package app lắp ghép adapter, service và HTTP cho ứng dụng; không chứa quy tắc nghiệp vụ.
 package app
 
 import (
@@ -13,6 +13,8 @@ import (
 	"ai-staffing/internal/service/notification"
 	"ai-staffing/internal/service/organization"
 	"ai-staffing/internal/service/profilechange"
+	"ai-staffing/internal/service/projectsetup"
+	"ai-staffing/internal/service/projectstructure"
 	"ai-staffing/internal/service/skillcatalog"
 	"ai-staffing/internal/service/skillchange"
 	httptransport "ai-staffing/internal/transport/http"
@@ -20,7 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// AuthHandler lắp auth, danh mục, hồ sơ và tài khoản, dùng chung giữa server và integration.
+// AuthHandler lắp các use case ứng dụng, dùng chung giữa server và integration.
 func AuthHandler(cfg *config.Config, pool *pgxpool.Pool, clock auth.Clock) (http.Handler, error) {
 
 	sender, err := gmail.NewFromEnv()
@@ -113,5 +115,15 @@ func applicationServices(cfg *config.Config, pool *pgxpool.Pool, clock auth.Cloc
 		return httptransport.AuthServices{}, err
 	}
 	services.Notifications = notification.NewService(notifications)
+	projects, err := postgres.NewProjectRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.ProjectSetup = projectsetup.NewService(projects)
+	structure, err := postgres.NewProjectStructureRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.ProjectStructure = projectstructure.NewService(structure)
 	return services, nil
 }

@@ -1,12 +1,12 @@
 # Thiết lập dự án và đặc tả công việc — D04
 
-Ngày 05/12/2026. Bộ thiết kế cho mốc báo cáo **10/12/2026**, mã nguồn **PST** (Project Setup and Tasks). Nền thiết kế ban đầu là `main 64d4bb6` sau PR #80, migration head repo `000007`. Bộ nguồn đã merge tại PR #81; Jira gồm Epic DATN-62 và task DATN-63–70. [Bàn giao DATN-63](#bàn-giao-datn-63--pst-t01) ghi phiên bản đối chiếu và đầu vào triển khai. Các API dưới đây đều **planned**; prototype dự án không phải bằng chứng backend.
+Ngày 05/12/2026. Bộ thiết kế cho mốc báo cáo **10/12/2026**, mã nguồn **PST** (Project Setup and Tasks). Nền thiết kế ban đầu là `main 64d4bb6` sau PR #80, migration head repo `000007`. Bộ nguồn đã merge tại PR #81; Jira gồm Epic DATN-62 và task DATN-63–70. [Bàn giao DATN-63](#bàn-giao-datn-63--pst-t01) ghi phiên bản đối chiếu và đầu vào triển khai. Thiết kế ban đầu giữ snapshot planned tại DATN-63; DATN-67 nối đủ 13 API vào HTTP/PostgreSQL, với [bằng chứng và đầu vào UI](../../scripts/authdb/README.md#datn-67--pst-t05--13-api-thiết-lập-dự-án). Prototype dự án không phải bằng chứng backend hoặc browser server.
 
 ## 1. Nguồn và hiện trạng
 
 Đọc [delivery-plan](../ai/delivery-plan.md), [FR](../product/functional-requirements.md) FR-029/031/032/037–040, [workflow dự án](../../.claude/docs/project_task_assignment_workflow.md) UC001–002, [quyền](../../.claude/docs/roles_permissions.md) mục 1–2/R06, [trạng thái](../../.claude/docs/domain_rules.md), [kiến trúc](../../.claude/docs/architecture.md), [bảo mật](../../.claude/docs/security.md), [dictionary lõi](../design/database-step5a-core-dictionary-2026-10-14.md) mục 2–5/9–10 và [mapping](../design/database-step5c-migration-map-2026-10-14.md). [Screen contracts](../design/figma-make/screen-contracts.md) UI-10/11 và [web README](../../web/README.md) giữ visual hiện có.
 
-Auth/OAP/PCA/MSK đã có service, API và UI server. D04 hiện có bảng legacy trong migration 000001 và màn mô phỏng ở `web/src/features/projects`; chưa có use case/route/adapter server dự án. Không đưa dữ liệu dự án từ demo store vào server. [Canonical HTTP](../api/project-setup.openapi.json), [SQL/test plan](backend-project-setup-sql-plan.md), [tickets](backend-project-setup-tickets.md) là ba đầu ra triển khai của proposal này.
+Auth/OAP/PCA/MSK đã có service, API và UI server. Ở nền thiết kế ban đầu, D04 có bảng legacy trong migration 000001 và màn mô phỏng ở `web/src/features/projects`, chưa có use case/route/adapter server dự án. Không đưa dữ liệu dự án từ demo store vào server. [Canonical HTTP](../api/project-setup.openapi.json), [SQL/test plan](backend-project-setup-sql-plan.md), [tickets](backend-project-setup-tickets.md) là ba đầu ra triển khai của proposal này.
 
 ## 2. Luồng và kết quả bàn giao
 

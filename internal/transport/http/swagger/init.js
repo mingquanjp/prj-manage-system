@@ -20,6 +20,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (skillCatalogs) specs.skillCatalogs = skillCatalogs
     const skillChanges = await load("/docs/skill-change.openapi.json", true)
     if (skillChanges) specs.skillChanges = skillChanges
+    const projectSetup = await load("/docs/project-setup.openapi.json", true)
+    if (projectSetup) specs.projectSetup = projectSetup
     const operations = []
     for (const spec of Object.values(specs)) {
       for (const [path, methods] of Object.entries(spec.paths)) {
@@ -49,7 +51,7 @@ window.addEventListener("DOMContentLoaded", async () => {
       requestInterceptor(request) {
         const target = new URL(request.url, window.location.href)
         const method = (request.method || "GET").toUpperCase()
-        const specRequest = method === "GET" && ["/docs/openapi.json", "/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json"].includes(target.pathname)
+        const specRequest = method === "GET" && ["/docs/openapi.json", "/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json"].includes(target.pathname)
         const allowed = operations.some(([verb, path]) => {
           if (verb !== method) return false
           if (!path.includes("{id}")) return path === target.pathname
@@ -95,6 +97,12 @@ window.addEventListener("DOMContentLoaded", async () => {
       const option = document.createElement("option")
       option.value = "skillChanges"
       option.textContent = "Năng lực và đề nghị kỹ năng"
+      selector.append(option)
+    }
+    if (projectSetup) {
+      const option = document.createElement("option")
+      option.value = "projectSetup"
+      option.textContent = "Thiết lập dự án và đặc tả công việc"
       selector.append(option)
     }
     selector.addEventListener("change", () => render(specs[selector.value]))

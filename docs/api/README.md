@@ -206,3 +206,11 @@ Swagger dev có nhóm **Năng lực và đề nghị kỹ năng** tại `/docs/s
 Đăng nhập nhân viên, lấy CSRF hiện hành, đọc official theo employee_id của mình và gửi ADD/UPDATE với `Idempotency-Key` UUIDv4 chữ thường. Dùng GET list/detail `scope=self` để đối soát; pending chưa thay official. Giám đốc dùng `scope=review`, đọc version rồi approve/reject với lý do; không tự duyệt. Sau lỗi `COMMIT_OUTCOME_UNKNOWN`, GET đối soát trước thao tác mới, không tự gửi lại.
 
 Lệnh, kết quả HTTP/PostgreSQL và giới hạn tại [runbook DATN-57](../../scripts/authdb/README.md#datn-57--msk-t08--sáu-api-năng-lực-và-đề-nghị-kỹ-năng). UI gửi/xét duyệt chưa thuộc đầu ra này.
+
+## DATN-67 — 13 API thiết lập dự án
+
+Swagger dev có nhóm **Thiết lập dự án và đặc tả công việc** tại `/docs/project-setup.openapi.json`, lấy trực tiếp từ [canonical PST](project-setup.openapi.json). Router lắp cả hai service sẽ công bố 13 operation; khi kiểm router lắp riêng, chỉ hiển thị 6 operation dự án hoặc 7 operation nhóm/task tương ứng. Production không mở tài liệu. Các nhóm API hiện hữu được giữ nguyên.
+
+Dùng phiên Giám đốc để tạo dự án/chọn PM, phiên PM để chỉ định PTCM, rồi phiên PTCM để tạo nhóm và task. PM/PTCM là trách nhiệm theo employee ID trong dự án; role Giám đốc riêng không mở cấu trúc. Cookie và CSRF theo cách thử request ở trên. Task tạo ở Chờ phân công; chưa có action Start hoặc phân công.
+
+[Lệnh kiểm, bằng chứng HTTP/PostgreSQL và giới hạn DATN-67](../../scripts/authdb/README.md#datn-67--pst-t05--13-api-thiết-lập-dự-án) tách kiểm bootstrap/contract khỏi browser. Chưa có UI dự án server hoặc bộ fixture local riêng để demo PST; hai task UI tiếp nhận phần đó. Không nhận Swagger render hoặc fixture phân công là luồng nghiệp vụ đã đạt.

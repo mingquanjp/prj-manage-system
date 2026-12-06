@@ -3,7 +3,7 @@
   "info": {
     "title": "D04 — Project setup and task specification",
     "version": "0.1.0",
-    "description": "Thiết kế planned ngày05/12/2026: 13 operation cho báo cáo10/12 dừng PENDING_ASSIGNMENT. Không Start/assignment/execution, thay PM, gia hạn, audit-read, engine hoặc notification mới. Source: backend-project-setup.md và SQL plan. Không tự publish planned lên Swagger. Strict UTF-8/NUL/duplicate keys/unknown fields, no-store mọi response, không Set-Cookie nghiệp vụ; GET cấm query trùng/lạ và snapshots cùng transaction. Input trim/nullable/date/decimal/business gates do service kiểm, JSON Schema không thay runtime. Mutation max65536 bytes thực đọc kể cả chunked/không Content-Length; auth/OAP/catalog giữ8192. Context cancel trước commit không thành ERROR giả; DBtimeout và unknown vẫn riêng. Không tự retry mutation hoặc key/replay trong đợt này. Frontend GET item404 phải dọn cache/detail/draft của tài nguyên bị mất và bỏ phản hồi cũ, kể cả me503; GET ProjectInfo200 nhưng read_structure=false phải dọn cấu trúc. Quyền cấu trúc chỉ áp dụng cho 13 API/workspace dự án này; không thay quyền đọc projection căn cứ task được dẫn chiếu theo R06/FR-026 khi luồng xét kỹ năng được nối. Middleware gate/Origin/CSRF trước parse; quyền tài nguyên do service/repository kiểm sau parse hợp lệ và trước stale/FK/write, không query DB từ handler."
+    "description": "13 operation thiết lập dự án đã nối HTTP/PostgreSQL tại DATN-67; phạm vi báo cáo10/12 dừng PENDING_ASSIGNMENT. UI và kiểm xuyên browser thuộc các task tiếp nối. Không Start/assignment/execution, thay PM, gia hạn, audit-read, engine hoặc notification mới. Source: backend-project-setup.md và SQL plan. Không tự publish planned lên Swagger. Strict UTF-8/NUL/duplicate keys/unknown fields, no-store mọi response, không Set-Cookie nghiệp vụ; GET cấm query trùng/lạ và snapshots cùng transaction. Input trim/nullable/date/decimal/business gates do service kiểm, JSON Schema không thay runtime. Mutation max65536 bytes thực đọc kể cả chunked/không Content-Length; auth/OAP/catalog giữ8192. Context cancel trước commit không thành ERROR giả; DBtimeout và unknown vẫn riêng. Không tự retry mutation hoặc key/replay trong đợt này. Frontend GET item404 phải dọn cache/detail/draft của tài nguyên bị mất và bỏ phản hồi cũ, kể cả me503; GET ProjectInfo200 nhưng read_structure=false phải dọn cấu trúc. Quyền cấu trúc chỉ áp dụng cho 13 API/workspace dự án này; không thay quyền đọc projection căn cứ task được dẫn chiếu theo R06/FR-026 khi luồng xét kỹ năng được nối. Middleware gate/Origin/CSRF trước parse; quyền tài nguyên do service/repository kiểm sau parse hợp lệ và trước stale/FK/write, không query DB từ handler."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
         "operationId": "listProjects",
         "summary": "Danh sách dự án theo quyền hiện hành",
         "description": "Director đọc thông tin mọi dự án; PM/PTCM chỉ dự án có trách nhiệm. Phiên thường khác items=[],total=0. Quyền lọc trước count/page; không mở cấu trúc. Không status=all: bỏ status là tất cả trạng thái. q tìm trên project_code, project_name.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": []
@@ -151,7 +151,7 @@
         "operationId": "createProject",
         "summary": "Giám đốc tạo dự án kèm PM",
         "description": "Chỉ DIRECTOR; không tự trở thành PM/PTCM. History và project cùng transaction, không notification mới hoặc key/replay.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": [],
@@ -359,7 +359,7 @@
         "operationId": "getProject",
         "summary": "Thông tin dự án theo quyền",
         "description": "Director hoặc PM/PTCM của project; không có quyền đọc trả404. Detail chỉ thông tin, không cấu trúc.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": []
@@ -503,7 +503,7 @@
         "operationId": "appointTechnicalLead",
         "summary": "PM chỉ định hoặc thay PTCM",
         "description": "PM hiện hành, PLANNING/IN_PROGRESS, không yêu cầu DIRECTOR. Người ngoài đọc404; Director/PTCM-only đã đọc được nhưng không là PM thì403.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": [],
@@ -732,7 +732,7 @@
         "operationId": "listProjectManagerCandidates",
         "summary": "Chọn PM để tạo dự án",
         "description": "Chỉ DIRECTOR; projection active/nonlimited tối thiểu; không API HR full profile. q tìm trên employee_code, fullname.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": []
@@ -866,7 +866,7 @@
         "operationId": "listTechnicalLeadCandidates",
         "summary": "PM chọn PTCM cho dự án",
         "description": "Chỉ PM hiện hành project mở. Người ngoài404; Director/PTCM-only không có quyền PM403. Guard assignment legacy từ chối chưa đủ mapping; không giả có task_submissions. q tìm trên employee_code, fullname.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": []
@@ -1039,7 +1039,7 @@
         "operationId": "listTaskGroups",
         "summary": "Nhóm công việc trong dự án",
         "description": "Chỉ PM/PTCM; Director-only và người ngoài404, không lộ group. q tìm trên group_name.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": []
@@ -1192,7 +1192,7 @@
         "operationId": "createTaskGroup",
         "summary": "PTCM tạo nhóm công việc",
         "description": "PTCM, project mở; PM-only403, người ngoài cấu trúc404. Group và audit cùng transaction.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": [],
@@ -1415,7 +1415,7 @@
         "operationId": "updateTaskGroup",
         "summary": "PTCM sửa nhóm công việc",
         "description": "PTCM project mở, full before+changes, no-op200 không audit. Không đổi project.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": [],
@@ -1645,7 +1645,7 @@
         "operationId": "listProjectTasks",
         "summary": "Danh sách task trong project",
         "description": "Chỉ PM/PTCM; task không CANCELLED trong progress, task filter độc lập. Không row execution/comment. q tìm trên task_code, task_name.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": []
@@ -1804,7 +1804,7 @@
         "operationId": "createProjectTask",
         "summary": "PTCM tạo task và requirements",
         "description": "PTCM, project mở, group cùng project. Task/requirements/status history commit chung, không chia POST+PUT requirement.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": [],
@@ -2043,7 +2043,7 @@
         "operationId": "getProjectTask",
         "summary": "Chi tiết đặc tả task",
         "description": "PM/PTCM đúng project; Director-only/assigned-only/người ngoài404. Query không có allowlist key: cấm mọi query.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": []
@@ -2187,7 +2187,7 @@
         "operationId": "updateProjectTask",
         "summary": "PTCM sửa đặc tả trước giao lần đầu",
         "description": "PTCM/project mở, chưa từng assignment. Frozen không mở lại sau thu hồi; no-op200 không audit. Không đổi dates hoặc group sau phân công.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "cookieAuth": [],
@@ -3799,6 +3799,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Mã đối chiếu request do server cấp theo envelope lỗi hiện hữu; không chứa dữ liệu đầu vào."
           }
         },
         "required": [
