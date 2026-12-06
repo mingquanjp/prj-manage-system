@@ -5,6 +5,7 @@ import type { AuthSession } from "../session/auth-session"
 import { createProjectApi } from "./project-api"
 import { createProjectDetailResource } from "./project-resource"
 import { parseProjectLocation } from "./project-location"
+import { ServerProjectStructure } from "./ServerProjectStructure"
 import { ServerProjectOverview } from "./ServerProjectOverview"
 
 export function ServerProjectWorkspace({
@@ -111,12 +112,15 @@ function ProjectWorkspaceContent({
     )
   } else if (view === "structure") {
     content = (
-      <section className="rounded-xl border border-border bg-white p-6">
-        <h2 className="section-title">Cấu trúc dự án</h2>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Nhóm và công việc đang được kết nối với hệ thống.
-        </p>
-      </section>
+      <ServerProjectStructure
+        project={project}
+        session={session}
+        busy={busy || state.phase !== "ready"}
+        onProjectRefresh={() => {
+          void resource.load({ reconcile: false })
+        }}
+        onDirtyChange={onDirtyChange}
+      />
     )
   } else
     content = (
