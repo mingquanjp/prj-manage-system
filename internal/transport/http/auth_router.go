@@ -21,6 +21,8 @@ type AuthServices struct {
 	ProfileChanges         profileChangeUseCase
 	Notifications          notificationUseCase
 	AdministrativeProfiles administrativeProfileUseCase
+	ProjectSetup           projectSetupUseCase
+	ProjectStructure       projectStructureUseCase
 	Clock                  auth.Clock
 }
 
@@ -86,13 +88,16 @@ func newAuthRouter(health healthChecker, appEnv, appOrigin string, services Auth
 	if services.Accounts != nil {
 		registerAccountListRoute(router, services.Sessions, services.Accounts, protection)
 	}
-	// Dev tường minh mới mở tài liệu; không nới allowlist của phiên hạn chế.
+	if services.ProjectSetup != nil || services.ProjectStructure != nil {
+		registerProjectRoutes(router, services.Sessions, services.ProjectSetup, services.ProjectStructure, protection)
+	}
 	if services.Notifications != nil {
 		registerNotificationRoutes(router, services.Sessions, services.Notifications, protection)
 	}
+	// Dev tường minh mới mở tài liệu; không nới allowlist của phiên hạn chế.
 	if appEnv == "dev" {
-		router.HandleFunc("/docs", swaggerWithSkillChanges(services))
-		router.HandleFunc("/docs/*", swaggerWithSkillChanges(services))
+		router.HandleFunc("/docs", swaggerWithProjectSetup(services))
+		router.HandleFunc("/docs/*", swaggerWithProjectSetup(services))
 	}
 	return router, nil
 }
