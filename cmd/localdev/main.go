@@ -226,6 +226,8 @@ func prepare(ctx context.Context, cfg *pgx.ConnConfig, systemID string) error {
 		{"quan1652005+admin@gmail.com", "Quản trị viên local", "ADMIN", false},
 		{"director@example.invalid", "Giám đốc demo kỹ năng", "DIRECTOR", false},
 		{"employee@example.invalid", "Nhân viên demo kỹ năng", "", false},
+		{"pm@example.invalid", "Quản lý dự án demo", "", false},
+		{"ptcm@example.invalid", "Phụ trách chuyên môn demo", "", false},
 	} {
 		var user int
 		if err = tx.QueryRow(ctx, `INSERT INTO users(password_hash,system_role,status,must_change_password)

@@ -8,7 +8,7 @@ Dùng với `pnpm dev` để thử UI server trên DB local tạm. Danh sách fi
 - Swagger dự phòng: <http://127.0.0.1:8080/docs>.
 - Cần chạy môi trường server theo [runbook](auth-runbook.md); prototype có mục chọn danh tính là chế độ mô phỏng, không dùng để chứng minh luồng DB thật.
 
-## 2. Năm tài khoản local dựng sẵn
+## 2. Bảy tài khoản local dựng sẵn
 
 | Dùng khi demo | Email đăng nhập | Mật khẩu ban đầu | Mã nhân viên | Quyền và đích sau login |
 | --- | --- | --- | --- | --- |
@@ -17,6 +17,10 @@ Dùng với `pnpm dev` để thử UI server trên DB local tạm. Danh sách fi
 | Kiểm cổng buộc đổi mật khẩu | `quan1652005+limited@gmail.com` | `12345678` | `LOCAL-002` | ADMIN nhưng phải đổi mật khẩu trước; chưa được mở nghiệp vụ |
 | Giám đốc quản lý danh mục kỹ năng | `director@example.invalid` | `12345678` | `LOCAL-004` | DIRECTOR; vào hồ sơ, mở menu danh mục nhóm/kỹ năng |
 | Nhân viên kiểm giới hạn quyền | `employee@example.invalid` | `12345678` | `LOCAL-005` | Không role quản trị; vào hồ sơ chính chủ, không mở màn quản trị danh mục kỹ năng |
+| Quản lý dự án | `pm@example.invalid` | `12345678` | `LOCAL-006` | Không role toàn hệ thống; có trách nhiệm PM khi được Giám đốc chọn cho dự án |
+| Phụ trách chuyên môn | `ptcm@example.invalid` | `12345678` | `LOCAL-007` | Không role toàn hệ thống; có trách nhiệm PTCM khi PM chỉ định trên dự án |
+
+PM/PTCM là trách nhiệm theo từng dự án. Hai tài khoản mới không tự có quyền ở dự án nào; Giám đốc tạo dự án chọn PM, sau đó PM chỉ định PTCM qua UI. Không có dữ liệu dự án dựng sẵn trong `pnpm dev`.
 
 Mật khẩu trong bảng là dữ liệu kiểm thử công khai được seed cho local. Nếu đã đổi mật khẩu của một fixture trong lượt chạy hiện tại, dùng mật khẩu mới bạn đã đặt; bảng không ghi đè hoặc khôi phục mật khẩu đó. Chính sách đặt mật khẩu mới là tối thiểu 15 ký tự Unicode, tối đa 72 byte UTF-8, không bắt buộc trộn chữ hoa/số/ký tự đặc biệt.
 
@@ -55,7 +59,7 @@ Chỉ dùng tài khoản limited dựng sẵn nếu muốn minh họa riêng mà
 ## 5. Lưu ý trước buổi báo cáo
 
 - Giữ runner đang chạy nếu cần dùng lại tài khoản `EMP000001` và danh mục đã chuẩn bị. DB local tạm không phải dữ liệu bền vững qua các lượt runner.
-- Dừng runner bằng Ctrl+C sẽ dọn DB tạm theo cơ chế hiện có. Lượt chạy mới dựng lại năm fixture và danh mục kỹ năng mẫu; tài khoản tạo qua UI và danh mục vừa tạo không được phục hồi từ thư Gmail cũ.
+- Dừng runner bằng Ctrl+C sẽ dọn DB tạm theo cơ chế hiện có. Lượt chạy mới dựng lại bảy fixture và danh mục kỹ năng mẫu; tài khoản tạo qua UI và danh mục vừa tạo không được phục hồi từ thư Gmail cũ.
 - Không mặc định tài khoản mới vẫn là `EMP000001` ở lượt demo khác: mã hiển thị sau lưu mới chính thức, preview không giữ chỗ và sequence có thể có khoảng trống.
 - Trước demo gửi thư, chạy kiểm kết nối Gmail theo [runbook Gmail](../../cmd/gmail-setup/README.md). Hộp thư gửi cần OAuth đã cấp quyền; không dùng mật khẩu ứng dụng local để đăng nhập Gmail.
 - Sau reload, danh sách cho biết tài khoản đã lưu; không khôi phục kết quả gửi thư trước đó. Không tạo lại hoặc gửi lại tự động khi mất phản hồi.

@@ -63,7 +63,7 @@ func TestPrepareHeadLocaldev(t *testing.T) {
 			if limited || role != "DIRECTOR" {
 				t.Fatal("fixture Giám đốc sai")
 			}
-		case "employee@example.invalid":
+		case "employee@example.invalid", "pm@example.invalid", "ptcm@example.invalid":
 			if limited || role != "" {
 				t.Fatal("fixture nhân viên có quyền quản trị")
 			}
@@ -73,8 +73,8 @@ func TestPrepareHeadLocaldev(t *testing.T) {
 		count++
 	}
 	authdb.Require(t, "đọc hết fixture localdev", rows.Err())
-	if count != 5 {
-		t.Fatal("localdev không có đúng năm tài khoản")
+	if count != 7 {
+		t.Fatal("localdev không có đúng bảy tài khoản")
 	}
 	rows.Close()
 	var nullable bool

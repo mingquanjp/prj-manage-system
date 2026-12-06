@@ -23,6 +23,8 @@ import { ServerSkillReviews } from "../skills/ServerSkillReviews"
 import { ServerSkillCatalogs } from "../skill-catalog/ServerSkillCatalogs"
 import { skillCatalogKindAt } from "../skill-catalog/skill-catalog-location"
 import { useState, type ReactNode } from "react"
+import { ServerProjects } from "../projects/ServerProjects"
+import { ServerProjectWorkspace } from "../projects/ServerProjectWorkspace"
 import { ServerNotificationMenu } from "../notifications/ServerNotificationMenu"
 
 export function ServerWorkspace({
@@ -37,6 +39,7 @@ export function ServerWorkspace({
   message: string
 }) {
   const location = useLocation()
+  const [projectDirty, setProjectDirty] = useState(false)
   const [notificationVersion, setNotificationVersion] = useState(0)
   const refreshNotifications = () => setNotificationVersion((version) => version + 1)
   const home = serverHome(principal)
@@ -83,6 +86,14 @@ export function ServerWorkspace({
     (!!skillKind && !canManageSkillCatalogs(principal)) ||
     (skillReviewsPage && !canReviewServerSkills(principal)) ||
     (accountsPage && !canManageAccounts(principal))
+  const projectsPage =
+    location.pathname === "/projects" || location.pathname.startsWith("/projects/")
+  let projectsClass = "filter-chip"
+  let projectsCurrent: "page" | undefined
+  if (projectsPage) {
+    projectsClass += " filter-active"
+    projectsCurrent = "page"
+  }
   const personalSkillsPage = location.pathname === "/skills"
   let personalSkillsClass = "filter-chip"
   let personalSkillsCurrent: "page" | undefined
@@ -92,7 +103,26 @@ export function ServerWorkspace({
   }
   const profilePage = location.pathname === "/profile"
   let content: ReactNode
-  if (personalSkillsPage) {
+  if (projectsPage) {
+    if (location.pathname === "/projects")
+      content = (
+        <ServerProjects
+          key={principal.user_id}
+          session={session}
+          busy={busy}
+          onDirtyChange={setProjectDirty}
+        />
+      )
+    else
+      content = (
+        <ServerProjectWorkspace
+          key={principal.user_id}
+          session={session}
+          busy={busy}
+          onDirtyChange={setProjectDirty}
+        />
+      )
+  } else if (personalSkillsPage) {
     content = (
       <ServerPersonalSkills
         key={principal.user_id}
@@ -193,7 +223,18 @@ export function ServerWorkspace({
     )
   }
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div
+      className="min-h-dvh bg-background text-foreground"
+      onClickCapture={(event) => {
+        if (!projectDirty || !(event.target instanceof Element)) return
+        const link = event.target.closest("a[href]")
+        if (!(link instanceof HTMLAnchorElement) || link.href === window.location.href) return
+        if (!window.confirm("Bỏ các thay đổi chưa lưu để chuyển màn?")) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+      }}
+    >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-5 py-4">
         <Link to={home} className="flex items-center gap-3 font-semibold">
           <ArchiveIcon className="size-5" />
@@ -213,6 +254,7 @@ export function ServerWorkspace({
             variant="outline"
             disabled={busy}
             onClick={() => {
+              if (projectDirty && !window.confirm("Bỏ các thay đổi chưa lưu và đăng xuất?")) return
               void session.logout()
             }}
           >
@@ -232,6 +274,9 @@ export function ServerWorkspace({
             to="/profile"
           >
             Hồ sơ của tôi
+          </Link>
+          <Link to="/projects" className={projectsClass} aria-current={projectsCurrent}>
+            Dự án
           </Link>
           <Link to="/skills" className={personalSkillsClass} aria-current={personalSkillsCurrent}>
             Kỹ năng của tôi
