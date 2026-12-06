@@ -4,7 +4,7 @@
 
 ### Brief PST — thiết lập dự án và đặc tả công việc 10/12
 
-**Thiết kế đã chốt ngày 05/12/2026, chưa code server D04.** Mục tiêu: Giám đốc tạo project kèm PM → PM chỉ định PTCM → PTCM tạo nhóm/task/requirements và sửa trước phân công → reload/đổi vai chứng minh persistence/quyền. Nguồn chuẩn: [proposal](../docs/proposals/backend-project-setup.md), [canonical gồm 13 API](../docs/api/project-setup.openapi.json), [SQL/test plan](../docs/proposals/backend-project-setup-sql-plan.md), [tickets](../docs/proposals/backend-project-setup-tickets.md). Không dựng lại màn từ đầu hoặc coi `src/demo/projects.ts` là backend.
+**Thiết kế chốt ngày 05/12/2026; backend 13 API đã bàn giao tại DATN-67. UI server thuộc DATN-68/69.** Mục tiêu: Giám đốc tạo project kèm PM → PM chỉ định PTCM → PTCM tạo nhóm/task/requirements và sửa trước phân công → reload/đổi vai chứng minh persistence/quyền. Nguồn chuẩn: [proposal](../docs/proposals/backend-project-setup.md), [canonical gồm 13 API](../docs/api/project-setup.openapi.json), [SQL/test plan](../docs/proposals/backend-project-setup-sql-plan.md), [tickets](../docs/proposals/backend-project-setup-tickets.md). Không dựng lại màn từ đầu hoặc coi `src/demo/projects.ts` là backend.
 
 - `/projects`: list/filter q/status/page/page_size. Mọi phiên thường có menu, Giám đốc xem mọi project info; PM/PTCM chỉ project mình phụ trách, người khác list rỗng. Giám đốc có create, chọn PM qua picker tối thiểu tải đủ trang; hủy không POST. Không roster, mặc nhiên PM/PTCM, hoặc đổi home login; limited vẫn `/change-password`.
 - `/projects/{id}`: `view=overview` mặc định; `view=structure`, `task_id`, `group_id`, `q`, `page`, `page_size` giữ ngữ cảnh cấu trúc. GET có quyền rồi mới mở detail; TaskDetail.project_id phải khớp URL project, mismatch bỏ response/không mutation dù có quyền cả hai project. Group filter cũng kiểm cùng project; đóng giữ filter/page. Người chỉ có quyền Giám đốc xem thông tin/PM/PTCM/tiến độ tổng hợp; không gọi API nhóm/task/requirements. PM không kiêm PTCM được đọc cấu trúc và chọn PTCM, PTCM mới có action sửa cấu trúc. Server capabilities phục vụ UI, không thay permission server.
@@ -15,7 +15,110 @@
 - Giữ snapshot/nháp qua refresh cùng phiên; không remount do auth refresh. Unknown mutation khóa gửi lại, hướng dẫn GET list/detail đối soát, không POST/PATCH replay hoặc tự rebase. 401/đổi phiên xóa dữ liệu/abort; 403 mất quyền xóa ngay dữ liệu/nháp đặc quyền và bỏ phản hồi cũ kể cả /auth/me trả 503. GET404 dọn cache/detail/draft theo đúng tài nguyên bị mất và bỏ phản hồi cũ, không chờ me; ProjectInfo trả 200 nhưng read_structure=false dọn cấu trúc/nháp. Nếu PTCM mất quyền ghi nhưng vẫn PM thì chỉ giữ read sau GET có quyền mới; không tiếp tục dùng nháp cũ.
 - Input có labels/errors/hints rõ; dialog Escape/outside/nút đóng, xác nhận bỏ nháp và trả focus đúng trigger. Kiểm desktop/375px; trước thông báo thành công phải có commit response. Progress mẫu số0 hiển thị Chưa có dữ liệu, không100%.
 
-T06 owns list/info/create/responsibility; T07 owns structure/group/task forms. Coordinator giữ `ServerWorkspace`, navigation và workspace shell chung, ghép theo lượt; không cherry-pick ghi đè phần của nhau. Dùng adapter/resource tests cho payload/decimal/Unicode/phản hồi cũ và `pnpm check`; browser backend PG test thật mới chứng minh create/edit/reload/stale/quyền/unknown. Chuẩn bị fixtures qua runner hiện có khi được giao triển khai, không chạy DB từ brief này. Chưa có lệnh harness D04 hoặc kết quả browser; T08 bổ sung runbook chạy/dọn và tài khoản tổng hợp sau khi môi trường thực có.
+PST-T06 phụ trách danh sách/thông tin/tạo dự án và chỉ định PTCM; PST-T07 phụ trách nhóm/task/requirements. Workspace và navigation được ghép theo lượt; PG/browser chạy luân phiên. Cách chạy, tài khoản tổng hợp và kết quả kiểm từng tầng xem [runbook UI dự án](#datn-6869--ui-dự-án-và-cấu-trúc-server).
+
+### DATN-68/69 — UI dự án và cấu trúc server
+
+Nguồn: [PST-T06/T07](../docs/proposals/backend-project-setup-tickets.md#pst-t06-nối-ui-dự-án-và-chỉ-định-ptcm-theo-quyền-server), [canonical](../docs/api/project-setup.openapi.json), [ma trận PST-DB11](../docs/proposals/backend-project-setup-sql-plan.md#7-ma-trận-kiểm-cần-thực-hiện). Phần dự án cung cấp danh sách, thông tin, tạo và chỉ định PTCM; phần cấu trúc cung cấp nhóm, task và yêu cầu kỹ năng. Workspace chung đọc quyền từ server. Giữ giao diện demo riêng, đích sau login và cổng đổi mật khẩu.
+
+**Chạy hằng ngày:** tại `web/`, chạy `pnpm dev`, mở <http://127.0.0.1:5174/login>. [Bảy tài khoản tổng hợp](../docs/api/demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn) gồm Giám đốc, PM và PTCM riêng. PM/PTCM chưa có trách nhiệm dự án khi vừa khởi động. Giám đốc tạo dự án chọn PM, PM đăng nhập chỉ định PTCM, rồi PTCM mở Nhóm và công việc. DB local theo lượt chạy; Ctrl+C dọn dữ liệu của lượt đó.
+
+**Kiểm browser với fault có kiểm soát:** dùng cùng source đã ghép DATN-68/69, không chạy đồng thời với `pnpm dev` hoặc suite PG khác. Terminal 1 tại checkout giữ state runner:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C <checkout-da-ghep> test -tags=integration,projectuidemo -p 1 ./cmd/server -run '^TestProjectSetupUIDemoServer$' -count=1 -v -timeout=55m
+```
+
+Chỉ chạy sau check xác nhận PG18/owner/system ID đúng. Terminal 2 tại `web/` của source đó:
+
+```sh
+VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Chờ `Project UI ready: loopback18080` rồi mở <http://127.0.0.1:5174/login>. Nếu cần cổng khác, harness chỉ cho `PROJECT_UI_TEST_PORT=5175`; phải đổi port Vite tương ứng, không tự nhảy port. Không dùng `localhost` thay `127.0.0.1` trong lượt này.
+
+Harness dùng các tài khoản tổng hợp `director@example.invalid`, `pm@example.invalid`, `ptcm@example.invalid`, `employee@example.invalid`, `hr@example.invalid`, `admin@example.invalid`, `limited@example.invalid`; mật khẩu fixture công khai `12345678`. Đây là dữ liệu riêng của DB test dùng một lần, không phải tài khoản Gmail/production. Không lưu mật khẩu trên browser. Không đổi credential của fixture limited bằng công cụ; chỉ kiểm cổng đổi mật khẩu.
+
+| Fixture | Dùng để kiểm |
+| --- | --- |
+| `PST-MAIN` | PM/PTCM riêng; 25 nhóm và 125 kỹ năng để kiểm picker nhiều trang |
+| `PST-OTHER` | PM/PTCM cũng có quyền; `task_id` của dự án này không được mở trong URL dự án khác |
+| `PST-SELF` | PM kiêm PTCM |
+| `PST-CLOSED` | Dự án đóng chỉ đọc |
+| `PST-OUTSIDE`, `PST-FROZEN`, `PST-CROSS` | Nhóm ở trang sau; khóa đặc tả; task chéo dự án. ID thật được harness in khi khởi động |
+
+Harness tạo project/nhóm/task qua adapter thật. Closed/frozen và thay trách nhiệm là fixture SQL kiểm guard, không thay bằng chứng adapter lifecycle/phân công.
+
+| Điều khiển test | Kết quả có chủ ý |
+| --- | --- |
+| Mã/tên `PST_UI_DB` khi tạo/sửa project, nhóm hoặc task | Trigger PG trả lỗi, toàn transaction rollback |
+| `project_code`/`task_code` khi tạo, `group_name` khi tạo/sửa, hoặc `changes.task_name` khi sửa bằng `PST_UI_LOST`; `kill -QUIT <PID-harness>` cho mutation kế tiếp | Đóng socket sau mutation lưu thành công; UI phải GET đối soát, không gửi lại |
+| `kill -ALRM <PID-harness>` | Bật/tắt GET503 của project/task, không làm DB vật lý ngừng hoạt động |
+| `kill -USR2 <PID-harness>` | Đổi trách nhiệm ở `PST-MAIN` theo chu kỳ được in trong terminal, kèm me503; kiểm dọn quyền ngay từ phản hồi resource |
+| `kill -HUP <PID-harness>` | Bật/tắt cờ buộc đổi của PTCM kèm me503 |
+| `kill -USR1 <PID-harness>` | Dừng có đối soát rollback/history, rồi dọn đúng DB case; chờ PASS trước Ctrl+C Vite |
+
+Không dùng các signal trên với tiến trình khác. Marker/fault chỉ tồn tại trong build tag `integration,projectuidemo`; không thêm endpoint điều khiển production hoặc gửi mail.
+
+**Các bước tự kiểm:**
+
+1. Giám đốc tạo dự án, chọn PM; reload kiểm mã/ngày/người quản lý. Dự án chưa có task hiển thị Chưa có dữ liệu. Giám đốc riêng không có cấu trúc hoặc quyền chỉ định PTCM.
+2. PM chỉ định PTCM, reload; kiểm trước là NULL, chọn mình và dữ liệu đã đổi ở tab khác. PM không kiêm được đọc cấu trúc nhưng không tạo/sửa nhóm/task.
+3. PTCM tạo nhóm và task với đầu ra, tiêu chí nghiệm thu, giờ dạng chuỗi và yêu cầu kỹ năng. Lưu rồi reload; sửa toàn bộ đặc tả một lần, giữ ID yêu cầu kỹ năng còn lại. Ngày task tùy chọn đủ cặp khi tạo, chỉ đọc khi sửa.
+4. Dùng hai tab tạo stale; thử task frozen, dự án đóng, task/nhóm khác project, picker ở trang sau. Không có thao tác phân công/Start.
+5. Với fault DB/mất phản hồi, kiểm thông báo và GET đối soát. Khi mất quyền hoặc limited, list/detail/nháp phải dọn; phản hồi cũ và me503 không được khôi phục dữ liệu.
+6. Kiểm hủy không lưu, nháp qua refresh nền, bỏ nháp khi chuyển màn, Escape/nút đóng/click ngoài và trả focus. Kiểm desktop và viewport 375 px; logout/Back không mở dữ liệu phiên trước.
+
+**Kết quả kiểm ngày 06/12/2026:** source nền `main c254204`, bản ghép có cả workspace PST-T06 và cấu trúc PST-T07. Kết quả dưới đây phân biệt kiểm adapter, browser/API/PG và fault có kiểm soát.
+
+| Cổng kiểm | Kết quả |
+| --- | --- |
+| Go `go vet ./...`, `go test ./... -count=1`, `go build ./...` tại checkout DATN-68 | PASS; thay đổi Go chỉ thuộc localdev và harness test |
+| `go vet -tags=integration,projectuidemo ./cmd/server` | PASS; harness opt-in không mở endpoint production |
+| `python3 scripts/authdb/manage.py check`, rồi runner với `go -C <checkout-DATN-68> test -tags=integration -p 1 ./cmd/localdev -count=1 -timeout=5m` | PG18 sở hữu; PASS 2.173s, đủ bảy tài khoản và giữ fixture cũ/schema head |
+| `pnpm check` tại `web/` DATN-68 / DATN-69 / bản ghép | PASS lần lượt 310 / 318 / 340 tests FE, mỗi bản thêm 15 harness tests; lint, format, typecheck, build đạt, không skip. Bản ghép đã chạy lại sau sửa layout 375 px |
+| `node --test scripts/check-project-contract.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs` | 52 tests PASS; đây là kiểm tĩnh |
+| `node scripts/check-harness.mjs`, `git diff --check` | PASS; bản ghép kiểm kê 620 nguồn |
+| `node --test scripts/*.test.mjs` | 74 PASS, 2 SKIP do máy thiếu parser Mermaid local; không coi hai ca skip là đã kiểm |
+| `node scripts/check-feature-plan.mjs --proposal docs/proposals/backend-project-setup.md --tickets docs/proposals/backend-project-setup-tickets.md --openapi docs/api/project-setup.openapi.json --sql-plan docs/proposals/backend-project-setup-sql-plan.md --source .claude/docs/project_task_assignment_workflow.md --source docs/product/functional-requirements.md` | PASS tính nhất quán thiết kế; không chứng minh runtime |
+
+Lệnh browser harness là lệnh ở trên, chạy qua runner tại checkout giữ state và Go `-C` tới source DATN-68; frontend dùng source đã ghép hai ticket. Browser đi qua UI và HTTP tới PostgreSQL thật; không thay API bằng mock. Lượt đầu dùng Accessibility trên Chrome test riêng; lượt tiếp nối dùng Chrome headless/DOM do cửa sổ native không cung cấp AX ổn định. Không cài dependency browser vào dự án.
+
+| Ca browser + PG đã kiểm | Kết quả quan sát |
+| --- | --- |
+| Giám đốc tạo `DEMO-681`, chọn PM; PM chỉ định PTCM; reload | Giữ mã/ngày/PM/PTCM; khi chưa có task hiển thị Chưa có dữ liệu. PM không kiêm PTCM chỉ đọc cấu trúc |
+| Appointment PTCM: hai tab, PM tự kiêm, no-op, mất response | Một tab lưu PTCM, tab giữ before cũ nhận stale và khóa lưu; GET giữ người của lần lưu thắng. PM tự kiêm được commit khi response bị đóng; UI báo unknown, khóa gửi lại, GET/reload xác nhận đúng người. Chọn lại PTCM hiện hành báo không thay đổi |
+| Nháp appointment qua GET503 | Giữ lựa chọn và before cũ, khóa lưu khi lỗi; GET thành công phục hồi cùng nháp, không tự chỉ định |
+| Catalog mất sau khi task form đã tải | UI nhận reference-conflict, bỏ đường lưu lại và hướng dẫn GET đối soát. GET/SELECT xác nhận `UI-REF-LOST` không tồn tại. Xóa đúng skill124 chưa được tham chiếu bằng writer PG fixture có kiểm soát trong case sở hữu; đây không phải bằng chứng UI xóa catalog hoặc race hai adapter |
+| PTCM tạo nhóm; tạo task `UI-TASK-01` với nhóm 25/kỹ năng 125; sửa task và nhóm rồi reload | PG giữ dữ liệu; task Chờ phân công, 8.50 giờ, kỹ năng Cơ bản/trọng số 3/bắt buộc. Picker tải đủ 25 nhóm/125 kỹ năng |
+| Hai tab sửa cùng task | Tab sau lưu thành công; tab giữ before cũ nhận stale và chỉ cho GET đối soát. GET giữ tên của lần lưu thắng |
+| Marker PG `PST_UI_DB` và mất response `PST_UI_LOST` | Không success giả hoặc tự replay. GET sau fault không có nhóm lỗi; GET sau mất response thấy đúng một nhóm đã lưu |
+| Đổi trách nhiệm PTCM rồi lưu nháp, kèm me503 | Resource từ chối, UI dọn cấu trúc/detail/nháp ngay, không đợi me thành công |
+| Limited kèm me503; fixture limited đăng nhập | Workspace bị dọn; đăng nhập limited đi vào cổng đổi mật khẩu, không nhập hoặc thay credential bằng công cụ |
+| GET503 trong lúc có nháp, sau đó phục hồi | Nháp giữ nguyên; fieldset/nút lưu khóa khi quyền chưa xác minh; GET thành công mở lại cùng nháp. Listener refresh được kích hoạt bằng sự kiện focus DOM có kiểm soát |
+| Giám đốc riêng / HR / Admin / employee ngoài dự án | Giám đốc chỉ đọc thông tin, không gọi API nhóm/task khi mở URL cấu trúc. Ba vai ngoài dự án có list rỗng, deep link không mở dữ liệu |
+| Task frozen, project đóng, task chéo project, group filter sai | Không có action sửa/tạo ngoài quyền; không hiển thị task chéo URL; filter sai không mở task |
+| Tìm dự án, page_size=1, Back; logout rồi Back | Kết quả/ô tìm khớp URL; logout/Back về login, không khôi phục nội dung phiên trước |
+| Form rỗng/có nháp, đóng/Escape/click ngoài/focus | Hủy không lưu; nháp có xác nhận bỏ; bỏ nháp hoặc đóng trả focus về trigger. Escape và chuỗi pointerdown/up/click ngoài kiểm bằng DOM events trên Chrome; chưa nhận đây là bằng chứng phím/chuột native |
+| Viewport 375 px | Danh sách dự án/cấu trúc và form dự án/task không tràn ngang toàn trang; form cuộn dọc. Đã sửa ô tìm task bị co hẹp khi đứng cạnh bộ lọc nhóm |
+
+**Đối soát và dọn:** ba lượt `TestProjectSetupUIDemoServer` PASS 3001.646s, 1274.004s và 347.793s. Lượt đầu: 5 project/3 task/32 audit; lượt tiếp nối: 4 project/4 task/33 audit và một response bị đóng sau commit; lượt bổ sung appointment/reference: 4 project/3 task/33 audit và một response appointment bị đóng sau commit. Guard không tìm thấy marker lỗi PG còn lưu, mỗi project/task có đúng một history khởi tạo. Số row là đối soát fixture, không phải số ca E2E.
+
+Sau khi harness đã dọn, chạy tuần tự qua cùng runner:
+
+```sh
+python3 scripts/authdb/manage.py run -- go -C <checkout-DATN-68> test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+python3 scripts/authdb/manage.py check
+```
+
+Root-empty PASS 0.612s sau lượt tiếp nối và 0.539s sau lượt bổ sung; check xác nhận PG18/owner, root public_tables=0. Vite và các profile Chrome test đã dừng, profile dùng một lần đã dọn; cổng debug DOM chỉ dùng loopback và đã đóng. Không sửa DB localdev/Neon hoặc Chrome cá nhân.
+
+**Review và giới hạn:** review nguồn độc lập đã xử lý các finding về refresh/nháp, phản hồi GET cũ, quyền404, vòng GET, focus và thông báo no-op. Review độc lập nguồn hiện tại đã khép các finding; kiểm source và unit/resource tests không thay browser/PG.
+
+Môi trường FE: Node26.14.0/pnpm11.19.0; khai báo dự án vẫn Node24.x. Cảnh báo engine và chunk build lớn không bị tắt. Chưa chạy lại full suite bốn package PG ở ticket UI này; backend DATN-67 không đổi, dùng lại bằng chứng hồi quy đã bàn giao. Chưa kiểm lại đầy đủ phím/chuột native sau lỗi AX, mọi tổ hợp quyền/thiết bị, mọi lỗi mạng hoặc DB vật lý outage; fault trên là kiểm soát trong harness. HTTPS/Neon/deploy chưa kiểm.
+
+Workspace PST-T06 là điểm ghép `ServerProjectStructure` của PST-T07; giữ phần gọi component này khi bàn giao hai nhánh, cùng query task/group/filter đã chốt. FR và kiểm xuyên luồng tổng hợp tiếp tại DATN-70; không nhận phần phân công/execution hoặc toàn FR-031/032/037/039 từ hai UI này. Trạng thái Jira được cập nhật sau bàn giao và merge theo workflow.
 
 ### Brief DATN-61 / MSK-T12 — Bàn giao demo kỹ năng 03/12
 
@@ -347,9 +450,9 @@ pnpm dev
 
 Mở FE `http://127.0.0.1:5174/`; Swagger nằm ngay backend `http://127.0.0.1:8080/docs/` (đường `/docs` tự chuyển về `/docs/`). Không cần khởi động server Swagger riêng. [Runner local](../scripts/dev.py) kiểm hai cổng, khởi động/xác minh PostgreSQL local bằng guard có sẵn, build [Go localdev](../cmd/localdev/main.go), chờ health backend rồi mở Vite ở mode server. Cấu hình được runner đặt cố định: backend8080, hai Origin cố định `http://127.0.0.1:5174` (FE) và `http://127.0.0.1:8080` (Swagger). Không cần chạy terminal backend riêng, không `go test`, không tự dừng sau20phút. Một tiến trình lỗi thì tiến trình còn lại cũng được dừng; cổng bị chiếm thì báo lỗi, không tự kill hoặc nhảy cổng.
 
-Ctrl+C dừng cả FE/BE và dọn **DB ngẫu nhiên `auth_dev_*` vừa tạo của đúng lượt chạy**, không DROP/FORCE DB có sẵn, không reset DB gốc. Đây là dữ liệu local giả theo lượt chạy, **chưa persistence cho môi trường dev lâu dài**: khởi động lại tạo dữ liệu ban đầu; mất điện/kill9 có thể để lại DB cần đối soát, không tự quét/xóa. Container/volume local được giữ. Không đọc `.env` thật hoặc `DATABASE_URL`, không dùng Neon; guard xác minh Docker/PG18/owner/system-ID trước DDL. Nâng đến schema head hiện hành trên DB mới và tạo năm tài khoản tổng hợp cùng danh mục kỹ năng mẫu. Nghiệp vụ tạo tài khoản trên UI dùng API và cấu hình Gmail backend.
+Ctrl+C dừng cả FE/BE và dọn **DB ngẫu nhiên `auth_dev_*` vừa tạo của đúng lượt chạy**, không DROP/FORCE DB có sẵn, không reset DB gốc. Đây là dữ liệu local giả theo lượt chạy, **chưa persistence cho môi trường dev lâu dài**: khởi động lại tạo dữ liệu ban đầu; mất điện/kill9 có thể để lại DB cần đối soát, không tự quét/xóa. Container/volume local được giữ. Không đọc `.env` thật hoặc `DATABASE_URL`, không dùng Neon; guard xác minh Docker/PG18/owner/system-ID trước DDL. Nâng đến schema head hiện hành trên DB mới và tạo bảy tài khoản tổng hợp cùng danh mục kỹ năng mẫu. Nghiệp vụ tạo tài khoản trên UI dùng API và cấu hình Gmail backend.
 
-Tài khoản local gồm `quan1652005@gmail.com` (HR), `quan1652005+limited@gmail.com` (buộc đổi), `quan1652005+admin@gmail.com` (Admin thường), `director@example.invalid` (Giám đốc) và `employee@example.invalid` (nhân viên), mật khẩu ban đầu `12345678`; chỉ hash bcrypt được lưu trong DB local, không gửi email khi seed. Danh sách/mã và dữ liệu mẫu tại [tài khoản demo](../docs/api/demo-accounts.md). Mật khẩu đã đổi chỉ tồn tại trong DB riêng của lượt chạy; khởi động lại runner tạo lại dữ liệu ban đầu. Từ DATN-34, Admin có thể tạo tài khoản qua UI thật, thao tác này gửi email theo cấu hình Gmail của backend.
+Tài khoản local gồm `quan1652005@gmail.com` (HR), `quan1652005+limited@gmail.com` (buộc đổi), `quan1652005+admin@gmail.com` (Admin thường), `director@example.invalid` (Giám đốc), `employee@example.invalid` (nhân viên), `pm@example.invalid` và `ptcm@example.invalid` (trách nhiệm được chọn trên từng dự án), mật khẩu ban đầu `12345678`; chỉ hash bcrypt được lưu trong DB local, không gửi email khi seed. Danh sách/mã và dữ liệu mẫu tại [tài khoản demo](../docs/api/demo-accounts.md). Mật khẩu đã đổi chỉ tồn tại trong DB riêng của lượt chạy; khởi động lại runner tạo lại dữ liệu ban đầu. Từ DATN-34, Admin có thể tạo tài khoản qua UI thật, thao tác này gửi email theo cấu hình Gmail của backend.
 
 Chỉ xem prototype, không cần backend/Docker:
 
