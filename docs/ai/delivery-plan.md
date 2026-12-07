@@ -6,6 +6,14 @@ Nguồn: [mục lục](../README.md), [62 FR/AC và các điểm mở](../produc
 
 **Chốt tiếp nối 14/11:** tiếp tục triển khai theo FR/AC và bản đồ miền đã có. Công thức gợi ý phục vụ phân công vẫn chưa chốt; các điểm còn mở sẽ thảo luận riêng sau. Không tự chọn trọng số, chuẩn hóa, PerfScore hoặc áp công thức nghiên cứu vào backend. Tra cứu/phân công thủ công và phần nghiệp vụ độc lập có thể làm trước; scorer, điểm/hạng và nghiệm thu FR-044 chờ phương pháp được duyệt. Mốc gợi ý trong lịch là có điều kiện, không ấn định ngày người dùng phải chốt công thức.
 
+## Tiếp nối 07/12/2026 — bàn giao thiết lập dự án 10/12
+
+Main `76cee74` đã merge backend/schema và UI dự án/cấu trúc qua PR81/90–96. DATN-70 kiểm bản ghép và bổ sung [flow demo10/12](../api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026), [tài khoản local](../api/demo-accounts.md#6-demo-dự-án-ngày-1012) và [ma trận PST-DB01–12](../../scripts/authdb/README.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). Go/PG/FE/contract/harness và browser trên cùng một dự án mới có kết quả; từng tầng, ca dùng lại và giới hạn ghi tại ma trận. Nguồn Git và kết quả CI theo PR có mã DATN-70; không tự chuyển Jira Done hoặc tính tỷ lệ toàn ứng dụng.
+
+Đầu ra10/12: Giám đốc tạo với PM → PM chỉ định PTCM → nhóm/task/requirements → sửa/reload, dừng **PENDING_ASSIGNMENT**. FR-029/038 đủ bằng chứng AC trong môi trường đã kiểm; FR-031/032/037/039 vẫn Partial. Không nhận lifecycle, phân công, execution hoặc toàn notifications từ đợt setup.
+
+Đầu vào17/12: project/trách nhiệm hiện hành, task có criteria/estimate/requirements và năng lực chính thức MSK. Đợt tiếp theo cần thiết kế projection ứng viên theo mục đích, tải dự kiến, nháp/confirm atomic/chống lặp và PM Start sau khi có ASSIGNED thật; thay guard assignment legacy bằng kiểm lượt giao/đầu ra tương ứng. Chưa triển khai các phần này trong DATN-70; công thức/chuẩn hóa/PerfScore vẫn chờ duyệt, không tạo điểm/hạng giả cho luồng thủ công.
+
 ## Tiếp nối 05/12/2026 — thiết lập dự án và công việc
 
 Main `64d4bb6` đã merge đến PR #80, gồm bàn giao kỹ năng PR #79 và hướng dẫn agent-desktop. Quân xác nhận đợt 10/12 theo [proposal PST](../proposals/backend-project-setup.md): Giám đốc tạo project kèm PM → PM chỉ định PTCM → PTCM nhóm/task/requirements → sửa trước lần giao đầu → reload/đổi vai. Task dừng **PENDING_ASSIGNMENT**. Phân công thủ công và PM Start có task ASSIGNED chuyển cùng mốc 17/12; không nhận phân công giả là bằng chứng Start.

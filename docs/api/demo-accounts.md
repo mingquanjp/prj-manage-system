@@ -63,3 +63,9 @@ Chỉ dùng tài khoản limited dựng sẵn nếu muốn minh họa riêng mà
 - Không mặc định tài khoản mới vẫn là `EMP000001` ở lượt demo khác: mã hiển thị sau lưu mới chính thức, preview không giữ chỗ và sequence có thể có khoảng trống.
 - Trước demo gửi thư, chạy kiểm kết nối Gmail theo [runbook Gmail](../../cmd/gmail-setup/README.md). Hộp thư gửi cần OAuth đã cấp quyền; không dùng mật khẩu ứng dụng local để đăng nhập Gmail.
 - Sau reload, danh sách cho biết tài khoản đã lưu; không khôi phục kết quả gửi thư trước đó. Không tạo lại hoặc gửi lại tự động khi mất phản hồi.
+
+## 6. Demo dự án ngày 10/12
+
+Dùng `director@example.invalid` → `pm@example.invalid` → `ptcm@example.invalid` theo [flow dự án](auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026), cùng mật khẩu fixture ở bảng2. Qua UI, Giám đốc tạo dự án chọn PM, PM chỉ định PTCM, PTCM tạo nhóm/task và yêu cầu kỹ năng. Không có project dựng sẵn trong `pnpm dev`; task dừng ở Chờ phân công. PM có thể tự kiêm PTCM theo từng dự án.
+
+Dùng đúng email local ở bảng2 khi kiểm HR/Admin/limited. Bộ `hr/admin/limited@example.invalid` chỉ thuộc harness dự án18080, khác dữ liệu `pnpm dev`8080. Giữ host `127.0.0.1:5174`, không trộn hai backend hoặc chạy chúng đồng thời. Ctrl+C sẽ dọn dự án/task của lượt local; muốn giữ nội dung đang diễn tập thì giữ terminal chạy.

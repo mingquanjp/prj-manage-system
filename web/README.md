@@ -2,6 +2,14 @@
 
 ## Hiện trạng
 
+### Brief DATN-70 / PST-T08 — Kiểm xuyên luồng và demo 10/12
+
+Kiểm bản ghép dự án/cấu trúc từ main `76cee74` theo [PST-T08](../docs/proposals/backend-project-setup-tickets.md#pst-t08-kiểm-xuyên-luồng-dự-án-và-bàn-giao-demo-ngày-1012), [proposal mục8–10](../docs/proposals/backend-project-setup.md#8-kiểm-chứng-và-fr-coverage) và [SQL/test plan mục7–8](../docs/proposals/backend-project-setup-sql-plan.md#7-ma-trận-kiểm-cần-thực-hiện). Tái sử dụng harness/adapter/test hiện có; chỉ bổ sung ca thiếu hoặc sửa lỗi có bằng chứng. Mục tiêu là một dự án mới đi trọn Giám đốc tạo → PM chỉ định PTCM → nhóm/task/requirements → sửa/reload, cùng quyền, lỗi và cleanup.
+
+Đầu ra: runbook demo/tài khoản, ma trận PST-DB01–12 và FR coverage, đầu vào phân công thủ công/Start ngày17/12. Tiêu chí đạt là các cổng Go/PG/FE/contract/harness và browser có kết quả đúng tầng, findings được xử lý/retest và môi trường dọn được. Không thêm assignment/execution, lifecycle, công thức, dependency hoặc migration; không tự commit/push/Jira Done. Kết quả chỉ ghi sau khi kiểm.
+
+Kết quả DATN-70 ngày07/12: Go/PG/FE/contract/harness và browser xuyên một dự án mới đạt theo [ma trận PST-DB01–12](../scripts/authdb/README.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). [Runbook demo10/12](../docs/api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026) có một lệnh `pnpm dev`, tài khoản local và từng bước đổi vai; smoke startup/login đã kiểm riêng. Các giới hạn browser/fixture/FR và nguồn kết quả được giữ tại ma trận; trạng thái Jira theo workflow bàn giao.
+
 ### Brief PST — thiết lập dự án và đặc tả công việc 10/12
 
 **Thiết kế chốt ngày 05/12/2026; backend 13 API đã bàn giao tại DATN-67. UI server thuộc DATN-68/69.** Mục tiêu: Giám đốc tạo project kèm PM → PM chỉ định PTCM → PTCM tạo nhóm/task/requirements và sửa trước phân công → reload/đổi vai chứng minh persistence/quyền. Nguồn chuẩn: [proposal](../docs/proposals/backend-project-setup.md), [canonical gồm 13 API](../docs/api/project-setup.openapi.json), [SQL/test plan](../docs/proposals/backend-project-setup-sql-plan.md), [tickets](../docs/proposals/backend-project-setup-tickets.md). Không dựng lại màn từ đầu hoặc coi `src/demo/projects.ts` là backend.

@@ -1,5 +1,94 @@
 # PostgreSQL test cho auth — DATN-6 / AUTH-T05
 
+## DATN-70 / PST-T08 — Bàn giao thiết lập dự án ngày 10/12
+
+Nguồn kiểm: main `76cee74b4f0c15c510fb49d92c9b4cc4c8d0aa49`, đã ghép PR95/96 và các backend DATN-64–67; schema repo `000008`. [Kịch bản demo và tài khoản](../../docs/api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026), [phạm vi FR](../../docs/proposals/backend-project-setup.md#8-kiểm-chứng-và-fr-coverage) và [harness UI](../../web/README.md#datn-6869--ui-dự-án-và-cấu-trúc-server) giữ nguồn tương ứng. Kết quả thực chạy và giới hạn ở dưới; ma trận liên kết test, không dùng số lượng test thay số luồng E2E.
+
+### Ma trận PST-DB01–12
+
+| Ca | Test/nguồn kiểm | Phạm vi chứng minh |
+| --- | --- | --- |
+| PST-DB01 | `TestPSTEmptyDownUpAndHistoricalSchema`, `TestPSTUpgradePreservesExistingDomainsAndActorLinkage`, `TestPSTConstraintsDatesUnicodeAndForeignKeys` tại `migrations` | Upgrade qua migration lịch sử; constraints/type/FK/index và bảo toàn auth/OAP/PCA/MSK, user_id khác employee_id |
+| PST-DB02 | `TestPSTPreflightRefusesDataDriftAndDependenciesBeforeDirty`, `TestPSTLegacyGraphRefusalPreservesEveryDataKind`, `TestPSTDDLFailureAndPostPreflightGuard` | Dừng legacy/drift/dependency trước dirty; guard DDL khi dữ liệu chen sau preflight |
+| PST-DB03 | `TestPSTEmptyDownUpAndHistoricalSchema`, `TestPSTDownRefusesDataAndUnreviewedDependency`, `TestPSTDownDDLFailureRollsBack`, `TestPSTDownPostPreflightGuard` | Down/up DB case rỗng; refusal, rollback DDL và metadata dirty; không coi down là backup |
+| PST-DB04 | `TestProjectCreateVisibilityCandidatesAndProgress`, `TestProjectConcurrentCodeAndAppointStale`, `TestProjectCurrentActorAndCandidateUnderLocks`, `TestProjectParticipantLinkageAndPMRecheck`, `TestProjectWriteFaultsRollbackAtomically`, `TestProjectCommitOutcomesAndNoRetry` tại repository | Tạo project/PM/history atomic, unique race và quyền/linkage dưới khóa |
+| PST-DB05 | `TestProjectAppointNoopStaleStateAndResponsibility`, `TestProjectAppointNoopStillRequiresEligibleTarget`, `TestProjectWriteFaultsRollbackAtomically`, `TestProjectCommitOutcomesAndNoRetry` và concurrency/linkage tests | PM tự kiêm/thay/null-before/no-op/stale; guard task/assignment legacy và audit, chưa có adapter assignment thật |
+| PST-DB06 | `TestProjectStructureCreateEditAndIdentity`, `TestProjectStructureRightsFiltersAndReferences`, `TestProjectStructureAtomicWritesAndCommit`, `TestProjectStructureUpdateRollbackAtEveryWrite` | Group/task/requirements, ID giữ nguyên, validation/reference và rollback từng write/history/audit |
+| PST-DB07 | `TestProjectStructureConcurrentStale`, `TestProjectStructureRechecksLeadAndTimeout`, `TestProjectStructureFrozenAndCatalogLabels` | Hai connection/barrier; stale, mất PTCM/limited dưới khóa; closed/frozen là fixture guard |
+| PST-DB08 | `TestProjectStructureRaceActualCatalogDelete`, `TestProjectStructureCategoryMoveAfterReferenceSnapshot` | MSK Delete và PST CreateTask/UpdateTask thật; create/update × task-first/delete-first, barrier/lock observer; chuyển nhóm catalog không để half-write |
+| PST-DB09 | `TestProjectListStatusAndReadSnapshot`, `TestProjectResponsibilityFilteredBeforePagination`, `TestProjectStructureReadSnapshot`, `TestProjectStructureDetailRequirementsShareSnapshot` | Count/items/quyền/progress cùng snapshot, lọc trước phân trang và task header/requirements cùng phiên bản |
+| PST-DB10 | `TestProjectSetupHTTPPostgresDirectorPMLeadAndCanonicalDTO`, các test strict/session/body/fault tại HTTP; `TestProjectSetupApplicationCompositionAndRealChunkedLimits` tại server | 13 route/DTO/quyền/no-store/không Set-Cookie; 65536/65537 byte qua HTTP và giữ giới hạn cũ8KiB; transaction PG thật |
+| PST-DB11 | Browser DATN-68/69 tại web README và lượt xuyên một dự án mới DATN-70 bên dưới | UI → HTTP → PG; refresh/deep link/quyền/stale/unknown/focus/375px theo từng ca ghi nhận |
+| PST-DB12 | `TestProjectApplicationInventoryPreservesExistingRoutes`, `TestProjectSwaggerMatchesWiredOperations`, `TestProjectSwaggerDevAndMethodGate`; cleanup và runbook | Union58 operation:13 PST +5 auth +16 OAP +10 PCA +14 MSK; hai notification nằm trong PCA. Swagger chỉ dev, không mở operation thiếu dependency |
+
+Race dùng adapter thật và test PG chạy lại theo cùng lệnh regression. Writer/fixture đổi state/frozen/trách nhiệm chỉ chứng minh guard, không thay adapter lifecycle/phân công. Lỗi trigger/socket/wrapper là fault kiểm soát, không outage vật lý. Tests frontend HTTP giả và kiểm tĩnh không được tính thành số luồng E2E.
+
+### Lệnh chạy và kết quả
+
+Các lệnh tại source DATN-70; runner ở checkout đang giữ state sở hữu. Không sao chép state/credential và không dùng DATABASE_URL/.env/Neon. Chạy một suite DB tại một thời điểm; browser harness chỉ bắt đầu sau suite kết thúc.
+
+```sh
+# Gốc source DATN-70
+go vet ./...
+go test ./... -count=1
+go build ./...
+go vet -tags=integration,projectuidemo ./cmd/server
+node --test scripts/*.test.mjs
+node scripts/check-feature-plan.mjs --proposal docs/proposals/backend-project-setup.md --tickets docs/proposals/backend-project-setup-tickets.md --openapi docs/api/project-setup.openapi.json --sql-plan docs/proposals/backend-project-setup-sql-plan.md --source .claude/docs/project_task_assignment_workflow.md --source docs/product/functional-requirements.md
+node scripts/check-harness.mjs
+git diff --check
+
+# Tại web/ cùng source
+pnpm check
+
+# Checkout đang giữ state runner sở hữu
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C /Users/quanjp/.codex/worktrees/datn-70-project-demo/ai-staffing test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./db/seed -count=1 -timeout=5m
+```
+
+Khi chạy từ checkout đã chứa source bàn giao, có thể bỏ `-C` nếu đó cũng là checkout giữ state runner. Không chép các đường dẫn source của ticket cũ vào lệnh mới. Browser/fault và cleanup dùng lệnh tại web README, cùng frontend source và Origin127.0.0.1:5174.
+
+
+### Kết quả kiểm ngày 07/12/2026
+
+Môi trường: macOS arm64, Go1.27.4, Python3.9.6, Node24.15.0/pnpm11.19.0, PostgreSQL18 test owner `ai_staffing_test`, system-ID `7705732357505970219`. Các kiểm sau chạy trên cùng nguồn main76cee74, không có sửa code sản phẩm/migration/dependency trong DATN-70.
+
+| Cổng | Kết quả thực chạy |
+| --- | --- |
+| Go vet/unit/build; tagged vet `integration,projectuidemo` | PASS |
+| Regression PG tuần tự theo lệnh ở trên | PASS: migrations144.838s, repository296.328s, HTTP38.956s, server57.796s, localdev2.536s; `db/seed` báo không có test. Có auth/OAP/PCA/MSK/notifications và PST; không coi package không có test là bằng chứng seed runtime |
+| `pnpm check` tại web/ | PASS340 frontend/model tests +15 harness tests; lint/format/typecheck/build đạt, không skip. Build còn cảnh báo chunk lớn hơn500KiB |
+| `node --test scripts/*.test.mjs` | 74 PASS,2 SKIP do thiếu parser Mermaid local; không nhận hai ca skip là đã kiểm. PST không có Mermaid |
+| Contract PST và Swagger kiểm riêng | 15 PASS; inventory union58 và dev/method/dependency gates còn được chạy trong Go/PG |
+| Feature-plan, harness và diff | PASS tính nhất quán,620 nguồn; chỉ kiểm tĩnh |
+| Root/case cleanup sau regression | `TestAuthRepositoryRootRemainsEmpty` PASS0.460s; check đúng PG18/owner và public_tables=0 |
+
+Browser dùng in-app browser ở nền, frontend127.0.0.1:5174 → harness18080 → DB case PG18 thật; không mock HTTP. Các mutation qua UI, SQL chỉ đọc đối soát đúng dữ liệu tổng hợp trong case sở hữu duy nhất. Các tín hiệu điều khiển dùng harness PID do lượt này in ra, không sửa DB khác.
+
+| Ca browser DATN-70 | Kết quả quan sát và đối soát |
+| --- | --- |
+| Hủy tạo dự án | Escape mở xác nhận bỏ nháp, Bỏ nháp trả focus nút Tạo dự án; SELECT xác nhận CANCEL-70 có0row |
+| Một dự án mới đi đủ ba vai | Giám đốc tạo DEMO-1012/project5 chọn PM1002; PM102 chỉ định PTCM1003; PTCM103 tạo Backend và task API-01/task4. Reload giữ thông tin, PLANNING/PENDING_ASSIGNMENT và ngày project; Giám đốc không tự thành PM/PTCM |
+| Task/requirements/reload | Tạo8.5 rồi sửa10.25 giờ, thêm tiêu chí; task còn cùng ID, không assignee và chưa đặt ngày task. Hai requirement ID7/8 giữ skill1/125, INTERMEDIATE/3/true và BASIC/2/false; PG/history/audit đúng actor. Skill125 chọn được từ danh mục nhiều trang |
+| No-op và hai tab stale | Không đổi hiện thông báo no-op. Sau một tab sửa, tab giữ before cũ bị khóa Lưu; GET đối soát giữ10.25 và tên thật, không ghi nháp tab cũ. PG có đúng1audit TASK_SPEC_UPDATED cho lần sửa thực |
+| PM tự kiêm rồi mất quyền sửa | PM tự chỉ định mình và mở form sửa. Tab khác chuyển PTCM về1003; lần lưu từ nháp cũ bị từ chối, editor bị dọn; GET đối soát mở detail/list chỉ đọc cho PM, không còn Sửa/Tạo. Nháp không được lưu. Nhánh GET200 capability mất độc lập trước mutation có unit/resource tests; không mô tả thành ca browser riêng |
+| Mất PTCM kèm me503 | Đổi fixture trách nhiệm PST-MAIN bằng SIGUSR2 rồi lưu nháp: workspace/detail/editor bị dọn ngay, không chờ me thành công. Phục hồi chu kỳ về stage0/me bình thường trước đổi vai tiếp |
+| Task không tồn tại | Deep link task_id999999 hiện lỗi không tìm thấy, không hiển thị nội dung task trước đó; GET thủ công là đường kiểm lại. Phản hồi GET trễ không phục hồi cache được kiểm resource tests, chưa chèn delay riêng trong browser |
+| Fault PG/mất response | PST_UI_DB không lưu; UI yêu cầu đối soát và khóa gửi lại. PST_UI_LOST đóng response sau commit, GET thấy đúng1nhóm; không tự replay. PG xác nhận fault0row, lost1row và không có nháp bị từ chối |
+| Vai ngoài dự án, limited, logout/Back | Employee/HR/Admin riêng có list0 và deep link bị từ chối. Limited đi về Đổi mật khẩu lần đầu, không thay credential. Logout rồi Back vẫn login |
+| Focus và375px | Escape form rỗng trả focus Tạo nhóm; form có nháp yêu cầu xác nhận. Viewport thực375, document375 và dialog343px khi tạo task; không tràn ngang toàn trang. Keyboard qua browser API, không nhận đã kiểm phím/chuột native macOS |
+| Swagger dev | Trang docs trên harness thật render đủ13operation PST. Inventory58/route/DTO/security kiểm bằng tests; việc render Swagger không thay bằng chứng Execute/PG |
+
+Harness PASS480.561s (test body479.970s); đối soát5project/4task/36audit,1response bị đóng sau commit; không marker lỗi PG đã lưu và mỗi project/task đúng1history khởi tạo. Đây là số row fixture, không là số E2E. Root-empty sau browser PASS0.615s, check PG18/owner/public_tables=0 và không còn DB case. Vite/harness/tab test đã dừng, viewport đã reset.
+
+Smoke môi trường demo sạch: chạy đúng `pnpm dev` từ web/ của DATN-70, FE5174/backend8080 và local DB tạm. Browser login Giám đốc/PM/PTCM local được, cả ba list dự án0; picker có LOCAL-006/007. Click ngoài form tạo dự án rỗng đóng dialog và trả focus Tạo dự án bằng input browser, không dispatch DOM event. Logout/Back về login. Lượt này chỉ kiểm startup/login/quyền nền, không mô tả thành lặp lại full flow task trên localdev; full flow ở harness phía trên. Sau Ctrl+C, root-empty PASS0.864s; check xác nhận PG18/owner, public_tables=0 và không còn DB case. FE/BE đã dừng, các cổng5174/8080/18080 đã nhả.
+
+Các ca closed/frozen, task chéo URL, nhóm ở trang sau, background GET503 giữ nháp và Escape/outside bằng DOM events dùng lại bằng chứng DATN-68/69 cùng source code; phần test PG tương ứng chạy lại trong regression này. Không nhận fixture closed/frozen là adapter lifecycle/assignment. Chưa kiểm độc lập GET200 capability loss trước mutation hoặc GET delay trên browser; unit/resource bao phủ riêng các nhánh đó. Chưa kiểm mọi thiết bị, native macOS đầy đủ, DB/mạng outage vật lý, HTTPS/Neon/deploy/pentest toàn app.
+
+Quân xác nhận đã tự test flow demo và thấy ổn ngày07/12/2026. Đây là kết quả người dùng báo, không bổ sung PASS cho từng ca lỗi hoặc phép kiểm chưa chạy.
+
+Review nguồn và bằng chứng đã đối chiếu nghiệp vụ/FR, convention và mức chứng minh của từng ca. Hai lượt review độc lập đã kiểm lại mapping rollback/commit và kết quả cleanup sau sửa; không còn finding mở từ các lượt này. Review không thay kiểm runtime. Diff DATN-70 chỉ cập nhật sáu tài liệu hiện có.
+
 ## DATN-67 / PST-T05 — 13 API thiết lập dự án
 
 Nền `main 5d6d9f6` sau PR #92/#93, schema `000008`. HTTP gọi các service/repository DATN-65/66, actor lấy từ phiên; handler không query DB. [Canonical PST](../../docs/api/project-setup.openapi.json) là nguồn DTO, query, quyền và lỗi; [proposal mục 6](../../docs/proposals/backend-project-setup.md#6-api-lỗi-và-orchestration) giữ ranh giới nghiệp vụ. Không thêm migration, dependency, biến môi trường hoặc endpoint ngoài 13 thao tác.
