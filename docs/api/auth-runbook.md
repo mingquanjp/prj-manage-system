@@ -1,4 +1,6 @@
-# Runbook auth và demo tổ chức, tài khoản, hồ sơ, kỹ năng
+# Runbook auth và demo tổ chức, hồ sơ, kỹ năng, dự án
+
+Demo dự án ngày10/12/2026: xem [phần12](#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026).
 
 Demo kỹ năng ngày03/12/2026: xem [phần11](#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026). Phần1–10 giữ hướng dẫn/bằng chứng các đợt trước; không dùng fixture hoặc migration head lịch sử làm cấu hình MSK hiện hành.
 
@@ -497,3 +499,78 @@ Lỗi phiên/CSRF: kiểm đúng host/port và backend hiện hành, về login 
 Các marker stale/version/DB/mất phản hồi dùng kỹ năng fixture C05–C09. Không dùng writer `MSK_UI_STALE` trên kỹ năng vừa tạo trong flow báo cáo: đối soát official cuối của nhóm kỹ năng tạo qua UI giả định chỉ adapter approve mới thay official, còn writer stale là phép kiểm nền độc lập.
 
 Không nhận toàn D03 hoặc toàn notifications từ luồng MANUAL; không có bằng chứng HTTPS, Neon, deploy, pentest hoặc mọi outage vật lý. Điểm mở về storage/CV/task và công thức vẫn theo delivery-plan, không được quyết định trong runbook.
+
+## 12. DATN-70 / PST-T08 — Demo thiết lập dự án ngày 10/12/2026
+
+### Chuẩn bị và mở ứng dụng
+
+Dùng checkout chứa cả DATN-68/69. Mở Docker Desktop; cần Go theo `go.mod`, Python3, Node24 và pnpm11. Nếu chưa có dependency frontend, chạy `pnpm install --frozen-lockfile` tại `web/` một lần. Giữ cấu hình local/OAuth hiện có theo [hướng dẫn chạy hằng ngày](../../web/README.md#chạy-hằng-ngày-bằng-một-lệnh); luồng dự án không gửi thư.
+
+Tại `web/` của checkout cần demo, chạy một lệnh:
+
+```sh
+pnpm dev
+```
+
+Chờ frontend và backend sẵn sàng, mở **http://127.0.0.1:5174/login**. Lệnh dựng backend8080 cùng DB local tạm, nâng schema và nạp tài khoản mẫu; không cần mở thêm server hoặc harness. Không dùng `pnpm dev:demo` để báo cáo persistence. Giữ terminal chạy trong suốt lượt diễn tập và báo cáo.
+
+### Tài khoản chuyển vai
+
+Các mật khẩu dưới đây là fixture local công khai, chỉ dùng cho ứng dụng local: **`12345678`**. Không cần nhận thư hoặc đổi mật khẩu để demo dự án; không lưu mật khẩu vào browser.
+
+| Vai dùng trong flow | Email | Trách nhiệm |
+| --- | --- | --- |
+| Giám đốc | `director@example.invalid` | Tạo dự án và chọn PM; xem thông tin dự án |
+| PM | `pm@example.invalid` | Chỉ định PTCM; đọc cấu trúc dự án mình quản lý |
+| PTCM | `ptcm@example.invalid` | Tạo/sửa nhóm công việc và đặc tả task trong dự án được chỉ định |
+
+Picker hiển thị mã/tên nhân viên, không hiện email: chọn **LOCAL-006 · Quản lý dự án demo** cho PM và **LOCAL-007 · Phụ trách chuyên môn demo** cho PTCM.
+
+PM/PTCM là trách nhiệm theo dự án, không phải role toàn hệ thống. Khi vừa khởi động localdev, hai tài khoản này chưa phụ trách dự án nào. Mỗi lần đổi vai, bấm **Đăng xuất** rồi đăng nhập tài khoản tiếp theo.
+
+Để thử thêm giới hạn quyền localdev, dùng nhân viên `employee@example.invalid`; HR/Admin/limited dùng đúng email ở [bảng bảy tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). Harness kiểm lỗi dùng bộ `hr@example.invalid`, `admin@example.invalid`, `limited@example.invalid` riêng tại backend18080; không dùng các email harness đó để đăng nhập `pnpm dev`.
+
+### Flow báo cáo 10–15 phút
+
+Các bước dưới là kịch bản chạy lại, không phải kết quả kiểm thử đã ghi nhận.
+
+| Bước | Thao tác | Kết quả cần trình bày |
+| --- | --- | --- |
+| 1 — Chuẩn bị kỹ năng | Giám đốc mở Danh mục kỹ năng. Tạo hai kỹ năng `Go API demo` và `Kiểm thử API demo` trong nhóm `Nền tảng`. | Task chọn danh mục kỹ năng thật; tên kỹ năng không phải điểm nhân viên hoặc kết quả gợi ý. |
+| 2 — Tạo dự án | Vào `/projects` → **Tạo dự án**. Nhập mã `DEMO-1012`, tên `Cổng quản lý dự án nội bộ`, PM là tài khoản `pm@example.invalid`, ngày bắt đầu `2026-12-10`, kết thúc `2026-12-31`, ưu tiên Cao. Lưu rồi reload và mở dự án. | Dự án có PM, trạng thái Lập kế hoạch; chưa có PTCM/task. Tiến độ hiện Chưa có dữ liệu. Người tạo không tự thành PM/PTCM; Giám đốc riêng không có thao tác cấu trúc hoặc chỉ định PTCM. |
+| 3 — Chỉ định PTCM | Đăng xuất, login PM. Mở cùng dự án → **Chỉ định / thay PTCM**, chọn tài khoản `ptcm@example.invalid`; lưu rồi reload. Mở **Nhóm và công việc**. | PTCM được lưu theo đúng dự án. PM không kiêm PTCM chỉ đọc cấu trúc, không có nút tạo/sửa nhóm/task. |
+| 4 — Tạo nhóm và task | Login PTCM, mở đúng dự án trên. **Tạo nhóm** `Backend`, rồi **Tạo công việc** mã `API-01`, tên `API danh sách dự án`. Mô tả đầu ra `API trả danh sách dự án theo quyền người dùng`; tiêu chí `Lọc đúng dự án được phép đọc; kiểm thử các vai và phân trang`. Nhập estimate `8.5`, ưu tiên Cao, chọn nhóm Backend. Ngày task có thể để trống cả cặp; nếu nhập dùng `2026-12-11` đến `2026-12-12`. | Form tách đầu ra và tiêu chí nghiệm thu. Giờ là giá trị decimal, không suy từ khoảng ngày; ngày task phải đủ cặp và nằm trong ngày dự án. |
+| 5 — Yêu cầu kỹ năng | Chọn `Go API demo`: Trung cấp, trọng số3, bật Bắt buộc; `Kiểm thử API demo`: Cơ bản, trọng số2, bỏ Bắt buộc. Lưu rồi reload, mở lại task. | Task ở **Chờ phân công**; estimate hiển thị `8.50`. Mức, trọng số và cờ bắt buộc lưu đúng. Trọng số nguyên1–5 thể hiện tầm quan trọng, không cần cộng thành100; chưa có điểm/rank hoặc công thức phân công. |
+| 6 — Sửa đặc tả | Mở sửa task, đổi estimate thành `10.25` và bổ sung tiêu chí; lưu một lần rồi reload. Giữ cùng mã task để đối chiếu. | Task/requirements được cập nhật cùng lần lưu trước phân công; ngày task chỉ đọc khi sửa. Không có thao tác Phân công/Start hoặc nhật ký trong đợt này. |
+| 7 — Đổi vai và kết thúc | Login lại PM kiểm nhóm/task vừa lưu; login Giám đốc kiểm thông tin dự án. Đăng xuất, dùng Back rồi reload. | Dữ liệu còn trong cùng lượt chạy nhưng quyền theo vai/trách nhiệm; logout/Back không mở lại dữ liệu phiên trước. |
+
+Ví dụ phụ nếu còn thời gian: PM chỉ định **chính mình** làm PTCM trên dự án đang lập kế hoạch, rồi mở cấu trúc để thấy thao tác tạo/sửa. Tài khoản PTCM cũ mất trách nhiệm tương ứng. Việc kiêm nhiệm không cho phép tự nhận task ở dự án phụ trách; phân công chưa được triển khai trong đợt này.
+
+### Khi gặp lỗi và khi dừng
+
+- Dùng thống nhất host `127.0.0.1`, UI5174 và backend8080. Nếu báo lỗi xác nhận phiên/CSRF, kiểm lại host/port và lượt backend, về login đăng nhập lại; không mở đồng thời harness cùng cổng. Cookie dùng chung giữa các tab trên cùng host; đăng nhập vai khác làm các tab chuyển sang phiên mới.
+- Nếu đã có `DEMO-1012`, mở dự án đã tạo để tiếp tục; muốn thử tạo mới trong cùng lượt chạy thì dùng mã mới. Không bấm tạo/lưu lại khi phản hồi chưa rõ. Sau lỗi mất phản hồi, dùng nút tải lại hoặc GET danh sách/chi tiết để đối soát trước khi thao tác tiếp.
+- Muốn minh họa stale, mở cùng task trên hai tab PTCM: tab1 lưu, tab2 giữ dữ liệu cũ rồi lưu. Tab2 phải báo xung đột, không ghi đè; tải lại để xem dữ liệu mới. Không dùng fault markers trong flow báo cáo chính; cách kiểm lỗi và giới hạn xem [runbook UI dự án](../../web/README.md#datn-6869--ui-dự-án-và-cấu-trúc-server).
+- **Ctrl+C terminal `pnpm dev` sẽ dừng FE/backend và dọn DB của lượt chạy.** Khởi động lần sau có lại tài khoản/danh mục mẫu; dự án, nhóm và task vừa tạo không được phục hồi. Trước báo cáo có thể dựng môi trường sạch và làm lại flow trên; không nhầm DB local tạm với dữ liệu lưu bền qua các lượt chạy.
+
+### Phạm vi bàn giao và đầu vào ngày 17/12
+
+Đợt10/12 bàn giao tạo dự án kèm PM, chỉ định PTCM và thiết lập nhóm/task/requirements trước phân công. FR-029/038 được đánh giá theo ma trận bằng chứng thực; FR-031/032/037/039 còn Partial ở phần đầu ra cũ, vòng đời, chuyển nhóm/sửa sau phân công và execution. Không nhận toàn D04 hoặc thông báo toàn app.
+
+Đầu vào17/12 là task **PENDING_ASSIGNMENT** có tiêu chí, estimate và yêu cầu kỹ năng, cùng năng lực chính thức đã có từ MSK. Bước tiếp theo theo [delivery-plan](../ai/delivery-plan.md) là tra cứu ứng viên/phân công thủ công và PM Start sau khi có task ASSIGNED. Chưa seed ASSIGNED để trình diễn Start, chưa chốt công thức/chuẩn hóa/PerfScore hoặc mở CV/task evidence, Neon/HTTPS/deploy.
+
+### FR coverage và kết quả bàn giao DATN-70
+
+Kết quả từng tầng, lệnh thực chạy và cleanup tại [ma trận PST-DB01–12](../../scripts/authdb/README.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). Nguồn kiểm main76cee74 ngày07/12/2026; bảng dưới đánh giá AC trong môi trường đã kiểm, không tự chuyển trạng thái Jira hoặc nhận toàn D04.
+
+| FR | Mức đạt trong đợt10/12 | Phần tiếp nối |
+| --- | --- | --- |
+| FR-029 | Đủ bằng chứng AC1–2: tạo kèm PM, ngày/unique/atomic; hủy/lỗi không tạo dở, Director không tự có trách nhiệm | Thay PM là FR-030 riêng |
+| FR-038 | Đủ bằng chứng AC1–2: task/requirements atomic, PENDING_ASSIGNMENT, mức/weight1–5/mandatory, ước lượng giờ và cặp ngày tùy chọn | Không suy công thức gợi ý đã chốt |
+| FR-031 | Partial: chỉ định/thay/tự kiêm và history; guard task mở/assignment legacy | Kiểm lượt giao/đầu ra cũ thật khi nối assignment/execution |
+| FR-032 | Partial: list/info/cấu trúc/progress projection đúng quyền | Execution và vòng đời chưa nối, progress terminal còn dựa fixture/test |
+| FR-037 | Partial: nhóm và chuyển nhóm task cùng project trước phân công | Chuyển nhóm sau phân công |
+| FR-039 | Partial: sửa trước giao, guard frozen kể cả trạng thái pending bằng fixture | Adapter assignment thật, cách làm rõ sau giao O06 |
+| FR-059/060 | Regression hồ sơ/kỹ năng qua tests hiện có | Không có sự kiện thông báo dự án mới, chưa nhận toàn notifications |
+
+FR-030/033–036/040–041, tra cứu ứng viên/phân công/execution và engine chưa được nghiệm thu từ đợt này. Không tạo dữ liệu ASSIGNED giả để nhận PM Start. Lịch sử actor đã đối soát qua PG; chưa mở UI đọc audit/history riêng.
