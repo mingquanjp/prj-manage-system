@@ -2,11 +2,13 @@ import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react"
 import { Link, useLocation } from "react-router"
 import { Button } from "@/components/ui/button"
 import type { AuthSession } from "../session/auth-session"
-import { createProjectApi } from "./project-api"
+import { BackpackIcon, FileTextIcon, ListBulletIcon } from "@radix-ui/react-icons"
+import { createProjectApi, projectStatusLabels } from "./project-api"
 import { createProjectDetailResource } from "./project-resource"
 import { parseProjectLocation } from "./project-location"
 import { ServerProjectStructure } from "./ServerProjectStructure"
 import { ServerProjectOverview } from "./ServerProjectOverview"
+import "./server-projects.css"
 
 export function ServerProjectWorkspace({
   session,
@@ -140,26 +142,31 @@ function ProjectWorkspaceContent({
   params.set("view", "structure")
   const structure = `/projects/${projectId}?${params}`
   return (
-    <section className="min-w-0 space-y-5">
-      <Link
-        to="/projects"
-        className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-      >
-        ← Danh sách dự án
+    <section className="server-project-workspace min-w-0 space-y-6">
+      <Link to="/projects" className="project-breadcrumb-link">
+        Danh sách dự án
       </Link>
       {project && (
         <>
-          <header>
-            <p className="eyebrow">DỰ ÁN · {project.project_code}</p>
-            <h1 className="mt-2 break-words text-2xl font-semibold">{project.project_name}</h1>
+          <header className="project-workspace-heading">
+            <span className="project-identity-mark project-identity-mark-large" aria-hidden="true">
+              <BackpackIcon className="size-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-xs text-muted-foreground">{project.project_code}</p>
+              <h1 className="mt-2 break-words text-2xl font-semibold">{project.project_name}</h1>
+            </div>
+            <span className="project-status" data-status={project.status}>
+              {projectStatusLabels[project.status]}
+            </span>
           </header>
-          <nav aria-label="Nội dung dự án" className="flex flex-wrap gap-2">
+          <nav aria-label="Nội dung dự án" className="project-view-tabs">
             <Link to={overview} className="filter-chip" aria-current={overviewCurrent}>
-              Thông tin dự án
+              <FileTextIcon aria-hidden="true" /> Thông tin dự án
             </Link>
             {project.permissions.read_structure && (
               <Link to={structure} className="filter-chip" aria-current={structureCurrent}>
-                Nhóm và công việc
+                <ListBulletIcon aria-hidden="true" /> Nhóm và công việc
               </Link>
             )}
           </nav>

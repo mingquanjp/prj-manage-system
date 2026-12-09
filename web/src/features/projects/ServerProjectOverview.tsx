@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
+import { PersonIcon, Pencil1Icon } from "@radix-ui/react-icons"
+import { ServerProjectProgress } from "./ServerProjectProgress"
 import { projectPriorityLabels, projectStatusLabels } from "./project-api"
 import type { ProjectDetailResource } from "./project-resource"
 
@@ -49,9 +51,6 @@ export function ServerProjectOverview({
     resource.closeAppointment()
   }
   if (!project) return null
-  let progress = "Chưa có dữ liệu"
-  if (project.progress.percent !== null)
-    progress = `${project.progress.percent}% (${project.progress.done_or_closed}/${project.progress.total_effective} công việc)`
   const locked = busy || state.saving || state.mustReload || state.phase !== "ready"
   return (
     <section aria-label="Thông tin và trách nhiệm dự án" className="space-y-5">
@@ -71,73 +70,134 @@ export function ServerProjectOverview({
           Tải lại thông tin dự án
         </Button>
       )}
-      <dl className="grid gap-5 rounded-lg border border-border bg-white p-5 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-muted-foreground">Mã dự án</dt>
-          <dd className="mt-1 font-medium">{project.project_code}</dd>
+      <div className="project-overview-grid">
+        <div className="min-w-0 space-y-5">
+          <section className="project-info-card" aria-labelledby="project-information-heading">
+            <h2 id="project-information-heading" className="project-card-title">
+              Thông tin dự án
+            </h2>
+            <dl className="project-metadata-grid">
+              <div>
+                <dt>Mã dự án</dt>
+                <dd className="font-mono">{project.project_code}</dd>
+              </div>
+              <div>
+                <dt>Trạng thái</dt>
+                <dd>
+                  <span className="project-status" data-status={project.status}>
+                    {projectStatusLabels[project.status]}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Thời gian dự kiến</dt>
+                <dd className="tabular-nums">
+                  {project.start_date} – {project.planned_end_date}
+                </dd>
+              </div>
+              <div>
+                <dt>Ngày kế hoạch gốc</dt>
+                <dd className="tabular-nums">
+                  {project.original_start_date} – {project.original_end_date}
+                </dd>
+              </div>
+              <div>
+                <dt>Mức ưu tiên</dt>
+                <dd>
+                  <span className="project-priority" data-priority={project.priority}>
+                    {projectPriorityLabels[project.priority]}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Tiến độ nghiệm thu</dt>
+                <dd>
+                  <ServerProjectProgress progress={project.progress} />
+                </dd>
+              </div>
+            </dl>
+          </section>
+          {(project.description || project.note) && (
+            <section
+              className="project-info-card project-description-card"
+              aria-label="Nội dung dự án"
+            >
+              {project.description && (
+                <div>
+                  <h2 className="section-title">Mô tả dự án</h2>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">
+                    {project.description}
+                  </p>
+                </div>
+              )}
+              {project.note && (
+                <div>
+                  <h2 className="section-title">Ghi chú</h2>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">
+                    {project.note}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
         </div>
-        <div>
-          <dt className="text-muted-foreground">Trạng thái</dt>
-          <dd className="mt-1">{projectStatusLabels[project.status]}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Quản lý dự án (PM)</dt>
-          <dd className="mt-1">
-            {project.pm.employee_code} · {project.pm.fullname}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Phụ trách chuyên môn (PTCM)</dt>
-          <dd className="mt-1">{beforeLabel}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Thời gian dự kiến</dt>
-          <dd className="mt-1 tabular-nums">
-            {project.start_date} → {project.planned_end_date}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Ngày kế hoạch gốc</dt>
-          <dd className="mt-1 tabular-nums">
-            {project.original_start_date} → {project.original_end_date}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Mức ưu tiên</dt>
-          <dd className="mt-1">{projectPriorityLabels[project.priority]}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Tiến độ nghiệm thu</dt>
-          <dd className="mt-1">{progress}</dd>
-        </div>
-      </dl>
-      {project.description && (
-        <div>
-          <h2 className="section-title">Mô tả dự án</h2>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">
-            {project.description}
-          </p>
-        </div>
-      )}
-      {project.note && (
-        <div>
-          <h2 className="section-title">Ghi chú</h2>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{project.note}</p>
-        </div>
-      )}
-      {project.permissions.appoint_technical_lead && (
-        <Button
-          variant="outline"
-          disabled={locked}
-          onClick={() => {
-            returnFocus.current = document.activeElement as HTMLElement
-            setDiscard(false)
-            void resource.openAppointment()
-          }}
+        <section
+          className="project-info-card self-start"
+          aria-labelledby="project-responsibilities-heading"
         >
-          Chỉ định / thay PTCM
-        </Button>
-      )}
+          <h2 id="project-responsibilities-heading" className="project-card-title">
+            Trách nhiệm dự án
+          </h2>
+          <dl className="project-responsibilities">
+            <div>
+              <dt>Quản lý dự án (PM)</dt>
+              <dd className="flex items-start gap-3">
+                <span className="project-person-mark" aria-hidden="true">
+                  <PersonIcon />
+                </span>
+                <span>
+                  {project.pm.fullname}
+                  <span className="mt-1 block font-mono text-xs text-muted-foreground">
+                    {project.pm.employee_code}
+                  </span>
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Phụ trách chuyên môn (PTCM)</dt>
+              <dd className="flex items-start gap-3">
+                <span className="project-person-mark" aria-hidden="true">
+                  <PersonIcon />
+                </span>
+                {project.technical_lead && (
+                  <span>
+                    {project.technical_lead.fullname}
+                    <span className="mt-1 block font-mono text-xs text-muted-foreground">
+                      {project.technical_lead.employee_code}
+                    </span>
+                  </span>
+                )}
+                {!project.technical_lead && <span>{beforeLabel}</span>}
+              </dd>
+            </div>
+          </dl>
+          <div className="project-responsibility-action">
+            {project.permissions.appoint_technical_lead && (
+              <Button
+                variant="outline"
+                disabled={locked}
+                onClick={() => {
+                  returnFocus.current = document.activeElement as HTMLElement
+                  setDiscard(false)
+                  void resource.openAppointment()
+                }}
+              >
+                <Pencil1Icon aria-hidden="true" /> Chỉ định / thay PTCM
+              </Button>
+            )}
+          </div>
+        </section>
+      </div>
       {!project.permissions.read_structure && (
         <p className="text-sm text-muted-foreground">
           Bạn được xem thông tin dự án. Cấu trúc công việc dành cho PM và PTCM hiện hành.
@@ -162,7 +222,7 @@ export function ServerProjectOverview({
           }}
         >
           <form
-            className="space-y-4"
+            className="project-appointment-form space-y-4"
             onSubmit={(event) => {
               event.preventDefault()
               void resource.saveAppointment()
@@ -176,7 +236,7 @@ export function ServerProjectOverview({
               <select
                 id="project-technical-lead"
                 autoFocus
-                className="mt-2 w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
+                className="field mt-2 w-full"
                 value={editor.candidate}
                 disabled={locked || state.candidatePhase !== "ready"}
                 onChange={(event) => resource.editAppointment(event.target.value)}

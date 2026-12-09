@@ -82,11 +82,11 @@ export function ServerStructureEditor({
         title={title}
         onCloseAutoFocus={onCloseAutoFocus}
         description="Lưu dữ liệu hành chính và yêu cầu kỹ năng trước phân công. Hủy biểu mẫu không lưu thay đổi."
-        wide
+        wide={editor.kind === "task"}
       >
         <form
           ref={formRef}
-          className="space-y-5"
+          className="server-structure-form space-y-5"
           onSubmit={(event) => {
             event.preventDefault()
             if (locked) return
@@ -121,7 +121,7 @@ export function ServerStructureEditor({
                 <span className="field-label">Tên nhóm *</span>
                 <input
                   name="group_name"
-                  className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                  className="project-form-control mt-2 w-full"
                   value={editor.name}
                   onChange={(event) => resource.editGroup(event.target.value, editor.description)}
                   aria-invalid={!!errors.group_name}
@@ -135,7 +135,7 @@ export function ServerStructureEditor({
                 <textarea
                   name="group_description"
                   rows={4}
-                  className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                  className="project-form-control mt-2 w-full"
                   value={editor.description}
                   onChange={(event) => resource.editGroup(editor.name, event.target.value)}
                   aria-invalid={!!errors.group_description}
@@ -151,12 +151,13 @@ export function ServerStructureEditor({
           )}
           {editor.kind === "task" && (
             <fieldset disabled={locked} className="space-y-5">
+              <h3 className="project-editor-section-title">Thông tin công việc</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className="field-label">Nhóm công việc *</span>
                   <select
                     name="task_group_id"
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                    className="project-form-control mt-2 w-full"
                     value={editor.draft.task_group_id || ""}
                     onChange={(event) =>
                       resource.editTask({ task_group_id: Number(event.target.value) })
@@ -177,7 +178,7 @@ export function ServerStructureEditor({
                   <span className="field-label">Mức ưu tiên *</span>
                   <select
                     name="priority"
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                    className="project-form-control mt-2 w-full"
                     value={editor.draft.priority}
                     onChange={(event) => resource.editTask({ priority: event.target.value })}
                   >
@@ -192,7 +193,7 @@ export function ServerStructureEditor({
                   <span className="field-label">Mã công việc *</span>
                   <input
                     name="task_code"
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                    className="project-form-control mt-2 w-full"
                     value={editor.draft.task_code}
                     onChange={(event) => resource.editTask({ task_code: event.target.value })}
                   />
@@ -207,7 +208,7 @@ export function ServerStructureEditor({
                   <span className="field-label">Tên công việc *</span>
                   <input
                     name="task_name"
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                    className="project-form-control mt-2 w-full"
                     value={editor.draft.task_name}
                     onChange={(event) => resource.editTask({ task_name: event.target.value })}
                   />
@@ -217,12 +218,15 @@ export function ServerStructureEditor({
                   )}
                 </label>
               </div>
+              <h3 className="project-editor-section-title project-editor-divider">
+                Nội dung và nghiệm thu
+              </h3>
               <label className="block">
                 <span className="field-label">Nội dung và đầu ra *</span>
                 <textarea
                   name="description"
                   rows={4}
-                  className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                  className="project-form-control mt-2 w-full"
                   value={editor.draft.description}
                   onChange={(event) => resource.editTask({ description: event.target.value })}
                 />
@@ -238,7 +242,7 @@ export function ServerStructureEditor({
                 <textarea
                   name="acceptance_criteria"
                   rows={4}
-                  className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                  className="project-form-control mt-2 w-full"
                   value={editor.draft.acceptance_criteria}
                   onChange={(event) =>
                     resource.editTask({ acceptance_criteria: event.target.value })
@@ -251,12 +255,15 @@ export function ServerStructureEditor({
                   <p className="mt-1 text-sm text-destructive">{errors.acceptance_criteria}</p>
                 )}
               </label>
+              <h3 className="project-editor-section-title project-editor-divider">
+                Ước lượng và thời gian
+              </h3>
               <label className="block sm:max-w-xs">
                 <span className="field-label">Giờ ước lượng *</span>
                 <input
                   name="estimate_hours"
                   inputMode="decimal"
-                  className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                  className="project-form-control mt-2 w-full"
                   value={editor.draft.estimate_hours}
                   onChange={(event) => resource.editTask({ estimate_hours: event.target.value })}
                 />
@@ -273,7 +280,7 @@ export function ServerStructureEditor({
                   <input
                     type="date"
                     name="dates"
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                    className="project-form-control mt-2 w-full"
                     readOnly={!!editor.before}
                     value={editor.draft.planned_start_date}
                     onChange={(event) =>
@@ -285,7 +292,7 @@ export function ServerStructureEditor({
                   <span className="field-label">Ngày kết thúc dự kiến</span>
                   <input
                     type="date"
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                    className="project-form-control mt-2 w-full"
                     readOnly={!!editor.before}
                     value={editor.draft.planned_end_date}
                     onChange={(event) =>
@@ -305,10 +312,7 @@ export function ServerStructureEditor({
                 </p>
               )}
               {errors.dates && <p className="text-sm text-destructive">{errors.dates}</p>}
-              <section
-                className="space-y-3 rounded-lg border border-border p-4"
-                aria-label="Yêu cầu kỹ năng"
-              >
+              <section className="task-requirements-editor space-y-4" aria-label="Yêu cầu kỹ năng">
                 <h3 className="section-title">Yêu cầu kỹ năng *</h3>
                 <p className="text-xs leading-5 text-muted-foreground">
                   Chọn 1–50 kỹ năng khác nhau. Trọng số 1–5 thể hiện mức quan trọng của từng kỹ
@@ -318,7 +322,7 @@ export function ServerStructureEditor({
                   <span className="field-label">Thêm kỹ năng</span>
                   <select
                     name="requirements"
-                    className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+                    className="project-form-control mt-2 w-full"
                     value=""
                     disabled={locked || editor.draft.requirements.length >= 50}
                     onChange={(event) => {
@@ -372,7 +376,7 @@ export function ServerStructureEditor({
                     })
                   }
                   return (
-                    <div key={row.skill_id} className="space-y-3 border-t border-border pt-3">
+                    <div key={row.skill_id} className="task-requirement-row space-y-3">
                       <div className="flex items-center justify-between gap-3">
                         <strong className="text-sm font-medium">{name}</strong>
                         <Button
@@ -392,11 +396,11 @@ export function ServerStructureEditor({
                         </Button>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <label className="block text-xs">
+                        <label className="block text-sm">
                           Mức yêu cầu
                           <select
                             aria-label={`Mức yêu cầu ${name}`}
-                            className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-1 w-full"
+                            className="project-form-control mt-1 w-full"
                             value={row.required_level}
                             onChange={(event) =>
                               update({
@@ -411,11 +415,11 @@ export function ServerStructureEditor({
                             ))}
                           </select>
                         </label>
-                        <label className="block text-xs">
+                        <label className="block text-sm">
                           Trọng số
                           <select
                             aria-label={`Trọng số ${name}`}
-                            className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-1 w-full"
+                            className="project-form-control mt-1 w-full"
                             value={row.weight}
                             onChange={(event) => update({ weight: Number(event.target.value) })}
                           >
@@ -449,7 +453,7 @@ export function ServerStructureEditor({
               {state.editorMessage}
             </p>
           )}
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="project-form-actions flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" disabled={state.saving} onClick={close}>
               Đóng
             </Button>

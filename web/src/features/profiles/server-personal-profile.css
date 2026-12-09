@@ -1,0 +1,114 @@
+.server-personal-profile {
+  max-width: 960px;
+}
+.server-personal-profile #profile-heading:focus-visible {
+  outline: none;
+  box-shadow: -3px 0 0 var(--primary);
+  padding-inline-start: 10px;
+  margin-inline-start: -10px;
+}
+.server-personal-profile .profile-information {
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.server-personal-profile .profile-information-header {
+  padding: 20px 24px;
+  margin-bottom: 0;
+}
+.server-personal-profile .profile-information-identity {
+  gap: 14px;
+}
+.server-personal-profile .profile-information-columns {
+  padding: 24px;
+  gap: 28px;
+}
+.server-personal-profile .profile-information-columns > section + section {
+  padding-left: 28px;
+}
+.server-personal-profile .profile-information-columns dl > div {
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+}
+.server-personal-profile .profile-address-notice {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: #f7f8fa;
+  color: var(--muted-foreground);
+}
+.personal-profile-history {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+.personal-profile-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.personal-profile-history-body > [role="status"],
+.personal-profile-history-body > [role="alert"],
+.personal-profile-history-body > .personal-profile-history-blocked {
+  margin: 16px 24px;
+}
+.personal-profile-history-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  line-height: 1.6;
+}
+.personal-profile-history-item + .personal-profile-history-item {
+  border-top: 1px solid var(--border);
+}
+.personal-profile-history-button {
+  padding: 18px 24px;
+}
+.personal-profile-history-button:hover {
+  background: #f8faff;
+}
+.personal-profile-history-button:focus-visible {
+  outline-offset: -3px;
+}
+.personal-profile-history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 14px 24px;
+}
+@media (max-width: 1100px) {
+  .server-personal-profile .profile-information-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .server-personal-profile .profile-information-columns > section + section {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding: 24px 0 0;
+  }
+}
+@media (max-width: 639px) {
+  .server-personal-profile .profile-information-header,
+  .server-personal-profile .profile-information-columns {
+    padding: 20px;
+  }
+  .server-personal-profile .profile-information-columns dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .personal-profile-history-header,
+  .personal-profile-history-empty {
+    padding: 16px 20px;
+  }
+  .personal-profile-history-button {
+    padding: 16px 20px;
+  }
+}

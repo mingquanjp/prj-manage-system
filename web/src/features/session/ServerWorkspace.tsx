@@ -1,5 +1,17 @@
 import { Link, Navigate, useLocation } from "react-router"
-import { ArchiveIcon, ExitIcon } from "@radix-ui/react-icons"
+import {
+  ArchiveIcon,
+  ExitIcon,
+  PersonIcon,
+  BackpackIcon,
+  ReaderIcon,
+  FileTextIcon,
+  LayersIcon,
+  CheckCircledIcon,
+  GearIcon,
+  IdCardIcon,
+  HamburgerMenuIcon,
+} from "@radix-ui/react-icons"
 import { Button } from "@/components/ui/button"
 import type { Principal } from "./auth-api"
 import type { AuthSession } from "./auth-session"
@@ -39,6 +51,7 @@ export function ServerWorkspace({
   message: string
 }) {
   const location = useLocation()
+  const [navigationOpen, setNavigationOpen] = useState(false)
   const [projectDirty, setProjectDirty] = useState(false)
   const [notificationVersion, setNotificationVersion] = useState(0)
   const refreshNotifications = () => setNotificationVersion((version) => version + 1)
@@ -224,10 +237,12 @@ export function ServerWorkspace({
   }
   return (
     <div
-      className="min-h-dvh bg-background text-foreground"
+      className="server-workspace min-h-dvh bg-background text-foreground"
       onClickCapture={(event) => {
         if (!projectDirty || !(event.target instanceof Element)) return
         const link = event.target.closest("a[href]")
+        // Liên kết bỏ qua điều hướng chỉ chuyển focus, không rời bản nháp.
+        if (link?.getAttribute("href") === "#server-main") return
         if (!(link instanceof HTMLAnchorElement) || link.href === window.location.href) return
         if (!window.confirm("Bỏ các thay đổi chưa lưu để chuyển màn?")) {
           event.preventDefault()
@@ -235,23 +250,49 @@ export function ServerWorkspace({
         }
       }}
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-5 py-4">
-        <Link to={home} className="flex items-center gap-3 font-semibold">
-          <ArchiveIcon className="size-5" />
-          TaskAssign
-        </Link>
-        <div className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
+      <a
+        className="server-skip-link"
+        href="#server-main"
+        onClick={(event) => {
+          event.preventDefault()
+          document.getElementById("server-main")?.focus()
+        }}
+      >
+        Đến nội dung chính
+      </a>
+      <header className="server-topbar">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="server-menu-toggle"
+            aria-label="Mở hoặc thu gọn điều hướng"
+            aria-expanded={navigationOpen}
+            aria-controls="server-navigation"
+            onClick={() => setNavigationOpen(!navigationOpen)}
+          >
+            <HamburgerMenuIcon className="size-5" />
+          </button>
+          <Link to={home} className="server-brand">
+            <span className="server-brand-mark">
+              <ArchiveIcon className="size-5" />
+            </span>
+            TaskAssign
+          </Link>
+        </div>
+        <div className="server-session-controls">
           <ServerNotificationMenu
             principal={principal}
             session={session}
             busy={busy}
             refreshVersion={notificationVersion}
           />
-          <span className="min-w-0 break-words">
-            {principal.fullname} · {principal.employee_code}
-          </span>
+          <div className="server-session-person">
+            <span className="font-medium">{principal.fullname}</span>
+            <span className="text-xs text-muted-foreground">{principal.employee_code}</span>
+          </div>
           <Button
-            variant="outline"
+            variant="ghost"
+            size="sm"
             disabled={busy}
             onClick={() => {
               if (projectDirty && !window.confirm("Bỏ các thay đổi chưa lưu và đăng xuất?")) return
@@ -259,84 +300,107 @@ export function ServerWorkspace({
             }}
           >
             <ExitIcon />
-            {busy ? "Đang kiểm tra…" : "Đăng xuất"}
+            <span className="sr-only sm:not-sr-only">{busy ? "Đang kiểm tra…" : "Đăng xuất"}</span>
           </Button>
         </div>
       </header>
-      <div className="mx-auto grid max-w-7xl gap-6 p-5 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8 md:p-8">
-        <nav
-          aria-label="Điều hướng máy chủ"
-          className="flex flex-wrap gap-2 self-start md:flex-col"
-        >
-          <Link
-            className={`filter-chip ${profilePage ? "filter-active" : ""}`}
-            aria-current={profilePage ? "page" : undefined}
-            to="/profile"
+      <div className="server-layout">
+        <aside className="server-sidebar" data-open={navigationOpen}>
+          <nav
+            id="server-navigation"
+            aria-label="Điều hướng máy chủ"
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest("a")) {
+                setNavigationOpen(false)
+                document.getElementById("server-main")?.focus()
+              }
+            }}
           >
-            Hồ sơ của tôi
-          </Link>
-          <Link to="/projects" className={projectsClass} aria-current={projectsCurrent}>
-            Dự án
-          </Link>
-          <Link to="/skills" className={personalSkillsClass} aria-current={personalSkillsCurrent}>
-            Kỹ năng của tôi
-          </Link>
-          {canReviewServerProfiles(principal) && (
+            <p className="server-nav-label">Không gian làm việc</p>
             <Link
-              to="/personnel/employees"
-              aria-current={personnelPage ? "page" : undefined}
-              className={`filter-chip ${personnelPage ? "filter-active" : ""}`}
+              className={`filter-chip ${profilePage ? "filter-active" : ""}`}
+              aria-current={profilePage ? "page" : undefined}
+              to="/profile"
             >
-              Hồ sơ nhân sự
+              <PersonIcon aria-hidden="true" />
+              Hồ sơ của tôi
             </Link>
-          )}
-          {canReviewServerProfiles(principal) && (
-            <Link
-              to="/personnel/profile-requests"
-              aria-current={reviewsPage ? "page" : undefined}
-              className={`filter-chip ${reviewsPage ? "filter-active" : ""}`}
-            >
-              Đề nghị hồ sơ
+            <Link to="/projects" className={projectsClass} aria-current={projectsCurrent}>
+              <BackpackIcon aria-hidden="true" />
+              Dự án
             </Link>
-          )}
-          {canManageCatalogs(principal) && (
-            <Link
-              className={`filter-chip ${kind ? "filter-active" : ""}`}
-              aria-current={kind ? "page" : undefined}
-              to="/organization/departments"
-            >
-              Danh mục tổ chức
+            <Link to="/skills" className={personalSkillsClass} aria-current={personalSkillsCurrent}>
+              <ReaderIcon aria-hidden="true" />
+              Kỹ năng của tôi
             </Link>
-          )}
-          {canReviewServerSkills(principal) && (
-            <Link
-              to="/skill-reviews"
-              className={skillReviewsMenuClass}
-              aria-current={skillReviewsMenuCurrent}
-            >
-              Xét duyệt kỹ năng
-            </Link>
-          )}
-          {canManageSkillCatalogs(principal) && (
-            <Link
-              className={skillMenuClass}
-              aria-current={skillMenuCurrent}
-              to="/skill-catalogs/skills"
-            >
-              Danh mục kỹ năng
-            </Link>
-          )}
-          {canManageAccounts(principal) && (
-            <Link
-              className={`filter-chip ${accountsPage ? "filter-active" : ""}`}
-              aria-current={accountsPage ? "page" : undefined}
-              to="/accounts"
-            >
-              Tài khoản
-            </Link>
-          )}
-        </nav>
-        <main className="min-w-0">
+            {(canReviewServerProfiles(principal) ||
+              canManageCatalogs(principal) ||
+              canReviewServerSkills(principal) ||
+              canManageSkillCatalogs(principal) ||
+              canManageAccounts(principal)) && <p className="server-nav-label mt-6">Quản lý</p>}
+            {canReviewServerProfiles(principal) && (
+              <Link
+                to="/personnel/employees"
+                aria-current={personnelPage ? "page" : undefined}
+                className={`filter-chip ${personnelPage ? "filter-active" : ""}`}
+              >
+                <IdCardIcon aria-hidden="true" />
+                Hồ sơ nhân sự
+              </Link>
+            )}
+            {canReviewServerProfiles(principal) && (
+              <Link
+                to="/personnel/profile-requests"
+                aria-current={reviewsPage ? "page" : undefined}
+                className={`filter-chip ${reviewsPage ? "filter-active" : ""}`}
+              >
+                <FileTextIcon aria-hidden="true" />
+                Đề nghị hồ sơ
+              </Link>
+            )}
+            {canManageCatalogs(principal) && (
+              <Link
+                className={`filter-chip ${kind ? "filter-active" : ""}`}
+                aria-current={kind ? "page" : undefined}
+                to="/organization/departments"
+              >
+                <LayersIcon aria-hidden="true" />
+                Danh mục tổ chức
+              </Link>
+            )}
+            {canReviewServerSkills(principal) && (
+              <Link
+                to="/skill-reviews"
+                className={skillReviewsMenuClass}
+                aria-current={skillReviewsMenuCurrent}
+              >
+                <CheckCircledIcon aria-hidden="true" />
+                Xét duyệt kỹ năng
+              </Link>
+            )}
+            {canManageSkillCatalogs(principal) && (
+              <Link
+                className={skillMenuClass}
+                aria-current={skillMenuCurrent}
+                to="/skill-catalogs/skills"
+              >
+                <LayersIcon aria-hidden="true" />
+                Danh mục kỹ năng
+              </Link>
+            )}
+            {canManageAccounts(principal) && (
+              <Link
+                className={`filter-chip ${accountsPage ? "filter-active" : ""}`}
+                aria-current={accountsPage ? "page" : undefined}
+                to="/accounts"
+              >
+                <GearIcon aria-hidden="true" />
+                Tài khoản
+              </Link>
+            )}
+          </nav>
+        </aside>
+        <main id="server-main" tabIndex={-1} className="server-main min-w-0">
           {message && (
             <p role="alert" className="mb-4 rounded-lg bg-accent p-3 text-sm">
               {message}
