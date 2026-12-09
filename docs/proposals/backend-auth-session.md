@@ -1,5 +1,7 @@
 # Proposal — Đăng nhập và phiên truy cập backend
 
+> **Vai trò tài liệu:** thiết kế auth và ghi nhận ở mốc 12/11/2026. Các câu về phần chưa triển khai mô tả mốc đó. Cách chạy và kết quả tiếp nối xem [runbook auth](../api/auth-runbook.md); nguồn theo miền xem [bản đồ tài liệu](../README.md).
+
 Ngày lập: **05/11/2026** · Thiết kế hiện hành: **12/11/2026**.
 
 Tài liệu trình bày mục tiêu, cách hoạt động, dữ liệu và kế hoạch của feature auth. **Backend đã tích hợp đủ năm API và kiểm thử với PostgreSQL test tại DATN-18; FE nối API, browser/proxy và bàn giao xuyên FE–backend còn ở các ticket tiếp theo.** Không đồng nghĩa đã triển khai lên Neon hoặc hoàn thành quản trị tài khoản.

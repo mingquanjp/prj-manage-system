@@ -1,6 +1,6 @@
 # Bổ sung nghiệp vụ — Nguồn nhân lực chung và lịch sử tham gia dự án
 
-> **Mốc tài liệu trước rà soát 15/10/2026.** Nội dung không bị thay thế vẫn giữ; quyết định mới ưu tiên [phần hiện hành và Bàn giao](design/database-review-decisions-2026-10-14.md). Thiết kế hiện tại đọc [bản hợp nhất 32 bảng](design/database-proposal-2026-10-14.md) và dictionary 5A/5B. Các mô tả PM duyệt/ghi thay, assignment_events, JWT/refresh, version và số bảng cũ dưới đây không được dùng khôi phục quyết định đã bỏ. Giữ nội dung theo mốc lịch sử, không coi là kết quả kiểm thử schema mới.
+> **Mốc tài liệu trước rà soát 15/10/2026.** Nội dung không bị thay thế vẫn giữ; quyết định mới ưu tiên [phần hiện hành và Bàn giao](design/database-review-decisions-2026-10-14.md). Thiết kế hiện tại đọc [bản hợp nhất](design/database-proposal-2026-10-14.md) và dictionary 5A/5B. Các mô tả PM duyệt/ghi thay, assignment_events, JWT/refresh, version và số bảng cũ dưới đây không được dùng khôi phục quyết định đã bỏ. Giữ nội dung theo mốc lịch sử, không coi là kết quả kiểm thử schema mới.
 
 Ngày 2026-10-13. Đã được người dùng đồng ý triển khai đồng bộ tài liệu. Bổ sung cho [baseline 2026-10-12](business-baseline-2026-10-12.md); chỉ thay phần phạm vi ứng viên và cách ghi nhận tham gia tương ứng. Không xác nhận code, migration, DB thật hoặc sơ đồ Astah đã được cập nhật.
 
@@ -38,6 +38,6 @@ Mốc lần đầu được giao = MIN(thời điểm giao đã commit), không 
 
 Thiết kế đích bỏ lưu riêng `project_members` nếu trách nhiệm duy nhất là lịch sử người được giao việc: dùng truy vấn/view thường từ assignments và tasks. Không thêm bảng thành viên, workload, số dự án hoặc giữ chỗ. Giữ assignments/events và các lịch sử gốc.
 
-Migration 000001 vẫn có `project_members`, `joined_at`, `join_source` và chưa được sửa. Trước migration chuyển đổi phải kiểm kê dữ liệu thật, membership không có assignment, nguồn MANUAL và chênh mốc thời gian; bảo toàn dữ liệu độc lập hợp lệ, không tạo assignment giả hoặc xóa để ép khớp thiết kế. Xem [quyết định dữ liệu](design/database-step4c-shared-pool-2026-10-13.md).
+Migration 000001 vẫn có `project_members`, `joined_at`, `join_source` và chưa được sửa. Trước migration chuyển đổi phải kiểm kê dữ liệu thật, membership không có assignment, nguồn MANUAL và chênh mốc thời gian; bảo toàn dữ liệu độc lập hợp lệ, không tạo assignment giả hoặc xóa để ép khớp thiết kế. Xem quyết định dữ liệu (`database-step4c-shared-pool-2026-10-13.md`, nguồn lịch sử không có trong bộ Git).
 
 UC phân công thủ công/theo gợi ý, tra cứu độc lập và activity giữ actor/luồng hiện hành. Đặc tả ghi rõ nguồn toàn công ty, không thêm UC quản lý đội. Không cần vẽ mỗi chỉ số hiển thị thành UC riêng. Bản Astah/ảnh/báo cáo gốc chưa được chỉnh trong vòng này.

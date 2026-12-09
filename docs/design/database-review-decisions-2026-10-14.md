@@ -1,5 +1,7 @@
 # Ghi nhận quyết định rà soát database theo từng nhóm
 
+> Tài liệu thiết kế/quyết định có mốc lịch sử; không phải inventory schema đang chạy. Nguồn dùng tiếp và bằng chứng theo feature xem [bản đồ tài liệu](../README.md).
+
 ## Chốt tiếp nối 05/12/2026 — yêu cầu kỹ năng của task
 
 Quân xác nhận weight do PTCM nhập là số nguyên 1–5; công thức, chuẩn hóa và PerfScore vẫn mở. [Proposal PST](../proposals/backend-project-setup.md) và [SQL plan](../proposals/backend-project-setup-sql-plan.md) giữ thiết kế triển khai SMALLINT/CHECK 1..5 và guard dữ liệu legacy. Chốt này thay phần “miền weight còn mở” trong các ghi nhận cũ, không cho phép round/clamp dữ liệu hoặc xác nhận migration đã chạy.
@@ -35,7 +37,7 @@ Người dùng đã đồng ý thay cấp bậc nhập tự do bằng danh mục
 
 Ghi nhận các thay đổi và nội dung giữ nguyên trong quá trình cùng người dùng phân tích database. Hoàn tất trao đổi các nhóm rồi mới cập nhật đồng bộ tài liệu nghiệp vụ, thiết kế và DBML.
 
-File này là sổ quyết định, không phải dictionary hay migration. Đợt đồng bộ tài liệu ngày 15/10 đã cập nhật dictionary 11+21 bảng, DBML và workflow theo quyết định hiện hành, gồm result_log_id được người dùng đồng ý. Xem [review đồng bộ](../reviews/database-sync-review-2026-10-15.md) về kiểm tra và giới hạn; chưa thay DB/mã nguồn. Các câu “chưa cập nhật” trong ghi chép trước đợt đồng bộ phản ánh trạng thái lúc trao đổi, không phải trạng thái bàn giao mới.
+File này là sổ quyết định, không phải dictionary hay migration. Đợt đồng bộ tài liệu ngày 15/10 đã cập nhật dictionary 11+21 bảng, DBML và workflow theo quyết định hiện hành, gồm result_log_id được người dùng đồng ý. Xem review đồng bộ (`database-sync-review-2026-10-15.md`, nguồn lịch sử không có trong bộ Git) về kiểm tra và giới hạn; chưa thay DB/mã nguồn. Các câu “chưa cập nhật” trong ghi chép trước đợt đồng bộ phản ánh trạng thái lúc trao đổi, không phải trạng thái bàn giao mới.
 
 Trạng thái ghi nhận:
 
@@ -705,7 +707,7 @@ Chờ người dùng đánh giá các trường, thời hạn/retention, phạm 
 
 ### Kết quả nghiên cứu tiếp nhóm 7 — chờ chốt phương án
 
-Người dùng **đã đồng ý giữ auth_sessions và notifications**, yêu cầu nghiên cứu sâu refresh_tokens/idempotency_records/audit_events. Đã nghiên cứu và lưu [bản phân tích nguồn, so sánh và phương án](database-group7-research-2026-10-15.md).
+Người dùng **đã đồng ý giữ auth_sessions và notifications**, yêu cầu nghiên cứu sâu refresh_tokens/idempotency_records/audit_events. Đã nghiên cứu và lưu bản phân tích nguồn, so sánh và phương án (`database-group7-research-2026-10-15.md`, nguồn lịch sử không có trong bộ Git).
 
 - Refresh API không đồng nghĩa bắt buộc bảng token; nếu giữ JWT + refresh rotation thì vẫn cần trạng thái phục vụ rotation/reuse. Phương án mới đề xuất cho web cùng backend: server-side session/cookie secret, bỏ access JWT/refresh endpoint và refresh_tokens, thêm token_hash vào auth_sessions (6 trường dự kiến). Đây là thay đổi chiến lược auth cũ, **chưa được người dùng chốt**.
 - Idempotency: có thể dùng client request ID trên bảng đích nhưng phải kiểm tra payload/phạm vi và dữ liệu entity đã sửa; không chỉ disable nút hoặc unique nội dung log. Đề xuất giữ bảng chung cho mutation dễ tạo trùng, không áp dụng mọi API; TTL/retention chưa tự chọn.

@@ -1,11 +1,11 @@
 # Gợi ý nhân sự bằng luật và công thức — UC003.1
 
-**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là thiết kế DB, chưa triển khai DDL/migration hoặc backend nghiệp vụ; tiến độ frontend mô phỏng xem [sổ công việc](../../web/README.md#sổ-công-việc).
+**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là đặc tả và thiết kế đích, không phải bảng tiến độ. Phạm vi đã triển khai và bằng chứng kiểm thử xem [bản đồ tài liệu](../../docs/README.md); contract từng đợt ưu tiên mô tả API/schema tương ứng.
 
 
 > Baseline nghiệp vụ hiện hành: [2026-10-12](../../docs/business-baseline-2026-10-12.md), PTCM phân công và nghiệm thu, không nhận task trong dự án phụ trách; tra cứu giới hạn dữ liệu nghề nghiệp. Phần kỹ thuật V2 chưa đồng bộ không được ghi đè quyết định mới; công thức và quy tắc không bị thay thế giữ nguyên.
 
-Thiết kế đích phát triển từ [V2 lịch sử](../../docs/reviews/system-design-baseline-v2.md); quyền/điều kiện theo baseline 2026-10-12 ở trên. Không bắt buộc ML. Thiết kế assignment_type dùng RECOMMENDED/MANUAL theo quyết định ngày 2026-09-14; tên file giữ nguyên, mã AI trong implementation cũ chưa được chuyển đổi.
+Thiết kế đích phát triển từ `V2` lịch sử (không có trong bộ nguồn Git); quyền/điều kiện theo baseline 2026-10-12 ở trên. Không bắt buộc ML. Thiết kế assignment_type dùng RECOMMENDED/MANUAL theo quyết định ngày 2026-09-14; tên file giữ nguyên, mã AI trong implementation cũ chưa được chuyển đổi.
 Đây là mô hình chấm điểm heuristic giải thích được, chưa được chứng minh tối ưu.
 Engine `internal/matching` thuần dữ liệu, không HTTP/DB.
 
@@ -116,4 +116,4 @@ Run bỏ dở/chạy lại không tính là từ chối; báo riêng run rỗng.
 
 ## Contract lưu trữ sau rà soát 15/10
 
-Hai bảng run/items giữ cấu trúc đã chốt; run.schema_version định nghĩa params/input_snapshot/result_metadata/score_details. Không spec_version hoặc official skill.version/is_effective. Khi confirm, so giá trị đặc tả (description gồm đầu ra, criteria, estimate, ngày theo scope kiểm tra), tập requirements chuẩn hóa theo skill_id và kỹ năng liên quan (kể cả vắng mặt) dưới khóa; thay đổi thì chạy lại hoặc chuyển manual theo quy tắc. Không dùng updated_at thay kiểm tra. Công thức thử nghiệm ở mục 2 không phải công thức cuối hoặc quyết định áp CHECK weight 1–5.
+Hai bảng run/items giữ cấu trúc đã chốt; run.schema_version định nghĩa params/input_snapshot/result_metadata/score_details. Không spec_version hoặc official skill.version/is_effective. Khi confirm, so giá trị đặc tả (description gồm đầu ra, criteria, estimate, ngày theo scope kiểm tra), tập requirements chuẩn hóa theo skill_id và kỹ năng liên quan (kể cả vắng mặt) dưới khóa; thay đổi thì chạy lại hoặc chuyển manual theo quy tắc. Không dùng updated_at thay kiểm tra. Công thức thử nghiệm ở mục 2 chưa phải công thức cuối. Riêng trọng số requirement do PTCM nhập đã chốt là số nguyên 1–5 ngày 05/12/2026; CHECK và guard dữ liệu legacy theo [SQL PST](../../docs/proposals/backend-project-setup-sql-plan.md), không tự chốt cách chuẩn hóa điểm.

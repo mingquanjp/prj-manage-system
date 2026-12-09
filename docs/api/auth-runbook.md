@@ -2,42 +2,27 @@
 
 Demo dự án ngày10/12/2026: xem [phần12](#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026).
 
-Demo kỹ năng ngày03/12/2026: xem [phần11](#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026). Phần1–10 giữ hướng dẫn/bằng chứng các đợt trước; không dùng fixture hoặc migration head lịch sử làm cấu hình MSK hiện hành.
+Demo kỹ năng ngày03/12/2026: xem [phần11](#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026). Phần1–3/5 giữ hướng dẫn chung; phần4/6–10 giữ bằng chứng các đợt trước; không dùng fixture hoặc migration head lịch sử làm cấu hình MSK hiện hành.
 
-Điểm vào để chạy, demo và đối chiếu bằng chứng auth/OAP/PCA. Thiết kế tại [proposal auth](../proposals/backend-auth-session.md), [proposal OAP](../proposals/backend-organization-accounts-profile.md), [proposal PCA](../proposals/backend-profile-change-approval.md); HTTP tại các OpenAPI canonical tương ứng. Runbook không thay contract. Phần4/6 giữ bằng chứng lịch sử DATN-21; phần7 tiếp nối DATN-35; phần8 bàn giao F1–F3 PCA/DATN-46. Chưa có reset, gửi lại hoặc đổi mật khẩu tự nguyện; phạm vi hồ sơ hiện hành xem phần8, không suy từ các ghi nhận lịch sử bên dưới.
+Điểm vào để chạy, demo và đối chiếu bằng chứng auth/OAP/PCA. Thiết kế tại [proposal auth](../proposals/backend-auth-session.md), [proposal OAP](../proposals/backend-organization-accounts-profile.md), [proposal PCA](../proposals/backend-profile-change-approval.md); HTTP tại các OpenAPI canonical tương ứng. Runbook không thay contract. Phần4/6 giữ bằng chứng lịch sử DATN-21; phần7 tiếp nối DATN-35; phần8 bàn giao F1–F3 PCA/DATN-46. Chưa có reset, gửi lại hoặc đổi mật khẩu tự nguyện; phạm vi hồ sơ hiện hành xem phần8–9, không suy từ các ghi nhận lịch sử bên dưới.
 
 ## 1. Chạy hằng ngày
 
-Cần Docker Desktop đang chạy, Python3, Go theo go.mod, Node 24 và pnpm 11; phiên bản FE tại [web README](../../web/README.md#chạy-local). Cài dependency bằng `pnpm install --frozen-lockfile` tại web nếu chưa có node_modules.
-
-Từ root repo:
+Cần Docker Desktop, Python3, Go theo go.mod, Node24/pnpm11. Từ root repo:
 
 ```sh
 cd web
-export GMAIL_OAUTH_CREDENTIALS_FILE="$HOME/.config/taskassign/gmail-oauth.json"
-go run ../cmd/gmail-setup check
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-| Địa chỉ | Mục đích |
-|---|---|
-| http://127.0.0.1:5174/ | FE mode server |
-| http://127.0.0.1:8080/docs/ | Swagger trên cùng backend |
-| http://127.0.0.1:8080/api/healthz | Health công khai |
+Mở FE tại `http://127.0.0.1:5174/`, Swagger tại `http://127.0.0.1:8080/docs/`. Giữ đúng host `127.0.0.1`, không thay bằng `localhost`; Origin/cookie/CSRF vẫn được kiểm. FE và Swagger cùng host chia sẻ phiên, nên login/logout bên này có thể ảnh hưởng bên kia.
 
-Không cần mở thêm backend hoặc harness Go test. Không dùng localhost thay 127.0.0.1. FE proxy `/api` tới 8080, giữ Origin; command local chỉ cho đúng Origin 5174 và 8080, không CORS wildcard. Cookie theo host nên FE và Swagger chia sẻ phiên; logout hoặc login lại ở một bên ảnh hưởng bên còn lại, phải lấy CSRF mới sau rotation.
+Runner xác minh PostgreSQL18 local thuộc sở hữu, tạo DB `auth_dev_*`, nâng đến head của source và nạp dữ liệu tổng hợp. Không đọc `.env` thật hoặc dùng Neon. Ctrl+C dừng FE/BE và dọn đúng DB vừa tạo; chạy lại tạo fixture ban đầu, không phục hồi dữ liệu lượt trước. Cách vận hành và khắc phục tại [web README](../../web/README.md#chạy-fe-auth-thật--datn-19--auth-t18); runner test `auth_case_*` là môi trường riêng tại [runbook PG](../../scripts/authdb/README.md).
 
-Runner xác minh Docker/cluster/owner PG 18, tạo DB `auth_dev_*` riêng theo lượt chạy, nâng schema head M2 (000001–000005) và nạp ba tài khoản tổng hợp. Không đọc `.env` thật, không lấy DATABASE_URL hoặc dùng Neon. File OAuth private ngoài repo được backend đọc qua biến trên; cách cấp quyền/check tại [runbook Gmail](../../cmd/gmail-setup/README.md). Không in connection string/state/cookie/token vào báo cáo. Cấu hình server thường và loader production xem [bàn giao config](../proposals/backend-auth-session-implementation.md#632-tích-hợp-loaderstartup--datn-4--auth-t03-08112026); local runner không đại diện cấu hình deploy.
+Tài khoản/mật khẩu fixture và cách đổi vai được duy trì một chỗ ở [tài khoản demo](demo-accounts.md). HR về danh mục tổ chức, phiên thường khác về hồ sơ; menu theo quyền và trách nhiệm dự án. Phiên limited luôn qua cổng đổi mật khẩu. Chỉ xem prototype thì dừng dev và dùng `pnpm dev:demo`; lỗi server không được fallback sang demo.
 
-| Định danh local giả | Trạng thái ban đầu |
-|---|---|
-| quan1652005@gmail.com | LOCAL-001, HR, phiên thường |
-| quan1652005+limited@gmail.com | LOCAL-002, ADMIN buộc đổi, quyền hiệu lực rỗng |
-| quan1652005+admin@gmail.com | LOCAL-003, ADMIN phiên thường |
-
-Mật khẩu ban đầu local: `12345678`. Ba bản ghi trên là fixture, seed không gửi thư và mật khẩu này chỉ thuộc ứng dụng local. Tạo tài khoản qua UI dùng Gmail thật: chỉ nhập mailbox được phép. Mật khẩu mới cần ít nhất 15 code point, tối đa 72 byte UTF-8; không trim/cắt. Sau đổi, mật khẩu mới chỉ thuộc DB lượt chạy, không đưa vào tài liệu/chat. Khởi động runner mới tạo lại fixture ban đầu và mất tài khoản/danh mục vừa tạo; thư cũ còn trong Gmail không phục hồi tài khoản local.
-
-Chỉ xem prototype: dừng server bằng Ctrl+C rồi chạy `pnpm dev:demo` tại web. Hai chế độ cùng 5174, chạy từng chế độ một. Demo không phải auth; lỗi backend không được fallback sang demo. Server: HR về `/organization/departments`, phiên thường khác về `/profile`; Admin có `/accounts`, HR+Admin có cả hai menu. Admin đọc danh mục qua deep link nhưng không mutation. Limited luôn về `/change-password`; URL nghiệp vụ khác báo chưa nối, không mở workspace mẫu.
+Riêng luồng tạo tài khoản gửi thư thật: chuẩn bị hộp thư được phép và OAuth theo [runbook Gmail](../../cmd/gmail-setup/README.md), kiểm kết nối trước khi demo mail. Không ghi token, cookie, mật khẩu người dùng đã đổi hoặc URL DB vào evidence. Khi cần đổi credential qua công cụ browser, người dùng tự nhập/submit; agent chỉ kiểm kết quả.
 
 ## 2. Kịch bản demo và kiểm browser
 
@@ -45,7 +30,7 @@ Dùng dữ liệu local, không lưu HAR/payload/cookie/password vào evidence. 
 
 | Ca | Thao tác | Kết quả cần quan sát |
 |---|---|---|
-| B01 thường | Login LOCAL-001, reload, mở /projects/kho | Danh tính HR từ server; URL nghiệp vụ thông báo chưa nối, không mở mock |
+| B01 thường | Login LOCAL-001, reload, mở danh mục tổ chức | Danh tính/quyền HR và dữ liệu từ server; không mở dữ liệu mock |
 | B02 logout | Đăng xuất, Back, reload | Về login, không khôi phục phiên đã revoke; FE lấy CSRF trước POST logout |
 | B03 hạn chế | Login LOCAL-002 trước đổi; reload và mở URL nghiệp vụ | Vẫn /change-password; ADMIN cũng không vào nghiệp vụ |
 | B04 đổi | Nhập current/new/xác nhận, submit | 204 sau commit, xóa cookie/principal/CSRF/form, về login; không tự login |
@@ -69,7 +54,7 @@ go build ./...
 python3 scripts/authdb/manage.py check
 python3 scripts/authdb/manage.py run -- go test -race -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
 python3 scripts/authdb/manage.py run -- go test -tags=integration ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1
-node --test scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node --test scripts/check-project-contract.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
 node --test scripts/check-swagger.test.mjs
 node scripts/check-harness.mjs
 git diff --check
@@ -287,7 +272,7 @@ Harness hoàn tất PASS474.04s (package474.519s):3 requests của employee, t�
 | `node --test scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs scripts/check-swagger.test.mjs` | PASS49 tests; bốn file ticket yêu cầu là42 tests trong bộ này |
 | `node scripts/check-harness.mjs`; `git diff --check` | PASS kiểm kê464 nguồn và diff sau bổ sung runbook. Chưa kiểm staged/commit vì chưa được giao |
 
-Chi tiết PCA-DB01–10/12 và auth/OAP regression nối tới test thật tại [ma trận DATN-46 PG](../../scripts/authdb/README.md#datn-46--pca-t10--ma-trận-pg-và-regression). Không cộng số unit tests thành số luồng E2E.
+Chi tiết PCA-DB01–10/12 và auth/OAP regression nối tới test thật tại [ma trận DATN-46 PG](../../scripts/authdb/evidence/pca.md#datn-46--pca-t10--ma-trận-pg-và-regression). Không cộng số unit tests thành số luồng E2E.
 
 Runtime Swagger đã GET qua harness và đối chiếu nguyên operation canonical/no-store: auth5, OAP16, PCA request5, notifications2. Inventory router ghép kiểm29method/path gồm28API+health trong `TestProfileChangeHTTPCompleteInventoryAndSwagger`; đây là adapter/route test có dependency fake, phần thực thi PG ở suite/composition/browser. Ba F4 không publish; render Swagger không thay chứng minh UI/DB.
 
@@ -366,7 +351,7 @@ Công cụ in-app browser mất khả dụng khi tiếp nối (`Local browser ac
 | `pnpm check` tại `web/` | PASS229 FE/model tests (15 focused mới),15 harness tests, lint/format/typecheck/build; không skip. Bao gồm hủy catalog GET theo phiên, không replay và no-op; HTTP fake không thay browser/PG. |
 | Bốn file Node contract/harness theo ticket; `node scripts/check-harness.mjs`; `git diff --check` | PASS42 tests;481 nguồn và diff cuối đạt. Kiểm tĩnh/kiểm kê không thay runtime. |
 
-**PCA-DB11:** đã chạy lại `TestAdministrativeProfileRaceActualApprove` và `TestAdministrativeProfileRaceApproveBeforeDirect` trong `./internal/repository/postgres` của suite trên. Hai connection/barrier quan sát lock, **cả direct edit và Submit/Approve PCA adapter thật**, hai thứ tự cùng/khác trường; không writer giả/sleep ngẫu nhiên. Bằng chứng HTTP/PG email/revoke/audit/rollback từ các test DATN-47 đã được chạy lại trong suite, xem [ma trận PG](../../scripts/authdb/README.md#datn-47--pca-t11--api-hr-sửa-trực-tiếp-hồ-sơ); không đổi chúng thành ca browser đã đạt. Race login đồng thời đổi email chưa có ca trực tiếp; HTTPS/Neon/deploy/DB vật lý outage chưa kiểm.
+**PCA-DB11:** đã chạy lại `TestAdministrativeProfileRaceActualApprove` và `TestAdministrativeProfileRaceApproveBeforeDirect` trong `./internal/repository/postgres` của suite trên. Hai connection/barrier quan sát lock, **cả direct edit và Submit/Approve PCA adapter thật**, hai thứ tự cùng/khác trường; không writer giả/sleep ngẫu nhiên. Bằng chứng HTTP/PG email/revoke/audit/rollback từ các test DATN-47 đã được chạy lại trong suite, xem [ma trận PG](../../scripts/authdb/evidence/pca.md#datn-47--pca-t11--api-hr-sửa-trực-tiếp-hồ-sơ); không đổi chúng thành ca browser đã đạt. Race login đồng thời đổi email chưa có ca trực tiếp; HTTPS/Neon/deploy/DB vật lý outage chưa kiểm.
 
 | FR | Phạm vi bàn giao hiện tại |
 |---|---|
@@ -494,7 +479,7 @@ Nếu còn thời gian: mở cùng request PENDING trên hai tab, quyết địn
 
 Kết thúc backend bằng `kill -USR1 <PID-binary-test>` lấy từ log ready. Chờ đối soát/cleanup PASS, rồi Ctrl+C Vite và chạy `manage.py check` lại. Không kill9, force version hoặc DROP DB bằng tay để làm xanh guard. Nếu port đã có listener, xác minh lượt đang dùng trước khi dừng; không để Vite tự nhảy port vì Origin không còn khớp.
 
-Lỗi phiên/CSRF: kiểm đúng host/port và backend hiện hành, về login và đăng nhập lại. Nếu mất response submit/decision, tải GET lịch sử/chi tiết để đối soát; không gửi lại mù. Fault markers/signals chỉ thuộc harness, phải khôi phục trước đổi vai và dọn. Các lỗi có kiểm soát, thời điểm thực chạy và FR coverage xem [ma trận DATN-61](../../scripts/authdb/README.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng).
+Lỗi phiên/CSRF: kiểm đúng host/port và backend hiện hành, về login và đăng nhập lại. Nếu mất response submit/decision, tải GET lịch sử/chi tiết để đối soát; không gửi lại mù. Fault markers/signals chỉ thuộc harness, phải khôi phục trước đổi vai và dọn. Các lỗi có kiểm soát, thời điểm thực chạy và FR coverage xem [ma trận DATN-61](../../scripts/authdb/evidence/msk.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng).
 
 Các marker stale/version/DB/mất phản hồi dùng kỹ năng fixture C05–C09. Không dùng writer `MSK_UI_STALE` trên kỹ năng vừa tạo trong flow báo cáo: đối soát official cuối của nhóm kỹ năng tạo qua UI giả định chỉ adapter approve mới thay official, còn writer stale là phép kiểm nền độc lập.
 
@@ -504,7 +489,7 @@ Không nhận toàn D03 hoặc toàn notifications từ luồng MANUAL; không c
 
 ### Chuẩn bị và mở ứng dụng
 
-Dùng checkout chứa cả DATN-68/69. Mở Docker Desktop; cần Go theo `go.mod`, Python3, Node24 và pnpm11. Nếu chưa có dependency frontend, chạy `pnpm install --frozen-lockfile` tại `web/` một lần. Giữ cấu hình local/OAuth hiện có theo [hướng dẫn chạy hằng ngày](../../web/README.md#chạy-hằng-ngày-bằng-một-lệnh); luồng dự án không gửi thư.
+Dùng checkout chứa cả DATN-68/69. Mở Docker Desktop; cần Go theo `go.mod`, Python3, Node24 và pnpm11. Nếu chưa có dependency frontend, chạy `pnpm install --frozen-lockfile` tại `web/` một lần. Giữ cấu hình local/OAuth hiện có theo [hướng dẫn chạy hằng ngày](../../web/README.md#chạy-fe-auth-thật--datn-19--auth-t18); luồng dự án không gửi thư.
 
 Tại `web/` của checkout cần demo, chạy một lệnh:
 
@@ -550,7 +535,7 @@ Ví dụ phụ nếu còn thời gian: PM chỉ định **chính mình** làm PT
 
 - Dùng thống nhất host `127.0.0.1`, UI5174 và backend8080. Nếu báo lỗi xác nhận phiên/CSRF, kiểm lại host/port và lượt backend, về login đăng nhập lại; không mở đồng thời harness cùng cổng. Cookie dùng chung giữa các tab trên cùng host; đăng nhập vai khác làm các tab chuyển sang phiên mới.
 - Nếu đã có `DEMO-1012`, mở dự án đã tạo để tiếp tục; muốn thử tạo mới trong cùng lượt chạy thì dùng mã mới. Không bấm tạo/lưu lại khi phản hồi chưa rõ. Sau lỗi mất phản hồi, dùng nút tải lại hoặc GET danh sách/chi tiết để đối soát trước khi thao tác tiếp.
-- Muốn minh họa stale, mở cùng task trên hai tab PTCM: tab1 lưu, tab2 giữ dữ liệu cũ rồi lưu. Tab2 phải báo xung đột, không ghi đè; tải lại để xem dữ liệu mới. Không dùng fault markers trong flow báo cáo chính; cách kiểm lỗi và giới hạn xem [runbook UI dự án](../../web/README.md#datn-6869--ui-dự-án-và-cấu-trúc-server).
+- Muốn minh họa stale, mở cùng task trên hai tab PTCM: tab1 lưu, tab2 giữ dữ liệu cũ rồi lưu. Tab2 phải báo xung đột, không ghi đè; tải lại để xem dữ liệu mới. Không dùng fault markers trong flow báo cáo chính; cách kiểm lỗi và giới hạn xem [runbook UI dự án](../../web/HISTORY.md#datn-6869--ui-dự-án-và-cấu-trúc-server).
 - **Ctrl+C terminal `pnpm dev` sẽ dừng FE/backend và dọn DB của lượt chạy.** Khởi động lần sau có lại tài khoản/danh mục mẫu; dự án, nhóm và task vừa tạo không được phục hồi. Trước báo cáo có thể dựng môi trường sạch và làm lại flow trên; không nhầm DB local tạm với dữ liệu lưu bền qua các lượt chạy.
 
 ### Phạm vi bàn giao và đầu vào ngày 17/12
@@ -561,7 +546,7 @@ Ví dụ phụ nếu còn thời gian: PM chỉ định **chính mình** làm PT
 
 ### FR coverage và kết quả bàn giao DATN-70
 
-Kết quả từng tầng, lệnh thực chạy và cleanup tại [ma trận PST-DB01–12](../../scripts/authdb/README.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). Nguồn kiểm main76cee74 ngày07/12/2026; bảng dưới đánh giá AC trong môi trường đã kiểm, không tự chuyển trạng thái Jira hoặc nhận toàn D04.
+Kết quả từng tầng, lệnh thực chạy và cleanup tại [ma trận PST-DB01–12](../../scripts/authdb/evidence/pst.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). Nguồn kiểm main76cee74 ngày07/12/2026; bảng dưới đánh giá AC trong môi trường đã kiểm, không tự chuyển trạng thái Jira hoặc nhận toàn D04.
 
 | FR | Mức đạt trong đợt10/12 | Phần tiếp nối |
 | --- | --- | --- |

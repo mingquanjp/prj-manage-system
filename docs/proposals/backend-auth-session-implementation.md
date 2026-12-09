@@ -290,7 +290,7 @@ Không chạy migrations/seed/fixture/auth API/race hoặc truy cập Neon. Khô
 
 Người dùng đã duyệt triển khai/thực thi trên cluster PostgreSQL test DATN-6, không Neon. Branch `feature/DATN-7-auth-migration` từ origin/main `9720b87` (DATN-6 đã merge), head kiểm trước sửa là 000002. Thêm [000003 up](../../migrations/000003_auth_roles_sessions.up.sql)/[down](../../migrations/000003_auth_roles_sessions.down.sql) đúng DDL/backfill tại 6.1.5/6.1.7; giữ nguyên 000001/000002, không thay schema ngoài hai bảng auth, không tạo HR/DIRECTOR từ dữ liệu legacy.
 
-**Cầu nối và cô lập:** [integration tests](../../migrations/auth_integration_test.go) dùng build tag integration, pgx + golang-migrate hiện hành; lệnh và guard ở [runbook](../../scripts/authdb/README.md#migration-auth-integration--datn-7--auth-t06). Runner truyền TEST_DATABASE_URL + AUTH_TEST_DB_SYSTEM_ID từ cluster đã kiểm. Go xác minh lại đích, tạo database case tên ngẫu nhiên trong đúng cluster, không nhận DB có sẵn; driver kiểm current_database trước DDL. Cleanup chỉ DROP DB vừa CREATE thành công sau khi đóng connection và kiểm cluster/owner; không force/prune hoặc dọn rộng. DB gốc giữ trống. Không chạy đồng thời hai lượt suite trên cùng cluster.
+**Cầu nối và cô lập:** [integration tests](../../migrations/auth_integration_test.go) dùng build tag integration, pgx + golang-migrate hiện hành; lệnh và guard ở [runbook](../../scripts/authdb/evidence/auth.md#migration-auth-integration--datn-7--auth-t06). Runner truyền TEST_DATABASE_URL + AUTH_TEST_DB_SYSTEM_ID từ cluster đã kiểm. Go xác minh lại đích, tạo database case tên ngẫu nhiên trong đúng cluster, không nhận DB có sẵn; driver kiểm current_database trước DDL. Cleanup chỉ DROP DB vừa CREATE thành công sau khi đóng connection và kiểm cluster/owner; không force/prune hoặc dọn rộng. DB gốc giữ trống. Không chạy đồng thời hai lượt suite trên cùng cluster.
 
 **Đường dữ liệu đã hiện thực:** DB rỗng → 1 → 2 → 3; version 1 + legacy giả → 2 → 3; version 2 + cờ true/false → 3; auth down/up trên bản test; lỗi SQL test trong bộ nhớ sau DDL/backfill, kiểm rollback dữ liệu/bảng + version 3 dirty=true và từ chối retry. Không force version hoặc sửa file migration để làm test xanh. Down auth mất role/phiên bổ sung, up chỉ backfill lại ADMIN; không gọi đây là khôi phục đầy đủ. MIG-06 (down 000002) không chạy, không cần cho AC nền auth này.
 
@@ -315,7 +315,7 @@ Người dùng đã duyệt triển khai/thực thi trên cluster PostgreSQL tes
 
 `ReadSession` đọc theo token hash bằng một statement. Kết quả gồm thông tin phiên, danh tính tối thiểu, trạng thái user/employee, cờ và role từ `user_roles`. Hết hạn, thu hồi, inactive và giới hạn quyền của phiên là quyết định ở service từ dữ kiện đã đọc. Khi không có hash khớp hoặc thiếu employee thì `found=false, err=nil`. Lỗi driver được chuyển sang loại lỗi nội bộ an toàn, tách khỏi không tìm thấy và dữ liệu mâu thuẫn.
 
-[Fixture dùng chung](../../internal/testutil/authdb/fixture.go) dựng DB case mới, nâng tới 000003, rồi thêm tài khoản, hồ sơ, role và phiên giả theo từng ca. Bộ migration DATN-7 và bộ truy vấn dùng cùng [guard DB case](../../internal/testutil/authdb/database.go). Xem [lệnh integration và cách dùng fixture](../../scripts/authdb/README.md#truy-vấn-auth-integration--datn-8--auth-t07).
+[Fixture dùng chung](../../internal/testutil/authdb/fixture.go) dựng DB case mới, nâng tới 000003, rồi thêm tài khoản, hồ sơ, role và phiên giả theo từng ca. Bộ migration DATN-7 và bộ truy vấn dùng cùng [guard DB case](../../internal/testutil/authdb/database.go). Xem [lệnh integration và cách dùng fixture](../../scripts/authdb/evidence/auth.md#truy-vấn-auth-integration--datn-8--auth-t07).
 
 **Bằng chứng đã chạy:** PostgreSQL 18 test local đạt 4 nhóm integration cho repository và 6 nhóm migration hồi quy. Đã kiểm email hoa/thường và khoảng trắng, trùng với tài khoản khóa, trạng thái hai nguồn, hai ID khác nhau, role kết hợp/rỗng, đọc lại sau đổi role/cờ/trạng thái, phiên thu hồi, phiên thiếu employee, lỗi SQL thật và dọn DB case. `go vet ./...`, `go test ./... -count=1`, `go build ./...` và vet với tag integration đều đạt. Đây là phần persistence của AUTH-S01/AUTH-S05. Ánh xạ HTTP, hash giả khi thiếu tài khoản, hiệu lực phiên và kiểm cạnh tranh chờ các task tương ứng.
 
@@ -335,7 +335,7 @@ Ca unique hash gây lỗi insert sau khi thu hồi phiên cũ kiểm rollback c�
 
 DATN-10 / AUTH-T09 và DATN-18 / AUTH-T17 tái sử dụng thứ tự khóa, clock, phân loại lỗi và [fixture/connection test đã xác minh](../../internal/testutil/authdb/database.go). DATN-10 bổ sung transaction đổi lần đầu theo mục 5.3, giữ bcrypt ngoài khóa và khóa các session theo ID. DATN-18 kiểm tích hợp các port với service/HTTP. Bằng chứng DATN-9 chỉ là phần adapter/PostgreSQL của AUTH-S02/AUTH-S07. Cookie, CSRF, limiter, phản hồi HTTP và API khóa/reset chưa được kiểm chứng ở đợt này. Schema và migration giữ nguyên.
 
-Lệnh tái hiện, kiểm cuối DB gốc/case và các cổng Go/harness nằm trong [runbook DATN-9](../../scripts/authdb/README.md#transaction-auth-integration--datn-9--auth-t08). Chỉ dùng PostgreSQL 18 test local sở hữu theo guard DATN-6, không Neon hoặc DB ứng dụng.
+Lệnh tái hiện, kiểm cuối DB gốc/case và các cổng Go/harness nằm trong [runbook DATN-9](../../scripts/authdb/evidence/auth.md#transaction-auth-integration--datn-9--auth-t08). Chỉ dùng PostgreSQL 18 test local sở hữu theo guard DATN-6, không Neon hoặc DB ứng dụng.
 
 #### 6.1.11. Transaction đổi mật khẩu lần đầu — DATN-10 / AUTH-T09, 09/11/2026
 
@@ -349,7 +349,7 @@ Các ca PostgreSQL bao phủ snapshot theo token, dữ liệu giữ nguyên khi 
 
 Đã chạy suite migration và repository với `-race -tags=integration -p 1` qua runner PostgreSQL 18 test local. Cả hai package đạt. Ca kiểm chạy riêng sau suite xác nhận DB gốc vẫn trống và không còn DB case. `go vet ./...`, `go test ./... -count=1`, `go build ./...` và vet với tag integration đều đạt.
 
-Bàn giao DATN-18 / AUTH-T17 sử dụng hai port mới theo mục 5.3. Bằng chứng thuộc tầng PostgreSQL cho AUTH-S06 và phần lỗi transaction của AUTH-S07. Phần xác minh bcrypt của service, HTTP, CSRF/cookie, chính sách đăng nhập lại và thử mất mạng thực cần kiểm riêng. Lệnh tái hiện và kiểm cleanup nằm trong [runbook DATN-10](../../scripts/authdb/README.md#đổi-mật-khẩu-lần-đầu-integration--datn-10--auth-t09).
+Bàn giao DATN-18 / AUTH-T17 sử dụng hai port mới theo mục 5.3. Bằng chứng thuộc tầng PostgreSQL cho AUTH-S06 và phần lỗi transaction của AUTH-S07. Phần xác minh bcrypt của service, HTTP, CSRF/cookie, chính sách đăng nhập lại và thử mất mạng thực cần kiểm riêng. Lệnh tái hiện và kiểm cleanup nằm trong [runbook DATN-10](../../scripts/authdb/evidence/auth.md#đổi-mật-khẩu-lần-đầu-integration--datn-10--auth-t09).
 
 
 #### 6.2.6. Review contract trước SQL/test — 06/11/2026
@@ -476,7 +476,7 @@ Trigger fixture kiểm rollback ở write và deferred constraint tại commit c
 | AUTH-S09 | Test redaction input giả hiện có, HTTP integration kiểm lỗi SQL không lộ marker; không dùng secret hoặc dữ liệu nhân viên thật. |
 | AUTH-S10 | Chi Walk đối chiếu method/path OpenAPI, năm route đi qua real services/repository, no-store và cookie/CSRF theo các ca HTTP. Chưa phải validator response schema OpenAPI đầy đủ. |
 
-Kiểm tra đạt trên Go 1.26.5 và PostgreSQL 18 local test sở hữu: `go vet ./...`, `go test ./... -count=1`, `go build ./...`; vet với tag integration cho cmd/server, HTTP và testutil; 24 test contract/harness và kiểm kê nguồn. Bộ integration `-race -tags=integration -p 1` đạt cho migrations, repository/postgres, transport/http và cmd/server. Lượt gộp ban đầu phát hiện import thừa ở test commit; đã bỏ import và chạy lại cmd/server đạt. Lệnh tái hiện/kiểm cleanup ở [runbook DATN-18](../../scripts/authdb/README.md#tích-hợp-http-và-postgresql--datn-18--auth-t17).
+Kiểm tra đạt trên Go 1.26.5 và PostgreSQL 18 local test sở hữu: `go vet ./...`, `go test ./... -count=1`, `go build ./...`; vet với tag integration cho cmd/server, HTTP và testutil; 24 test contract/harness và kiểm kê nguồn. Bộ integration `-race -tags=integration -p 1` đạt cho migrations, repository/postgres, transport/http và cmd/server. Lượt gộp ban đầu phát hiện import thừa ở test commit; đã bỏ import và chạy lại cmd/server đạt. Lệnh tái hiện/kiểm cleanup ở [runbook DATN-18](../../scripts/authdb/evidence/auth.md#tích-hợp-http-và-postgresql--datn-18--auth-t17).
 
 Bàn giao AUTH-T18/AUTH-T19: FE dùng email công ty/password cho login, khôi phục danh tính bằng me, lấy csrf_token để gửi X-CSRF-Token cùng cookie cho mutation. Cờ true có role hiệu lực rỗng, chỉ dùng me/csrf/logout/change-password. Đổi thành công trả 204 và xóa cookie, phải login mới. 401 yêu cầu xác thực lại; 403 PASSWORD_CHANGE_REQUIRED đưa tới đổi mật khẩu; 429 đọc Retry-After; lỗi 5xx/mất phản hồi không tự retry mutation. FE thật, cookie qua browser/proxy, SMTP và Swagger UI còn ở đợt tương ứng. Đợt này không áp migration Neon hoặc thay schema/contract.
 

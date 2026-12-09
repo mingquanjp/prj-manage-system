@@ -1,28 +1,28 @@
 # Bản chỉ dẫn trước khi hợp nhất harness — 20/10/2026
 
-> Lưu nguyên nội dung làm việc trước đợt dọn harness để không mất các ghi chú chưa commit. Không còn là chỉ dẫn triển khai. Điểm vào hiện hành: [AGENTS.md](../../AGENTS.md), [mục lục nguồn](../README.md). Các đường dẫn trong nội dung dưới đây được viết theo vị trí gốc CLAUDE.md.
+> Giữ nội dung làm việc trước đợt dọn harness để không mất các ghi chú chưa commit. Không còn là chỉ dẫn triển khai. Điểm vào hiện hành: [AGENTS.md](../../AGENTS.md), [mục lục nguồn](../README.md). Liên kết được điều chỉnh theo vị trí lưu trữ; nội dung nghiệp vụ bên dưới giữ mốc CLAUDE.md gốc.
 
 # CLAUDE.md
 
-**Ưu tiên quyết định 15/10/2026:** [sổ quyết định hiện hành/Bàn giao](docs/design/database-review-decisions-2026-10-14.md), [thiết kế DB 32 bảng](docs/design/database-proposal-2026-10-14.md). PTCM duyệt hiệu chỉnh, không PM ghi/gửi thay; HR quản trị departments/positions, Giám đốc quản trị skill_categories/skills. Session phía server thay JWT/refresh. Tài liệu đã đồng bộ, code/migration vẫn là hiện trạng cũ; không chạy DB thật từ việc cập nhật thiết kế.
+**Ưu tiên quyết định 15/10/2026:** [sổ quyết định hiện hành/Bàn giao](../design/database-review-decisions-2026-10-14.md), [thiết kế DB 32 bảng](../design/database-proposal-2026-10-14.md). PTCM duyệt hiệu chỉnh, không PM ghi/gửi thay; HR quản trị departments/positions, Giám đốc quản trị skill_categories/skills. Session phía server thay JWT/refresh. Tài liệu đã đồng bộ, code/migration vẫn là hiện trạng cũ; không chạy DB thật từ việc cập nhật thiết kế.
 
 File này là **index cấp cao**. Chi tiết nằm trong `.claude/docs/` — đọc file tương ứng
 trước khi động vào miền đó.
 
-**Bổ sung 20/10/2026:** [quyết định tạo ban đầu](docs/business-baseline-2026-10-20.md): Admin tạo tài khoản kèm hồ sơ nhân viên ban đầu trong một lần; HR quản lý/cập nhật hồ sơ về sau. Không mở quyền Admin sửa hành chính thường xuyên. [Bộ đầu vào Figma Make](docs/design/figma-make/README.md) đã thay brief/prompt lịch sử bằng ma trận màn hình/quyền và checklist hiện hành; không suy prototype đã cập nhật chỉ từ tài liệu.
+**Bổ sung 20/10/2026:** [quyết định tạo ban đầu](../business-baseline-2026-10-20.md): Admin tạo tài khoản kèm hồ sơ nhân viên ban đầu trong một lần; HR quản lý/cập nhật hồ sơ về sau. Không mở quyền Admin sửa hành chính thường xuyên. [Bộ đầu vào Figma Make](../design/figma-make/README.md) đã thay brief/prompt lịch sử bằng ma trận màn hình/quyền và checklist hiện hành; không suy prototype đã cập nhật chỉ từ tài liệu.
 
 **Chốt tiếp nối địa chỉ 20/10/2026:** địa chỉ phải bổ sung khi hoàn thiện hồ sơ, không bắt Admin nhập lúc tạo. Thiết kế `employees.address TEXT NULL`; chủ hồ sơ đề nghị fullname/phone/address để HR duyệt, HR có thể sửa trực tiếp. Không xóa trắng địa chỉ đã có; thiếu địa chỉ chỉ nhắc bổ sung, không chặn đăng nhập/công việc. Không DTO tra cứu/ứng viên/gợi ý, không thêm bảng hoặc trạng thái; chưa sửa/chạy migration. Quyết định này thay allowlist hai trường ở các mốc lịch sử.
 
 Các workflow/quy tắc dùng bản chuẩn trong `.claude/docs/`; không duy trì bản sao ở thư mục gốc.
 Các ghi chú về “bản đọc đồng bộ ở gốc” trong baseline lịch sử phản ánh cấu trúc trước khi dọn tài liệu.
 
-**Nguồn nghiệp vụ ưu tiên từ 2026-10-12:** [cơ sở hiện hành](docs/business-baseline-2026-10-12.md). HR quản lý hồ sơ hành chính/CV và duyệt thông tin cá nhân; Giám đốc xét duyệt kỹ năng, tạo dự án và chỉ định/thay PM. Nhân viên đề nghị sửa fullname/phone/address theo chốt tiếp nối 20/10; email công ty/cơ cấu HR sửa trực tiếp theo quyết định 15/10.
+**Nguồn nghiệp vụ ưu tiên từ 2026-10-12:** [cơ sở hiện hành](../business-baseline-2026-10-12.md). HR quản lý hồ sơ hành chính/CV và duyệt thông tin cá nhân; Giám đốc xét duyệt kỹ năng, tạo dự án và chỉ định/thay PM. Nhân viên đề nghị sửa fullname/phone/address theo chốt tiếp nối 20/10; email công ty/cơ cấu HR sửa trực tiếp theo quyết định 15/10.
 PM và PTCM là trách nhiệm theo dự án có thể kiêm nhiệm. PTCM phân công và nghiệm thu, không nhận task trong dự án phụ trách; không có trách nhiệm nghiệm thu riêng. Kế hoạch chia sẻ ngoài hệ thống (ví dụ Slack), PM bắt đầu triển khai. Tra cứu PM/PTCM chỉ thông tin nghề nghiệp, không CV gốc người khác.
 R01–R05 đã chốt giản lược: không duyệt riêng quên Start/Resume, không nộp kết quả thay, không mở lại mục CV, không có chức năng tái kích hoạt kỹ năng riêng, không xác nhận lịch sử gợi ý cũ. Chi tiết và giới hạn theo baseline mới; nhật ký đã khóa vẫn theo hiệu chỉnh chung.
 Tài liệu role/DB/API đã đồng bộ quyết định 15/10; review V2 là lịch sử, code/migration chưa chuyển đổi. Các contract còn mở được liệt kê trong bản hợp nhất.
-Phê duyệt kỹ năng theo [quy trình đã chốt](.claude/docs/skill_approval_workflow.md): Giám đốc duyệt có căn cứ/lý do, cần ý kiến chuyên môn nếu không đủ khả năng đánh giá và không tự duyệt. Giám đốc được đọc đúng căn cứ task dẫn chiếu, không toàn dự án. Cho bổ sung khi PENDING; terminal bất biến; không hạn ngạch tuần/tháng. Đã đồng bộ thiết kế DB/API, chưa triển khai code.
+Phê duyệt kỹ năng theo [quy trình đã chốt](../../.claude/docs/skill_approval_workflow.md): Giám đốc duyệt có căn cứ/lý do, cần ý kiến chuyên môn nếu không đủ khả năng đánh giá và không tự duyệt. Giám đốc được đọc đúng căn cứ task dẫn chiếu, không toàn dự án. Cho bổ sung khi PENDING; terminal bất biến; không hạn ngạch tuần/tháng. Đã đồng bộ thiết kế DB/API, chưa triển khai code.
 
-**Bổ sung hiện hành 2026-10-13:** [nguồn nhân lực chung](docs/business-baseline-2026-10-13.md). PTCM phân công toàn công ty, không lập đội trước; tải xuyên dự án, số dự án đang có việc chỉ tham khảo, không giới hạn hai dự án. Thiết kế đích suy danh sách người từng được giao từ assignments, không lưu `project_members` riêng; migration cũ chưa thay đổi, dữ liệu cũ phải kiểm kê trước chuyển đổi.
+**Bổ sung hiện hành 2026-10-13:** [nguồn nhân lực chung](../business-baseline-2026-10-13.md). PTCM phân công toàn công ty, không lập đội trước; tải xuyên dự án, số dự án đang có việc chỉ tham khảo, không giới hạn hai dự án. Thiết kế đích suy danh sách người từng được giao từ assignments, không lưu `project_members` riêng; migration cũ chưa thay đổi, dữ liệu cũ phải kiểm kê trước chuyển đổi.
 
 ## 1. Project Overview
 
@@ -32,8 +32,8 @@ Engine chỉ **đề xuất và giải thích**; phụ trách chuyên môn của
 
 Đây là sản phẩm của một đồ án tốt nghiệp: mã nguồn phải bám sát use case Chương 2 và thiết kế
 CSDL mục 4.2.3 trong `docs/thesis-context/DoAn.pdf`, nhưng quyết định nghiệp vụ mới được ưu tiên khi chưa đồng bộ báo cáo.
-**Nghiệp vụ đích**: [cơ sở hiện hành](docs/business-baseline-2026-10-12.md) và `.claude/docs/`.
-[Baseline V2](docs/reviews/system-design-baseline-v2.md) và [review R01–R06](docs/reviews/system-design-review-v2-r01-r06.md) là tài liệu lịch sử; không dùng cơ chế đã bỏ trong đó làm yêu cầu triển khai.
+**Nghiệp vụ đích**: [cơ sở hiện hành](../business-baseline-2026-10-12.md) và `.claude/docs/`.
+Baseline V2 (`system-design-baseline-v2.md`, nguồn lịch sử không có trong bộ Git) và review R01–R06 (`system-design-review-v2-r01-r06.md`, nguồn lịch sử không có trong bộ Git) là tài liệu lịch sử; không dùng cơ chế đã bỏ trong đó làm yêu cầu triển khai.
 **Hiện trạng triển khai**: mã nguồn/migration hiện có; V2 chưa được chạy migration.
 Báo cáo gốc chỉ đọc, chưa đồng bộ V2; không dùng nội dung cũ để ghi đè quyết định mới.
 
@@ -128,22 +128,22 @@ Những điều **không được tự ý thay đổi hoặc giả định**:
 
 | File | Đọc khi nào |
 |---|---|
-| [.claude/docs/product_scope.md](.claude/docs/product_scope.md) | Cần biết chức năng nào trong phạm vi, chức năng nào cố ý bỏ, và lộ trình M0–M8 |
-| [.claude/docs/architecture.md](.claude/docs/architecture.md) | Trước khi tạo package mới hoặc quyết định đặt logic ở tầng nào |
-| [.claude/docs/domain_rules.md](.claude/docs/domain_rules.md) | Trước khi viết bất kỳ logic nghiệp vụ nào — chứa đầy đủ ràng buộc và vòng đời trạng thái |
-| [.claude/docs/database_schema.md](.claude/docs/database_schema.md) | Khi viết truy vấn, migration, hoặc cần biết chỗ nào code cố ý lệch khỏi tài liệu |
-| [.claude/docs/roles_permissions.md](.claude/docs/roles_permissions.md) | Khi viết middleware, kiểm tra quyền, hoặc thêm endpoint mới |
-| [.claude/docs/security.md](.claude/docs/security.md) | **Trước khi** làm auth, upload tệp, truy vấn động, hoặc endpoint có `{id}` — checklist chống IDOR, SQL injection, rò rỉ bí mật |
-| [.claude/docs/project_task_assignment_workflow.md](.claude/docs/project_task_assignment_workflow.md) | Khi làm UC001 / UC002 / UC003 / UC003.2 / UC004 — có đủ luồng chính và luồng thay thế |
-| [.claude/docs/ai_recommendation_workflow.md](.claude/docs/ai_recommendation_workflow.md) | Khi làm UC003.1 và gói `internal/matching` — luồng hiện hành và công thức đối chứng cũ, không phải công thức cuối |
-| [.claude/docs/cv_extraction_approval_workflow.md](.claude/docs/cv_extraction_approval_workflow.md) | Khi làm M7 — luồng CV và những điểm tài liệu chưa đặc tả |
-| [.claude/docs/skill_approval_workflow.md](.claude/docs/skill_approval_workflow.md) | Khi làm phê duyệt kỹ năng MANUAL/CV — căn cứ, tiêu chí, quyền đọc và quyết định |
-| [.claude/docs/api_design.md](.claude/docs/api_design.md) | Khi thêm endpoint — quy ước đường dẫn, mã lỗi, định dạng response |
-| [.claude/docs/work_effort_workflow.md](.claude/docs/work_effort_workflow.md) | Ghi effort, sửa sai, nghiệm thu, khóa và giới hạn dữ liệu |
-| [Baseline hiện hành](docs/business-baseline-2026-10-12.md) | PTCM phân công/nghiệm thu, không nhận task; tra cứu giới hạn, kế hoạch ngoài hệ thống; giữ quyền HR/Giám đốc |
-| [.claude/docs/employee_profile_workflow.md](.claude/docs/employee_profile_workflow.md) | Hồ sơ hành chính, HR xét duyệt thông tin cá nhân và ranh giới với kỹ năng |
-| [Baseline V2 lịch sử](docs/reviews/system-design-baseline-v2.md) | Bối cảnh thiết kế cũ; chỉ dùng phần không bị quyết định mới thay thế |
-| [Review lịch sử V2](docs/reviews/system-design-review-v2-r01-r06.md) | Bối cảnh thiết kế cũ; không dùng quy tắc đã bị baseline mới thay thế |
-| [.claude/docs/testing_verification.md](.claude/docs/testing_verification.md) | Khi viết test hoặc cần nghiệm thu một mốc |
+| [.claude/docs/product_scope.md](../../.claude/docs/product_scope.md) | Cần biết chức năng nào trong phạm vi, chức năng nào cố ý bỏ, và lộ trình M0–M8 |
+| [.claude/docs/architecture.md](../../.claude/docs/architecture.md) | Trước khi tạo package mới hoặc quyết định đặt logic ở tầng nào |
+| [.claude/docs/domain_rules.md](../../.claude/docs/domain_rules.md) | Trước khi viết bất kỳ logic nghiệp vụ nào — chứa đầy đủ ràng buộc và vòng đời trạng thái |
+| [.claude/docs/database_schema.md](../../.claude/docs/database_schema.md) | Khi viết truy vấn, migration, hoặc cần biết chỗ nào code cố ý lệch khỏi tài liệu |
+| [.claude/docs/roles_permissions.md](../../.claude/docs/roles_permissions.md) | Khi viết middleware, kiểm tra quyền, hoặc thêm endpoint mới |
+| [.claude/docs/security.md](../../.claude/docs/security.md) | **Trước khi** làm auth, upload tệp, truy vấn động, hoặc endpoint có `{id}` — checklist chống IDOR, SQL injection, rò rỉ bí mật |
+| [.claude/docs/project_task_assignment_workflow.md](../../.claude/docs/project_task_assignment_workflow.md) | Khi làm UC001 / UC002 / UC003 / UC003.2 / UC004 — có đủ luồng chính và luồng thay thế |
+| [.claude/docs/ai_recommendation_workflow.md](../../.claude/docs/ai_recommendation_workflow.md) | Khi làm UC003.1 và gói `internal/matching` — luồng hiện hành và công thức đối chứng cũ, không phải công thức cuối |
+| [.claude/docs/cv_extraction_approval_workflow.md](../../.claude/docs/cv_extraction_approval_workflow.md) | Khi làm M7 — luồng CV và những điểm tài liệu chưa đặc tả |
+| [.claude/docs/skill_approval_workflow.md](../../.claude/docs/skill_approval_workflow.md) | Khi làm phê duyệt kỹ năng MANUAL/CV — căn cứ, tiêu chí, quyền đọc và quyết định |
+| [.claude/docs/api_design.md](../../.claude/docs/api_design.md) | Khi thêm endpoint — quy ước đường dẫn, mã lỗi, định dạng response |
+| [.claude/docs/work_effort_workflow.md](../../.claude/docs/work_effort_workflow.md) | Ghi effort, sửa sai, nghiệm thu, khóa và giới hạn dữ liệu |
+| [Baseline hiện hành](../business-baseline-2026-10-12.md) | PTCM phân công/nghiệm thu, không nhận task; tra cứu giới hạn, kế hoạch ngoài hệ thống; giữ quyền HR/Giám đốc |
+| [.claude/docs/employee_profile_workflow.md](../../.claude/docs/employee_profile_workflow.md) | Hồ sơ hành chính, HR xét duyệt thông tin cá nhân và ranh giới với kỹ năng |
+| Baseline V2 lịch sử (`system-design-baseline-v2.md`, nguồn lịch sử không có trong bộ Git) | Bối cảnh thiết kế cũ; chỉ dùng phần không bị quyết định mới thay thế |
+| Review lịch sử V2 (`system-design-review-v2-r01-r06.md`, nguồn lịch sử không có trong bộ Git) | Bối cảnh thiết kế cũ; không dùng quy tắc đã bị baseline mới thay thế |
+| [.claude/docs/testing_verification.md](../../.claude/docs/testing_verification.md) | Khi viết test hoặc cần nghiệm thu một mốc |
 
-Quyết định nghiệp vụ 2026-10-05: Giám đốc chỉnh sửa PM bằng chọn người thay và lưu một lần, không có quy trình bàn giao riêng. Nhân viên tự xác nhận CV hiện tại sau kiểm tra tệp; không phê duyệt CV. Giám đốc chỉ xét duyệt yêu cầu kỹ năng; đổi CV không tự sửa yêu cầu hoặc kỹ năng chính thức. Xem [baseline](docs/business-baseline-2026-10-05.md).
+Quyết định nghiệp vụ 2026-10-05: Giám đốc chỉnh sửa PM bằng chọn người thay và lưu một lần, không có quy trình bàn giao riêng. Nhân viên tự xác nhận CV hiện tại sau kiểm tra tệp; không phê duyệt CV. Giám đốc chỉ xét duyệt yêu cầu kỹ năng; đổi CV không tự sửa yêu cầu hoặc kỹ năng chính thức. Xem [baseline](../business-baseline-2026-10-05.md).

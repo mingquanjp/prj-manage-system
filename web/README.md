@@ -1,423 +1,16 @@
 # Frontend — cách làm việc và thiết kế đã duyệt
 
+## Tích hợp giao diện đã duyệt ngày 10/12/2026
+
+Bố cục nền trung tính, điểm nhấn xanh áp dụng cho khung server, hồ sơ cá nhân/HR, kỹ năng cá nhân/xét duyệt và dự án/công việc. Phong cách này thay bảng màu cũ ở các màn trên. Nguồn thiết kế: `TaskAssign-UI-Handoff-2026-12-10.zip`, nền main `edbc0af`, preview `51158d6`.
+
+Phạm vi gồm 21 file UI production; API, quyền, validation và luồng lưu giữ nguyên. Tiến độ lấy từ server, công việc dừng ở Chờ phân công. Adapter và dữ liệu preview chỉ phục vụ bản thiết kế.
+
+Chạy `pnpm dev` tại `web/`, mở <http://127.0.0.1:5174/login>. Tài khoản và cách dọn xem [runbook local](../docs/api/demo-accounts.md). Kết quả kiểm frontend, browser/PG, review và các ca chưa kiểm được ghi tại [evidence giao diện mới](../scripts/authdb/README.md#review-giao-diện-mới--10122026).
+
 ## Hiện trạng
 
-### Brief DATN-70 / PST-T08 — Kiểm xuyên luồng và demo 10/12
-
-Kiểm bản ghép dự án/cấu trúc từ main `76cee74` theo [PST-T08](../docs/proposals/backend-project-setup-tickets.md#pst-t08-kiểm-xuyên-luồng-dự-án-và-bàn-giao-demo-ngày-1012), [proposal mục8–10](../docs/proposals/backend-project-setup.md#8-kiểm-chứng-và-fr-coverage) và [SQL/test plan mục7–8](../docs/proposals/backend-project-setup-sql-plan.md#7-ma-trận-kiểm-cần-thực-hiện). Tái sử dụng harness/adapter/test hiện có; chỉ bổ sung ca thiếu hoặc sửa lỗi có bằng chứng. Mục tiêu là một dự án mới đi trọn Giám đốc tạo → PM chỉ định PTCM → nhóm/task/requirements → sửa/reload, cùng quyền, lỗi và cleanup.
-
-Đầu ra: runbook demo/tài khoản, ma trận PST-DB01–12 và FR coverage, đầu vào phân công thủ công/Start ngày17/12. Tiêu chí đạt là các cổng Go/PG/FE/contract/harness và browser có kết quả đúng tầng, findings được xử lý/retest và môi trường dọn được. Không thêm assignment/execution, lifecycle, công thức, dependency hoặc migration; không tự commit/push/Jira Done. Kết quả chỉ ghi sau khi kiểm.
-
-Kết quả DATN-70 ngày07/12: Go/PG/FE/contract/harness và browser xuyên một dự án mới đạt theo [ma trận PST-DB01–12](../scripts/authdb/README.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). [Runbook demo10/12](../docs/api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026) có một lệnh `pnpm dev`, tài khoản local và từng bước đổi vai; smoke startup/login đã kiểm riêng. Các giới hạn browser/fixture/FR và nguồn kết quả được giữ tại ma trận; trạng thái Jira theo workflow bàn giao.
-
-### Brief PST — thiết lập dự án và đặc tả công việc 10/12
-
-**Thiết kế chốt ngày 05/12/2026; backend 13 API đã bàn giao tại DATN-67. UI server thuộc DATN-68/69.** Mục tiêu: Giám đốc tạo project kèm PM → PM chỉ định PTCM → PTCM tạo nhóm/task/requirements và sửa trước phân công → reload/đổi vai chứng minh persistence/quyền. Nguồn chuẩn: [proposal](../docs/proposals/backend-project-setup.md), [canonical gồm 13 API](../docs/api/project-setup.openapi.json), [SQL/test plan](../docs/proposals/backend-project-setup-sql-plan.md), [tickets](../docs/proposals/backend-project-setup-tickets.md). Không dựng lại màn từ đầu hoặc coi `src/demo/projects.ts` là backend.
-
-- `/projects`: list/filter q/status/page/page_size. Mọi phiên thường có menu, Giám đốc xem mọi project info; PM/PTCM chỉ project mình phụ trách, người khác list rỗng. Giám đốc có create, chọn PM qua picker tối thiểu tải đủ trang; hủy không POST. Không roster, mặc nhiên PM/PTCM, hoặc đổi home login; limited vẫn `/change-password`.
-- `/projects/{id}`: `view=overview` mặc định; `view=structure`, `task_id`, `group_id`, `q`, `page`, `page_size` giữ ngữ cảnh cấu trúc. GET có quyền rồi mới mở detail; TaskDetail.project_id phải khớp URL project, mismatch bỏ response/không mutation dù có quyền cả hai project. Group filter cũng kiểm cùng project; đóng giữ filter/page. Người chỉ có quyền Giám đốc xem thông tin/PM/PTCM/tiến độ tổng hợp; không gọi API nhóm/task/requirements. PM không kiêm PTCM được đọc cấu trúc và chọn PTCM, PTCM mới có action sửa cấu trúc. Server capabilities phục vụ UI, không thay permission server.
-- PM chọn PTCM có thể chọn mình, chỉ project PLANNING/IN_PROGRESS. Lưu gửi before của PTCM đúng snapshot; stale/no-op/target ineligible/assignment legacy hiển thị theo contract. Guard đóng góp cũ thật còn tiếp nối, không tạo bảng giả hoặc lấy prototype làm proof.
-- Reuse `ProjectList`, `ProjectWorkspace`, `CreateProjectDialog`, `ProjectResponsibilities`, `ProjectStructure`, `TaskEditor` và task detail/bảng primitives. Adapter/resource server riêng, không import demo guards/store/fixtures; không dùng mock khi GET lỗi hoặc phiên mất quyền. Giữ layout/token, bảng cuộn trong vùng và side detail hiện có.
-- Task form: group cùng project, output trong description, criteria riêng (mỗi trường tối đa 2000 code point sau trim), tối đa 50 requirements để payload chuẩn do UI sinh với toàn bộ before + changes nằm trong 64 KiB; estimate giờ giữ decimal string (dương, tối đa 2 số lẻ), priority; ngày tùy chọn đủ cặp ở create, sau tạo chỉ đọc. Picker nhóm công việc tải đủ trang của đúng project, giữ lựa chọn nhóm của task kể cả nhóm đó ngoài trang danh sách đang xem. Requirements picker tải đủ trang; mỗi skill một dòng, bốn mức MSK, **trọng số nguyên 1–5** là mức quan trọng, mandatory boolean tường minh. Không bắt tổng weight bằng100 hoặc ngầm cho rằng đã có scorer. Không tự round/Number/toFixed để dữ liệu hợp lệ; trần lưu trữ estimate không là số giờ gợi ý trên form.
-- Edit lưu toàn bộ đặc tả+requirements một lần với before đã đọc; không gửi dates/status/actor/project/assignee, không thay key/ID. Không form sửa frozen spec dù task trở lại pending sau thu hồi. Tách Chờ phân công với Đã phân công: **đợt 10/12 chưa có assignment/Start/effort, đổi PM, gia hạn, post-assignment clarification hoặc notification mới**; không mở action demo chưa nối.
-- Giữ snapshot/nháp qua refresh cùng phiên; không remount do auth refresh. Unknown mutation khóa gửi lại, hướng dẫn GET list/detail đối soát, không POST/PATCH replay hoặc tự rebase. 401/đổi phiên xóa dữ liệu/abort; 403 mất quyền xóa ngay dữ liệu/nháp đặc quyền và bỏ phản hồi cũ kể cả /auth/me trả 503. GET404 dọn cache/detail/draft theo đúng tài nguyên bị mất và bỏ phản hồi cũ, không chờ me; ProjectInfo trả 200 nhưng read_structure=false dọn cấu trúc/nháp. Nếu PTCM mất quyền ghi nhưng vẫn PM thì chỉ giữ read sau GET có quyền mới; không tiếp tục dùng nháp cũ.
-- Input có labels/errors/hints rõ; dialog Escape/outside/nút đóng, xác nhận bỏ nháp và trả focus đúng trigger. Kiểm desktop/375px; trước thông báo thành công phải có commit response. Progress mẫu số0 hiển thị Chưa có dữ liệu, không100%.
-
-PST-T06 phụ trách danh sách/thông tin/tạo dự án và chỉ định PTCM; PST-T07 phụ trách nhóm/task/requirements. Workspace và navigation được ghép theo lượt; PG/browser chạy luân phiên. Cách chạy, tài khoản tổng hợp và kết quả kiểm từng tầng xem [runbook UI dự án](#datn-6869--ui-dự-án-và-cấu-trúc-server).
-
-### DATN-68/69 — UI dự án và cấu trúc server
-
-Nguồn: [PST-T06/T07](../docs/proposals/backend-project-setup-tickets.md#pst-t06-nối-ui-dự-án-và-chỉ-định-ptcm-theo-quyền-server), [canonical](../docs/api/project-setup.openapi.json), [ma trận PST-DB11](../docs/proposals/backend-project-setup-sql-plan.md#7-ma-trận-kiểm-cần-thực-hiện). Phần dự án cung cấp danh sách, thông tin, tạo và chỉ định PTCM; phần cấu trúc cung cấp nhóm, task và yêu cầu kỹ năng. Workspace chung đọc quyền từ server. Giữ giao diện demo riêng, đích sau login và cổng đổi mật khẩu.
-
-**Chạy hằng ngày:** tại `web/`, chạy `pnpm dev`, mở <http://127.0.0.1:5174/login>. [Bảy tài khoản tổng hợp](../docs/api/demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn) gồm Giám đốc, PM và PTCM riêng. PM/PTCM chưa có trách nhiệm dự án khi vừa khởi động. Giám đốc tạo dự án chọn PM, PM đăng nhập chỉ định PTCM, rồi PTCM mở Nhóm và công việc. DB local theo lượt chạy; Ctrl+C dọn dữ liệu của lượt đó.
-
-**Kiểm browser với fault có kiểm soát:** dùng cùng source đã ghép DATN-68/69, không chạy đồng thời với `pnpm dev` hoặc suite PG khác. Terminal 1 tại checkout giữ state runner:
-
-```sh
-python3 scripts/authdb/manage.py check
-python3 scripts/authdb/manage.py run -- go -C <checkout-da-ghep> test -tags=integration,projectuidemo -p 1 ./cmd/server -run '^TestProjectSetupUIDemoServer$' -count=1 -v -timeout=55m
-```
-
-Chỉ chạy sau check xác nhận PG18/owner/system ID đúng. Terminal 2 tại `web/` của source đó:
-
-```sh
-VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
-```
-
-Chờ `Project UI ready: loopback18080` rồi mở <http://127.0.0.1:5174/login>. Nếu cần cổng khác, harness chỉ cho `PROJECT_UI_TEST_PORT=5175`; phải đổi port Vite tương ứng, không tự nhảy port. Không dùng `localhost` thay `127.0.0.1` trong lượt này.
-
-Harness dùng các tài khoản tổng hợp `director@example.invalid`, `pm@example.invalid`, `ptcm@example.invalid`, `employee@example.invalid`, `hr@example.invalid`, `admin@example.invalid`, `limited@example.invalid`; mật khẩu fixture công khai `12345678`. Đây là dữ liệu riêng của DB test dùng một lần, không phải tài khoản Gmail/production. Không lưu mật khẩu trên browser. Không đổi credential của fixture limited bằng công cụ; chỉ kiểm cổng đổi mật khẩu.
-
-| Fixture | Dùng để kiểm |
-| --- | --- |
-| `PST-MAIN` | PM/PTCM riêng; 25 nhóm và 125 kỹ năng để kiểm picker nhiều trang |
-| `PST-OTHER` | PM/PTCM cũng có quyền; `task_id` của dự án này không được mở trong URL dự án khác |
-| `PST-SELF` | PM kiêm PTCM |
-| `PST-CLOSED` | Dự án đóng chỉ đọc |
-| `PST-OUTSIDE`, `PST-FROZEN`, `PST-CROSS` | Nhóm ở trang sau; khóa đặc tả; task chéo dự án. ID thật được harness in khi khởi động |
-
-Harness tạo project/nhóm/task qua adapter thật. Closed/frozen và thay trách nhiệm là fixture SQL kiểm guard, không thay bằng chứng adapter lifecycle/phân công.
-
-| Điều khiển test | Kết quả có chủ ý |
-| --- | --- |
-| Mã/tên `PST_UI_DB` khi tạo/sửa project, nhóm hoặc task | Trigger PG trả lỗi, toàn transaction rollback |
-| `project_code`/`task_code` khi tạo, `group_name` khi tạo/sửa, hoặc `changes.task_name` khi sửa bằng `PST_UI_LOST`; `kill -QUIT <PID-harness>` cho mutation kế tiếp | Đóng socket sau mutation lưu thành công; UI phải GET đối soát, không gửi lại |
-| `kill -ALRM <PID-harness>` | Bật/tắt GET503 của project/task, không làm DB vật lý ngừng hoạt động |
-| `kill -USR2 <PID-harness>` | Đổi trách nhiệm ở `PST-MAIN` theo chu kỳ được in trong terminal, kèm me503; kiểm dọn quyền ngay từ phản hồi resource |
-| `kill -HUP <PID-harness>` | Bật/tắt cờ buộc đổi của PTCM kèm me503 |
-| `kill -USR1 <PID-harness>` | Dừng có đối soát rollback/history, rồi dọn đúng DB case; chờ PASS trước Ctrl+C Vite |
-
-Không dùng các signal trên với tiến trình khác. Marker/fault chỉ tồn tại trong build tag `integration,projectuidemo`; không thêm endpoint điều khiển production hoặc gửi mail.
-
-**Các bước tự kiểm:**
-
-1. Giám đốc tạo dự án, chọn PM; reload kiểm mã/ngày/người quản lý. Dự án chưa có task hiển thị Chưa có dữ liệu. Giám đốc riêng không có cấu trúc hoặc quyền chỉ định PTCM.
-2. PM chỉ định PTCM, reload; kiểm trước là NULL, chọn mình và dữ liệu đã đổi ở tab khác. PM không kiêm được đọc cấu trúc nhưng không tạo/sửa nhóm/task.
-3. PTCM tạo nhóm và task với đầu ra, tiêu chí nghiệm thu, giờ dạng chuỗi và yêu cầu kỹ năng. Lưu rồi reload; sửa toàn bộ đặc tả một lần, giữ ID yêu cầu kỹ năng còn lại. Ngày task tùy chọn đủ cặp khi tạo, chỉ đọc khi sửa.
-4. Dùng hai tab tạo stale; thử task frozen, dự án đóng, task/nhóm khác project, picker ở trang sau. Không có thao tác phân công/Start.
-5. Với fault DB/mất phản hồi, kiểm thông báo và GET đối soát. Khi mất quyền hoặc limited, list/detail/nháp phải dọn; phản hồi cũ và me503 không được khôi phục dữ liệu.
-6. Kiểm hủy không lưu, nháp qua refresh nền, bỏ nháp khi chuyển màn, Escape/nút đóng/click ngoài và trả focus. Kiểm desktop và viewport 375 px; logout/Back không mở dữ liệu phiên trước.
-
-**Kết quả kiểm ngày 06/12/2026:** source nền `main c254204`, bản ghép có cả workspace PST-T06 và cấu trúc PST-T07. Kết quả dưới đây phân biệt kiểm adapter, browser/API/PG và fault có kiểm soát.
-
-| Cổng kiểm | Kết quả |
-| --- | --- |
-| Go `go vet ./...`, `go test ./... -count=1`, `go build ./...` tại checkout DATN-68 | PASS; thay đổi Go chỉ thuộc localdev và harness test |
-| `go vet -tags=integration,projectuidemo ./cmd/server` | PASS; harness opt-in không mở endpoint production |
-| `python3 scripts/authdb/manage.py check`, rồi runner với `go -C <checkout-DATN-68> test -tags=integration -p 1 ./cmd/localdev -count=1 -timeout=5m` | PG18 sở hữu; PASS 2.173s, đủ bảy tài khoản và giữ fixture cũ/schema head |
-| `pnpm check` tại `web/` DATN-68 / DATN-69 / bản ghép | PASS lần lượt 310 / 318 / 340 tests FE, mỗi bản thêm 15 harness tests; lint, format, typecheck, build đạt, không skip. Bản ghép đã chạy lại sau sửa layout 375 px |
-| `node --test scripts/check-project-contract.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs` | 52 tests PASS; đây là kiểm tĩnh |
-| `node scripts/check-harness.mjs`, `git diff --check` | PASS; bản ghép kiểm kê 620 nguồn |
-| `node --test scripts/*.test.mjs` | 74 PASS, 2 SKIP do máy thiếu parser Mermaid local; không coi hai ca skip là đã kiểm |
-| `node scripts/check-feature-plan.mjs --proposal docs/proposals/backend-project-setup.md --tickets docs/proposals/backend-project-setup-tickets.md --openapi docs/api/project-setup.openapi.json --sql-plan docs/proposals/backend-project-setup-sql-plan.md --source .claude/docs/project_task_assignment_workflow.md --source docs/product/functional-requirements.md` | PASS tính nhất quán thiết kế; không chứng minh runtime |
-
-Lệnh browser harness là lệnh ở trên, chạy qua runner tại checkout giữ state và Go `-C` tới source DATN-68; frontend dùng source đã ghép hai ticket. Browser đi qua UI và HTTP tới PostgreSQL thật; không thay API bằng mock. Lượt đầu dùng Accessibility trên Chrome test riêng; lượt tiếp nối dùng Chrome headless/DOM do cửa sổ native không cung cấp AX ổn định. Không cài dependency browser vào dự án.
-
-| Ca browser + PG đã kiểm | Kết quả quan sát |
-| --- | --- |
-| Giám đốc tạo `DEMO-681`, chọn PM; PM chỉ định PTCM; reload | Giữ mã/ngày/PM/PTCM; khi chưa có task hiển thị Chưa có dữ liệu. PM không kiêm PTCM chỉ đọc cấu trúc |
-| Appointment PTCM: hai tab, PM tự kiêm, no-op, mất response | Một tab lưu PTCM, tab giữ before cũ nhận stale và khóa lưu; GET giữ người của lần lưu thắng. PM tự kiêm được commit khi response bị đóng; UI báo unknown, khóa gửi lại, GET/reload xác nhận đúng người. Chọn lại PTCM hiện hành báo không thay đổi |
-| Nháp appointment qua GET503 | Giữ lựa chọn và before cũ, khóa lưu khi lỗi; GET thành công phục hồi cùng nháp, không tự chỉ định |
-| Catalog mất sau khi task form đã tải | UI nhận reference-conflict, bỏ đường lưu lại và hướng dẫn GET đối soát. GET/SELECT xác nhận `UI-REF-LOST` không tồn tại. Xóa đúng skill124 chưa được tham chiếu bằng writer PG fixture có kiểm soát trong case sở hữu; đây không phải bằng chứng UI xóa catalog hoặc race hai adapter |
-| PTCM tạo nhóm; tạo task `UI-TASK-01` với nhóm 25/kỹ năng 125; sửa task và nhóm rồi reload | PG giữ dữ liệu; task Chờ phân công, 8.50 giờ, kỹ năng Cơ bản/trọng số 3/bắt buộc. Picker tải đủ 25 nhóm/125 kỹ năng |
-| Hai tab sửa cùng task | Tab sau lưu thành công; tab giữ before cũ nhận stale và chỉ cho GET đối soát. GET giữ tên của lần lưu thắng |
-| Marker PG `PST_UI_DB` và mất response `PST_UI_LOST` | Không success giả hoặc tự replay. GET sau fault không có nhóm lỗi; GET sau mất response thấy đúng một nhóm đã lưu |
-| Đổi trách nhiệm PTCM rồi lưu nháp, kèm me503 | Resource từ chối, UI dọn cấu trúc/detail/nháp ngay, không đợi me thành công |
-| Limited kèm me503; fixture limited đăng nhập | Workspace bị dọn; đăng nhập limited đi vào cổng đổi mật khẩu, không nhập hoặc thay credential bằng công cụ |
-| GET503 trong lúc có nháp, sau đó phục hồi | Nháp giữ nguyên; fieldset/nút lưu khóa khi quyền chưa xác minh; GET thành công mở lại cùng nháp. Listener refresh được kích hoạt bằng sự kiện focus DOM có kiểm soát |
-| Giám đốc riêng / HR / Admin / employee ngoài dự án | Giám đốc chỉ đọc thông tin, không gọi API nhóm/task khi mở URL cấu trúc. Ba vai ngoài dự án có list rỗng, deep link không mở dữ liệu |
-| Task frozen, project đóng, task chéo project, group filter sai | Không có action sửa/tạo ngoài quyền; không hiển thị task chéo URL; filter sai không mở task |
-| Tìm dự án, page_size=1, Back; logout rồi Back | Kết quả/ô tìm khớp URL; logout/Back về login, không khôi phục nội dung phiên trước |
-| Form rỗng/có nháp, đóng/Escape/click ngoài/focus | Hủy không lưu; nháp có xác nhận bỏ; bỏ nháp hoặc đóng trả focus về trigger. Escape và chuỗi pointerdown/up/click ngoài kiểm bằng DOM events trên Chrome; chưa nhận đây là bằng chứng phím/chuột native |
-| Viewport 375 px | Danh sách dự án/cấu trúc và form dự án/task không tràn ngang toàn trang; form cuộn dọc. Đã sửa ô tìm task bị co hẹp khi đứng cạnh bộ lọc nhóm |
-
-**Đối soát và dọn:** ba lượt `TestProjectSetupUIDemoServer` PASS 3001.646s, 1274.004s và 347.793s. Lượt đầu: 5 project/3 task/32 audit; lượt tiếp nối: 4 project/4 task/33 audit và một response bị đóng sau commit; lượt bổ sung appointment/reference: 4 project/3 task/33 audit và một response appointment bị đóng sau commit. Guard không tìm thấy marker lỗi PG còn lưu, mỗi project/task có đúng một history khởi tạo. Số row là đối soát fixture, không phải số ca E2E.
-
-Sau khi harness đã dọn, chạy tuần tự qua cùng runner:
-
-```sh
-python3 scripts/authdb/manage.py run -- go -C <checkout-DATN-68> test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
-python3 scripts/authdb/manage.py check
-```
-
-Root-empty PASS 0.612s sau lượt tiếp nối và 0.539s sau lượt bổ sung; check xác nhận PG18/owner, root public_tables=0. Vite và các profile Chrome test đã dừng, profile dùng một lần đã dọn; cổng debug DOM chỉ dùng loopback và đã đóng. Không sửa DB localdev/Neon hoặc Chrome cá nhân.
-
-**Review và giới hạn:** review nguồn độc lập đã xử lý các finding về refresh/nháp, phản hồi GET cũ, quyền404, vòng GET, focus và thông báo no-op. Review độc lập nguồn hiện tại đã khép các finding; kiểm source và unit/resource tests không thay browser/PG.
-
-Môi trường FE: Node26.14.0/pnpm11.19.0; khai báo dự án vẫn Node24.x. Cảnh báo engine và chunk build lớn không bị tắt. Chưa chạy lại full suite bốn package PG ở ticket UI này; backend DATN-67 không đổi, dùng lại bằng chứng hồi quy đã bàn giao. Chưa kiểm lại đầy đủ phím/chuột native sau lỗi AX, mọi tổ hợp quyền/thiết bị, mọi lỗi mạng hoặc DB vật lý outage; fault trên là kiểm soát trong harness. HTTPS/Neon/deploy chưa kiểm.
-
-Workspace PST-T06 là điểm ghép `ServerProjectStructure` của PST-T07; giữ phần gọi component này khi bàn giao hai nhánh, cùng query task/group/filter đã chốt. FR và kiểm xuyên luồng tổng hợp tiếp tại DATN-70; không nhận phần phân công/execution hoặc toàn FR-031/032/037/039 từ hai UI này. Trạng thái Jira được cập nhật sau bàn giao và merge theo workflow.
-
-### Brief DATN-61 / MSK-T12 — Bàn giao demo kỹ năng 03/12
-
-Kiểm bản ghép từ `main 6ee263b` theo [proposal MSK mục 3/7–10](../docs/proposals/backend-manual-skills.md), [SQL/test plan mục 7–8](../docs/proposals/backend-manual-skills-sql-plan.md) và các brief F1–F3 bên dưới. Mục tiêu là chạy lại catalog → ADD/UPDATE → quyết định → thông báo → official/lịch sử trên UI và PostgreSQL test, tổng hợp MSK-DB01–12/FR cùng giới hạn. Dùng lại harness và test còn khớp nguồn; chỉ bổ sung kiểm chứng hoặc sửa lỗi có căn cứ. Không thêm nghiệp vụ CV/task/storage, công thức, endpoint hoặc dependency. Tiêu chí: các cổng Go/PG/FE/contract/harness, browser và cleanup có kết quả; [runbook demo](../docs/api/auth-runbook.md) ghi cách chạy, tài khoản tổng hợp, flow báo cáo và phần chưa kiểm. Chưa coi checklist là PASS.
-
-### Brief DATN-60 / MSK-T11 — Thông báo kỹ năng
-
-Nối ba sự kiện kỹ năng vào chuông/panel server hiện có theo [proposal MSK mục 6.3–6.4/7](../docs/proposals/backend-manual-skills.md#63-thông-báo) và [canonical notifications PCA](../docs/api/profile-change-approval.openapi.json). Giữ danh sách trộn hồ sơ/kỹ năng, filter all/unread, phân trang và count từ server. Không thêm dependency, endpoint, polling hoặc trang mới.
-
-Thông báo gửi mở `/skill-reviews?request_id=<id>` sau GET scope review; thông báo kết quả mở `/skills?request_id=<id>` sau GET scope self. GET phải được phép trước khi mở và đánh dấu đọc; mở chuông/filter/page không tự read. Quyền đọc thông báo chính chủ độc lập quyền tài nguyên. Mở lại đúng URL vẫn tải chi tiết/dữ liệu hiện hành; read lỗi được hiển thị để tải lại đối soát hoặc retry thủ công, không lặp submit/decision.
-
-Adapter/opener/resource và panel nằm trong `src/features/notifications/`. Dọn request đang chờ khi đổi phiên; kiểm quyền không thành công không được giữ workspace đặc quyền chờ me trả về. Kiểm phiên nền bình thường vẫn giữ nháp. Ngoài phạm vi: email/push, sự kiện khác contract và dữ liệu task/CV/tệp.
-
-Tiêu chí: `pnpm check`, bộ contract/harness và browser với PostgreSQL test cho submit → thông báo Giám đốc → quyết định → thông báo owner, mixed hồ sơ/kỹ năng, count/filter/read, lỗi tải/read, phiên/deep link và focus/mobile 375 px. Lệnh, kết quả thực chạy và giới hạn ghi ở [runbook DATN-60](../scripts/authdb/README.md); chưa dùng kết quả adapter thay bằng chứng DB/browser.
-
-### Brief DATN-58 / MSK-T09 — Năng lực và đề nghị kỹ năng cá nhân
-
-Nhân viên xem năng lực chính thức, gửi đề nghị bổ sung/điều chỉnh và đọc lịch sử tại `/skills`. Nguồn áp dụng: [proposal MSK mục 6.2/6.4/7](../docs/proposals/backend-manual-skills.md#6-contract-hành-vi), [OpenAPI MSK](../docs/api/manual-skills.openapi.json) và FR-017/023, phần văn bản của FR-024. Dữ liệu chờ xét duyệt được trình bày riêng, không thay năng lực chính thức.
-
-Form đặt hướng dẫn bốn mức thu gọn ngay dưới lựa chọn mức đề nghị; dùng nhãn “Năng lực hiện tại” và “Minh chứng tham khảo (không bắt buộc)” cùng gợi ý mô tả công việc, kết quả hoặc đường dẫn. Phạm vi vẫn chỉ nhận văn bản, không liên kết dự án/task. Điều chỉnh bố trí/câu chữ giữ nguyên cấu trúc payload; giới hạn năm áp dụng theo đoạn bên dưới. Kiểm lại sau chỉnh form và giới hạn năm: `pnpm check` bản ghép đạt 280 tests frontend/model, 15 harness tests và lint/format/typecheck/build; tự review và review độc lập không có finding mới. Chưa kiểm lại browser sau điều chỉnh này; bằng chứng browser bên dưới thuộc bố trí trước đó.
-
-Giới hạn năm đề nghị mới theo chốt30/11 là0–60, tối đa một chữ số thập phân; NULL khác0, không tự làm tròn. Parser vẫn đọc số năm lịch sử, before và đề nghị đã lưu theo contract; không sửa dữ liệu cũ. Rà validation tên/mức/văn bản, giữ giới hạn và ngoại lệ legacy đã duyệt; không tự đặt độ dài tối thiểu cho nội dung hay suy mức từ số năm.
-
-Màn server dùng `ServerPersonalSkills`, form/detail và resource trong `src/features/skills/`. Phân trang năng lực độc lập với lịch sử trên URL; picker tải đủ danh mục và lookup official theo kỹ năng trước khi dựng before. Form giữ snapshot và nháp trong cùng phiên; năm giữ kiểu chuỗi/null, note không sửa giữ nguyên dữ liệu legacy. Kết quả gửi chưa rõ khóa gửi lại và hướng dẫn GET lịch sử/chi tiết để đối soát. Dữ liệu, nháp và GET bị dọn khi phiên/quyền không còn hiệu lực; không lưu payload/key vào localStorage hoặc URL.
-
-Tiêu chí nghiệm thu: adapter/resource tests và `pnpm check`; browser với PostgreSQL test cho gửi ADD/UPDATE, lịch sử/detail/reload, lookup ngoài trang, năm/null/note legacy, stale/pending/kết quả chưa rõ, deep link/phiên và focus/responsive 375 px. Không nối CV/tệp/căn cứ task, bổ sung/rút pending hoặc sửa official trực tiếp.
-
-### Brief DATN-59 / MSK-T10 — Giám đốc xét duyệt kỹ năng
-
-Giám đốc đối chiếu và quyết định đề nghị của người khác tại `/skill-reviews`. Nguồn áp dụng: [proposal MSK mục 6.1–6.4/7](../docs/proposals/backend-manual-skills.md#6-contract-hành-vi), [OpenAPI MSK](../docs/api/manual-skills.openapi.json), FR-027 và phần văn bản của FR-026. Hàng chờ mặc định PENDING; đóng chi tiết giữ filter/page và lịch sử cùng nhân viên/kỹ năng.
-
-Màn server dùng `ServerSkillReviews`, dialog và review resource riêng. Chi tiết hiển thị before/proposed/current và giữ version đã đọc khi quyết định. Cả approve/reject đều cần lý do; ý kiến chuyên môn chỉ là văn bản ghi nguồn/nội dung, không thêm cấp duyệt. Không tự xử lý đề nghị của mình; target inactive hoặc official stale chặn approve nhưng vẫn cho reject hợp lệ theo server. Sau kết quả chưa rõ, người dùng tải lại GET để đối soát; không tự gửi quyết định lần nữa. Mất DIRECTOR/limited phải dọn ngay list/detail/nháp và bỏ phản hồi cũ, kể cả me tiếp theo lỗi 503.
-
-Tiêu chí nghiệm thu: adapter/resource tests và `pnpm check`; browser với PostgreSQL test cho hàng chờ/detail/history, approve/reject/reload, không self, target inactive, stale/version/terminal, hai tab, mất quyền/phiên, kết quả chưa rõ và focus/responsive 375 px. Không sửa proposed, thêm cấp chuyên gia/chữ ký, mở quyền task/CV hoặc thay thiết kế frontend.
-
-#### Phần dùng chung và cách kiểm hai ticket
-
-`skill-requests-api.ts` và `ServerSkillRequestDetails.tsx` là adapter/DTO và phần trình bày dùng chung cho self/review; DATN-58 bàn giao nguồn chung, DATN-59 tái sử dụng. Resource và trạng thái nháp của hai vai tách riêng. Menu lấy quyền từ principal server; giữ home/login/cổng đổi mật khẩu hiện hành, không dùng dữ liệu demo khi API lỗi. Không thêm dependency, migration hoặc endpoint sản phẩm.
-
-Tại `web/`, chạy `pnpm check`; tại gốc chạy bộ contract/harness và `git diff --check` theo [runbook DATN-58/59](../scripts/authdb/README.md). Runbook giữ lệnh dựng backend/FE, tài khoản tổng hợp, fixture, fault có kiểm soát, cách dọn và ma trận kết quả theo từng tầng.
-
-Kiểm tự động ngày 30/11/2026: `pnpm check` bản ghép đạt 280 tests frontend/model, bản riêng DATN-58 đạt 265 và DATN-59 đạt 259; mỗi bản đạt 15 harness tests cùng lint/format/typecheck/build. Bộ 48 tests contract/harness và diff check đạt. Build còn cảnh báo chunk hơn 500kB. Review nguồn độc lập không còn finding P1/P2 tại mốc này; kết quả review và tests adapter không thay bằng chứng browser/PostgreSQL. Các ca browser đã kiểm, ca còn thiếu và cleanup được ghi riêng trong runbook, không suy hoàn thành ticket từ số lượng tests.
-
-### Brief DATN-53 / MSK-T04 — UI danh mục kỹ năng server
-
-Nối `/skill-catalogs/categories` và `/skill-catalogs/skills` cho Giám đốc từ principal server, dùng tám API DATN-52 và visual/primitives hiện có. Nguồn: proposal MSK mục6.2/6.4/7, canonical danh mục và FR-016. Giữ home/login/limited; không mở `/skills`, dashboard, sửa năng lực hoặc action chưa có API. Form giữ before đã đọc, tải đủ trang nhóm, xử lý stale/tham chiếu và đối soát GET sau lưu chưa rõ; mất quyền dọn ngay dữ liệu/nháp dù me lỗi. Tiêu chí: adapter/resource tests, pnpm check, browser PostgreSQL thật CRUD/reload/stale/reference/quyền/focus375px và review.
-
-Adapter/resource server ở `src/features/skill-catalog/skill-catalog-api.ts` và `skill-catalog-resource.ts`; màn/dialog riêng không import demo. Picker tải đủ trang nhóm; nếu tổng thay đổi, trùng ID hoặc thiếu mục giữa các trang thì yêu cầu tải lại. Resource giữ before và editor, hủy GET và xóa editor ngay khi quyền/phiên không còn hiệu lực. Sau 401/403, kiểm phiên foreground bỏ principal cũ trước khi chuyển URL có thể dựng resource mới; refresh nền bình thường cùng phiên vẫn giữ nháp.
-
-Kiểm tự động ngày28/11/2026, từ main `e7dd1c9`: tại `web/`, `pnpm check` đạt243 tests frontend/model (14 tests adapter/resource mới),15 tests harness, lint/format/typecheck/build; build còn cảnh báo chunk hơn500kB. Tại gốc, bộ48 tests contract/harness với năm file kiểm MSK/PCA/OAP/auth/harness, `node scripts/check-harness.mjs` (516 nguồn) và `git diff --check` đạt. Go vet/unit/build, tagged vet và compile harness đạt. Dependency/lockfile không đổi. Tests adapter dùng HTTP giả chỉ kiểm logic frontend; browser và PostgreSQL được ghi riêng dưới đây. Review độc lập đã kiểm lại regression 403 → resource mới khi me pending rồi503; không còn finding chặn trong diff sau sửa.
-
-Các lệnh kiểm ở gốc source DATN-53:
-
-```sh
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go vet ./...
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go test ./... -count=1
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go build ./...
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go vet -tags=integration,profileuidemo ./cmd/server
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go test -tags=integration,profileuidemo ./cmd/server -run '^$'
-node --test scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
-node scripts/check-harness.mjs
-git diff --check
-```
-
-#### Chạy hằng ngày bằng một lệnh
-
-Mở Docker Desktop, rồi tại `web/` của source DATN-53 chạy `pnpm dev`. Lệnh này chạy FE5174 và backend8080 trên DB local tạm được kiểm owner/cluster. Khi chạy trong Git worktree, script dùng state runner tại checkout chính, không sao chép credential hoặc nhận DB khác từ shell. Backend dùng `GMAIL_OAUTH_CREDENTIALS_FILE` nếu có, mặc định là file local `~/.config/taskassign/gmail-oauth.json` đã cấp quyền theo [runbook Gmail](../cmd/gmail-setup/README.md); vẫn từ chối file thiếu/sai quyền hoặc cấu hình lỗi. Seed và CRUD danh mục không gửi thư. Ctrl+C dừng cả FE/BE và dọn DB của lượt chạy; lần sau dựng lại dữ liệu ban đầu.
-
-```sh
-cd /private/tmp/ai-staffing-DATN-53/web
-pnpm dev
-```
-
-Mở `http://127.0.0.1:5174/login`, dùng `director@example.invalid` / `12345678`. Fixture gồm102 nhóm và `Kỹ năng đang sử dụng` thuộc `Nền tảng`, được năng lực của `employee@example.invalid` tham chiếu. Nhân viên này dùng cùng mật khẩu fixture; ba tài khoản HR/Admin/limited hiện hữu giữ nguyên tại [tài khoản demo](../docs/api/demo-accounts.md). Có thể kiểm CRUD/reload, hai tab stale, duplicate, xóa còn tham chiếu và picker nhiều trang. Không chạy đồng thời harness bên dưới vì dùng chung cổng5174. `MSK53_DB`, `MSK53_LOST` và tín hiệu đổi quyền chỉ có trong harness riêng; `pnpm dev` không cài fault hoặc endpoint điều khiển.
-
-Kiểm bổ sung localdev ngày28/11/2026: Go vet/unit/build đạt; `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_dev.py' -v` đạt7 tests và bộ guard `scripts/authdb/test_manage.py` đạt8 tests. Qua runner tại checkout chính, `GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration -p 1 ./cmd/localdev ./cmd/server -count=1 -timeout=5m` đạt2.814s/34.367s. Bộ48 contract/harness tests, kiểm kê nguồn và diff check đạt. Review độc lập phần seed/runner không còn finding chặn.
-
-Chạy chính `pnpm dev` từ worktree đạt: FE5174/backend8080; HTTP qua Vite proxy xác nhận năm tài khoản,102 nhóm qua hai trang, CRUD/đọc lại, chặn xóa skill được tham chiếu và quyền/limited. Không gọi gửi mail. Đây là kiểm HTTP/PG của lệnh local, không phải lượt browser mới thay cho ma trận phía dưới. Sau Ctrl+C, đối soát metadata xác nhận DB mới đã dọn và giữ nguyên bốn DB local có sẵn; không có auth_case còn lại. `TestAuthRepositoryRootRemainsEmpty` đạt0.573s, DB gốc0bảng; cổng5174/8080 đã nhả.
-
-#### Chạy lại browser với PostgreSQL test và fault có kiểm soát
-
-Harness `TestSkillCatalogUIDemoServer` chỉ có trong build tag `integration,profileuidemo`, mở backend18080 với Origin chính xác `http://127.0.0.1:5174`, không gửi Gmail. Dừng các lượt DB/browser khác trước khi chạy; runner phải giữ state test sở hữu đã được xác minh.
-
-```sh
-# Terminal 1, tại checkout giữ state runner
-python3 scripts/authdb/manage.py check
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration,profileuidemo -p 1 ./cmd/server -run '^TestSkillCatalogUIDemoServer$' -count=1 -v -timeout=55m
-
-# Terminal 2, tại web/ của cùng source
-VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
-```
-
-Sau merge, khi chạy tại checkout chứa source này, bỏ phần `-C /private/tmp/ai-staffing-DATN-53` và giữ `go test …` sau dấu `--` của runner. Không dùng `localhost` thay cho Origin127.0.0.1 của harness. Chờ dòng `Skill catalog UI test ready` trước khi mở browser.
-
-Tài khoản tổng hợp: `director@example.invalid`, `employee@example.invalid`, `hr@example.invalid`, `admin@example.invalid`, `limited@example.invalid`; mật khẩu fixture là `12345678`. Limited có DIRECTOR+ADMIN nhưng chỉ vào cổng đổi mật khẩu; không cần đổi credential để kiểm. Fixture có102 nhóm, một kỹ năng được official tham chiếu. Tạo mục mới để kiểm CRUD; dùng hai tab sửa cùng mục để kiểm stale, chọn nhóm cuối để kiểm picker nhiều trang, rồi reload đối chiếu.
-
-Fault opt-in: tên `MSK53_DB` khiến PG từ chối ghi; tên `MSK53_LOST` đóng socket sau commit thật. Chỉ dùng marker trên DB case dùng một lần này. Harness in PID của chính lượt chạy: `kill -USR2 <PID>` bỏ/phục hồi DIRECTOR; `kill -HUP <PID>` bật/tắt limited của director. Khi một trong hai quyền/cờ bị chặn, me trả503 để kiểm dọn màn trước khi xác nhận phiên thành công. Mở nháp trước tín hiệu, bấm Lưu sau tín hiệu và kiểm không còn form/bảng. Gửi lại cùng tín hiệu để phục hồi fixture. Không có endpoint điều khiển production.
-
-Kết thúc bằng `kill -USR1 <PID>` để đối soát audit và dọn đúng DB case; Ctrl+C Vite. Sau đó kiểm lại:
-
-```sh
-python3 scripts/authdb/manage.py check
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=30s
-```
-
-#### Kết quả browser thực chạy — 28/11/2026
-
-macOS arm64, Go1.27.4, Node24.15.0/pnpm11.19.0; PostgreSQL18 test đúng owner/system-ID. Các ca nghiệp vụ dùng in-app browser; responsive dùng cửa sổ Chrome riêng với viewport375×812, đã reset viewport và đóng tab sau kiểm. Dữ liệu tổng hợp, backend/DB thật; không dùng HTTP fake làm bằng chứng persistence.
-
-| Ca | Kết quả quan sát |
-|---|---|
-| Nhóm và kỹ năng CRUD/reload | Tạo nhóm có padding được trim; đổi tên rồi reload giữ dữ liệu. Tạo kỹ năng, đổi tên/chuyển nhóm, reload; xóa kỹ năng rồi nhóm và reload không còn mục |
-| Định danh/liên kết/no-op | Nhóm ID103 đổi tên vẫn ID103 trong picker, kỹ năng giữ liên kết và hiện tên nhóm mới. Lưu không đổi hiện thông báo no-op. ID kỹ năng bất biến và audit no-op được kiểm tiếp ở PG DATN-52, không suy riêng từ nhãn trên UI |
-| Hai tab stale | Tab2 giữ before cũ; sau tab1 lưu, tab2 không ghi đè, form khóa và báo stale; GET đối soát hiện tên mới |
-| Tham chiếu/duplicate | Xóa nhóm còn skill và skill còn official đều bị chặn. Thêm tên trùng hiện lỗi, không báo success |
-| Unicode/tìm/lọc/trang | Tên100 code point với emoji và padding lưu được;101 bị chặn. Tìm `%_` là literal cho đúng một mục; chọn nhóm lọc ra trang rỗng đúng; trang2 và query/page hiện đúng |
-| Picker đủ trang | Đọc103 nhóm sau tạo; chọn được Nhóm thử101 và nhóm mới ở trang sau, không chỉ20/100 mục đầu |
-| Lỗi PG và mất phản hồi | `MSK53_DB` không có row khi GET lại. `MSK53_LOST` được tìm thấy sau GET; form báo chưa rõ kết quả, khóa gửi lại. Không suy lỗi mạng là chắc chắn chưa lưu |
-| Mất DIRECTOR/limited + me503 | Đang có nháp, bỏ role hoặc bật limited rồi Lưu: không còn form/bảng; deep link vẫn màn chưa thể xác nhận phiên, không khôi phục UI quản trị |
-| Role/navigation/logout | Employee, HR và Admin-only vào URL quản trị đều bị từ chối, không menu kỹ năng quản trị. HR vẫn về danh mục tổ chức; Admin/employee/Director về hồ sơ. Limited DIRECTOR+ADMIN deep link vẫn đổi mật khẩu; logout/Back vẫn login |
-| Focus/nháp/responsive | Escape/nút đóng mở xác nhận bỏ nháp, tiếp tục giữ nội dung; bỏ hoặc đóng form rỗng trả focus nút mở. Mobile375px: document375, dialog343, vùng bảng335/table520 cuộn bên trong; thiếu nhóm đưa focus đúng select; Escape/hủy trả nút Thêm |
-
-Harness đạt1449.271s, đối soát11 audit đúng actor fixture; DB case được dọn. Guard sau lượt browser xác nhận DB gốc0bảng; `TestAuthRepositoryRootRemainsEmpty` đạt1.139s. Đây là kiểm cleanup, không cộng thành số luồng E2E.
-
-Giới hạn: kiểm viewport giả lập, chưa thiết bị vật lý hoặc mọi trình duyệt/tổ hợp role. Lost-response là fault socket có kiểm soát sau commit, không đại diện mọi lỗi mạng. Lượt browser28/11 có log `INTERNAL_ERROR` cho GET bị hủy; không nhận lượt đó là kiểm “log sạch”. Cách phân loại tại auth và danh mục kỹ năng được sửa tiếp ngày29/11 như mục bên dưới. Không kiểm Neon/HTTPS/deploy, UI kỹ năng chính chủ/xét duyệt hoặc thông báo kỹ năng. Các phần đó thuộc task tiếp nhận.
-
-#### Request bị hủy khi chuyển màn hoặc tải lại — 29/11/2026
-
-Tại xác thực phiên và danh mục kỹ năng, lỗi `context.Canceled` thuần chỉ được ghi DEBUG (`REQUEST_CANCELED`, request_id) khi context của request cũng bị hủy. Server ngắt response bằng `http.ErrAbortHandler`, không trả200 rỗng. Lỗi DB500/503, timeout503 và `COMMIT_OUTCOME_UNKNOWN` vẫn ghi ERROR; lỗi ghép chứa DB/commit không bị bỏ theo trạng thái hủy của request. Không log lỗi thô, cookie hoặc query. Các mapper nghiệp vụ khác giữ nguyên trong phạm vi này.
-
-Kiểm Go vet/unit/build và bộ48 contract/harness tests đạt. Kiểm focused dưới đây đạt, gồm phân loại lỗi, redaction và connection TCP thật qua cả middleware xác thực/recover; test dùng stub để điều khiển lỗi, không thay bằng chứng PostgreSQL. Sub-agent review và kiểm `-race` độc lập không còn finding chặn.
-
-```sh
-GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache go test -race ./internal/transport/http -run 'TestRequestCancellation|TestCanceledRequest|TestCSRFBootstrapThroughRouter|TestSkillCatalogHTTP' -count=1
-```
-
-Regression PostgreSQL18 qua runner sở hữu đạt: `GOCACHE=/private/tmp/ai-staffing-DATN-52-go-cache python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-DATN-53 test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m`. Chạy tuần tự, kết quả lần lượt27.271s/55.676s/6.728s/34.136s, gồm auth/OAP/PCA/danh mục kỹ năng. Guard trước chạy xác nhận PG18 đúng owner và DB gốc0bảng; không dùng DB demo đang mở làm fixture kiểm thử.
-
-Backend do `pnpm dev` dựng không tự nạp lại Go. Muốn dùng bản sửa cần dừng rồi chạy lại `pnpm dev`; DB demo của lượt cũ được dọn và seed lại theo runner. Không dừng tiến trình hay thay dữ liệu của người dùng trong lượt sửa này. Chưa chạy lại browser sau sửa logging.
-
-### Brief MSK — kỹ năng thủ công cho 03/12
-
-Tái sử dụng màn/primitives kỹ năng theo [proposal mục 7](../docs/proposals/backend-manual-skills.md#7-brief-ui-và-url). URL: `/skills`, `/skill-reviews`, `/skill-catalogs/categories`, `/skill-catalogs/skills`; `request_id` chỉ mở chi tiết sau GET kiểm quyền. Giữ home/login/cổng đổi mật khẩu hiện hành.
-
-Đợt này chỉ nhận văn bản, chưa nối CV/tệp/task hoặc bổ sung/rút pending. Tách adapter server/demo; khi mất quyền phải dọn dữ liệu đặc quyền ngay, kể cả `/auth/me` tiếp theo lỗi 503. Cổng nghiệm thu UI là `pnpm check` và browser với PostgreSQL thật. Thứ tự và cặp task song song tại [delivery-plan](../docs/ai/delivery-plan.md#triển-khai-song-song-từ-đợt-msk).
-
-### Brief sửa lỗi sau review — 27/11/2026
-
-Mục tiêu: nút Tìm kiếm tại `/personnel/employees` submit đúng form; server và localdev có hạn đọc toàn request để body dang dở không giữ kết nối vô hạn. Nguồn: finding R1/R2 của lượt review27/11, contract PCA F4 và cấu hình HTTP hiện hành. Đồng thời làm rõ comment RejectInput và health theo quy ước đã chốt. Ngoài phạm vi: nghiệp vụ/quyền/schema/dependency, đổi primitive Button, refactor đang có và Git handoff. Tiêu chí: kiểm click/Enter phù hợp, test TCP body dang dở/đầy đủ, Go/FE/contract/regression PG, tự review và sub-agent review; [kết quả thực chạy và giới hạn](../docs/api/auth-runbook.md#10-sửa-lỗi-tìm-kiếm-và-hạn-đọc-request--27112026) đã ghi sau kiểm.
-
-### Đơn giản hóa frontend hồ sơ — 27/11/2026
-
-- Mục tiêu: bỏ toán tử ba ngôi lồng nhau trong màn hồ sơ server và chỉ dựng payload đề nghị một lần tại form; giữ nguyên hành vi theo brief DATN-43, OpenAPI PCA và workflow hồ sơ bên dưới.
-- Ngoài phạm vi: nghiệp vụ, giao diện, backend/DB, dependency và Git handoff. Giữ kiểm tra tại API, chống gửi trùng, xử lý stale/chưa rõ kết quả gửi, hủy request và xóa dữ liệu khi đổi phiên.
-- Tiêu chí: tự review diff, kiểm tra luồng form và chạy các cổng frontend; ghi rõ kết quả thực chạy cùng giới hạn sau kiểm.
-- Đã sửa: form dựng và kiểm tra payload một lần rồi truyền lên màn cha; lớp API vẫn kiểm tra trước POST. Bỏ ba ngôi lồng nhau ở các nhánh tải hồ sơ/lịch sử/chi tiết, nhãn/hướng dẫn form, badge trạng thái, xử lý lỗi gửi và kiểm tra DTO trạng thái. Dùng điều kiện hiển thị/if–else, không thêm helper hoặc dependency.
-- Kiểm tra: `pnpm check` đạt15 tests harness,191 tests frontend, lint/format/typecheck/build. Bổ sung các trường hợp DTO approved/rejected hợp lệ và sai người xử lý/lý do vào test hiện có. Browser local dùng component thật và fetch giả: validation không POST, focus lỗi; gửi một POST với patch/trim/phone NULL đúng và chi tiết pending; official giữ nguyên; stale và lỗi503 sau POST khóa form, lịch sử cũ không dùng đối soát; tải lại lịch sử rồi đối soát mở được bản nháp; hủy bản nháp không POST và trả focus đúng nút/heading. Fixture chỉ ở thư mục tạm, không API/DB thật.
-- Giới hạn: không kiểm lại PostgreSQL/backend thật hoặc viewport mobile trong đợt refactor này. Giữ các thay đổi có sẵn ngoài frontend; chưa stage/commit/push. Bước tiếp theo: Quân đọc lại diff frontend trước khi chọn phần refactor tiếp.
-- Review tiếp nối ngày27/11: rà cả refactor validation tài khoản/danh mục và frontend; tự review cùng sub-agent độc lập chưa phát hiện thay đổi hành vi. Đối chiếu tạm với mã trước refactor đạt24.700 trường hợp validation,924 trường hợp DTO và36 tình huống lỗi gửi/state; đây là phép so sánh tự động với đầu vào tổng hợp, không phải số luồng E2E. Validation giữ trim Unicode, giới hạn, nullable và bản sao đầu vào; form vẫn kiểm tại biên API, chặn gửi đôi và giữ xử lý stale/chưa rõ kết quả.
-- Đã ghép để kiểm trên bản tạm từ `main` tại commit `68eb83a`, giữ sửa DATN-46 về đồng bộ official/lịch sử khi mở kết quả và callback cập nhật thông báo. Tại bản ghép: `go vet ./...`, `go test ./... -count=1`, `go build ./...`, `pnpm check` (229 tests FE,15 tests harness, lint/format/typecheck/build), bộ42 tests contract/harness, kiểm kê481 nguồn và `git diff --check` đều đạt. Checkout gốc giữ nguyên17 file dirty, không mang lại hướng dẫn PR đã merge tại PR62 hoặc dòng trắng không thuộc refactor. Lượt review này chưa chạy lại browser/PG; không nhận bằng chứng từ adapter giả là runtime thật. Chưa stage/commit/push.
-
-
-#### Kiểm trước bàn giao GitHub — 27/11/2026
-
-Bản refactor trên `main ff22d78` đã giữ đầy đủ sửa tìm kiếm/hạn đọc request của PR63. Chạy lại `go vet ./...`, `go test -race ./... -count=1`, `go build ./...` PASS; tại `web/`, `pnpm check` PASS229 tests FE và15 harness tests cùng lint/format/typecheck/build. Bộ42 tests contract/harness, kiểm kê483 nguồn và diff check PASS. Không thêm dependency, schema hoặc endpoint. Hai nhánh refactor/convention được thử ghép bằng `git merge-tree --write-tree`, không xung đột sau khi tách vị trí hướng dẫn trong web/AGENTS.
-
-Qua runner tại checkout gốc, `python3 scripts/authdb/manage.py check` xác nhận PG18 test đúng owner/cluster, DB gốc0bảng. Lệnh `python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-refactor-review test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m` PASS tuần tự: migrations13.533s, repository38.228s, HTTP6.077s, server20.665s; suite không báo lỗi cleanup. Đây là regression PG thật, khác browser fetch giả của đợt refactor ban đầu. Không chạy lại browser trong lượt bàn giao này; giữ giới hạn mobile/full E2E như trên, không lấy test adapter hoặc review thay bằng chứng đó. Môi trường macOS arm64, Go1.27.4, Node24.15.0, pnpm11.19.0; không đọc .env hoặc truy cập Neon.
-
-### Brief DATN-48 / PCA-T12 — UI HR hồ sơ hành chính
-
-Brief đã được Quân xác nhận: `/personnel/employees` và `/{id}`, menu HR từ quyền server, giữ đích login/cổng limited. Nguồn: proposal PCA mục4–9, SQL9.4, OpenAPI F4, FR-012 và BR-001. Reuse visual/primitives, adapter async riêng server; patch/before chỉ trường đổi, không rebase draft khi refresh nền. Lỗi chưa rõ kết quả dùng GET đối soát, không tự PATCH lại. Ngoài phạm vi: CV/vô hiệu hóa/quyền/reset, API đọc audit, schema/dependency, Neon/deploy và Git handoff. Tiêu chí: pnpm check, browser PG thật, race hai adapter direct edit–approve, regression Go/PG/contract, tự review và sub-agent review. Chỉ ghi PASS sau thực chạy.
-
-#### Nguồn triển khai và kiểm thực
-
-Nhánh `feature/DATN-48-hr-personnel-ui` từ main750cae4 (PR60 đã merge). File mới: `ServerAdministrativeProfiles.tsx`, `AdministrativeProfileForm.tsx`, `administrative-profile-api.ts`/`administrative-profile-resource.ts` và hai file test cùng miền. Shell/navigation nối menu và URL đã chốt; catalog adapter nhận AbortSignal optional để dọn GET khi đổi phiên/rời màn. Không import demo, thêm dependency hoặc đổi lockfile. Working tree gốc có thay đổi ngoài phạm vi được giữ nguyên.
-
-Bằng chứng/lệnh/giới hạn và kịch bản F4 xem [runbook phần9](../docs/api/auth-runbook.md#9-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính). Lượt browser ngày25/11/2026 dùng in-app browser/PG18 test thật: HR login → list4 hồ sơ → detail user101/employee1001 phone/address NULL → sửa fullname/address → reload giữ DB; tab1 sửa fullname, tab2 giữ before cũ →409stale khóa gửi lại và có nút GET đối soát. Focus về `personnel-heading` sau lưu/reload quan sát được. Harness kết thúc/dọn PASS2402.079s, đối soát2 audit hành chính đúng HR fixture,0 request/notification. Không suy0 request là đã kiểm regression đề nghị qua UI.
-
-Ngày26/11, công cụ browser báo `Local browser access is unavailable for this chat`; reset không khôi phục, native fallback bị hết phiên/timeout và Chrome đang do người dùng sử dụng nên không tiếp tục tranh quyền điều khiển. **Ở lượt agent ban đầu chưa khép** browser fault PG/mất phản hồi sau commit, email session/no-op, catalog edit/phone NULL sau sửa, role/limited/logout/Back, responsive/dirty-discard và direct edit→approve request cũ. Có unit/HTTP/PG cho nhiều ca tương ứng nhưng không thay bằng chứng browser. Cổng cuối `pnpm check` PASS229 tests FE/model (15 mới),15 tests harness, lint/format/typecheck/build;42 contract/harness tests, kiểm kê481 nguồn và diff check đạt. Tự review/sub-agent hai lượt đã sửa Unicode email/class/focus/discard, thêm abort catalog GET và trạng thái no-op. Tiếp nối26/11: Quân đã kiểm thủ công theo hướng dẫn, xác nhận các nhóm email/session, cùng/khác trường, PGfault/lostPATCH, quyền/limited, mobile/focus và cleanup đều PASS, rồi giao bàn giao Git. Nguồn xác nhận/mức kiểm tại runbook phần9; đủ phạm vi FR-012 để bàn giao/merge, không tự Jira Done hoặc nhận FR-013. Không gọi lượt kiểm của Quân là agent trực tiếp quan sát lại.
-
-### DATN-46 / PCA-T10 — kiểm xuyên F1–F3
-
-Mục tiêu: nghiệm thu self gửi → HR xử lý → thông báo kết quả và official/lịch sử trên bản ghép `2278de8`, theo proposal PCA mục4–9, OpenAPI canonical và SQL plan PCA-DB01–10/12. Giữ URL/login/limited đã chốt. Đầu ra là runbook demo26/11, ma trận bằng chứng/FR và giới hạn; không mở F4, workflow mới, Neon/deploy hoặc tự bàn giao Git. Tiêu chí: Go/PG/FE/contract/harness và browser thật có kết quả, lỗi chặn được xử lý/retest, tự review cùng sub-agent review trước bàn giao. Kết quả được ghi sau thực chạy.
-
-- [Runbook demo/bằng chứng/FR DATN-46](../docs/api/auth-runbook.md#8-datn-46--pca-t10--demo-hồ-sơ-ngày26112026) là nguồn tổng hợp, không thay contract. [Ma trận PostgreSQL/regression](../scripts/authdb/README.md#datn-46--pca-t10--ma-trận-pg-và-regression) giữ PCA-DB01–10/12.
-- Lỗi tích hợp DATN-43/45 tìm bằng browser hai tab: detail đã APPROVED nhưng lịch sử owner còn PENDING. Sau GET detail hợp lệ, UI tải lại official/lịch sử; bỏ thông báo submit cũ khi có terminal. Phản hồi đã hủy/đổi phiên không kích hoạt tải lại; không remount bản nháp do refresh nền. Ca request5/hai tab và giữ draft đã retest browser trên PG thật, không lấy test helper thay component proof.
-- `pnpm check` sau sửa PASS214 FE tests +15 harness, lint/format/typecheck/build. Browser gửi/duyệt/từ chối/stale/khác trường/terminal/lost POST/quyền/limited/logout/Back/mất HR và own read có kết quả; harness PASS474.04s rồi dọn case. Không kiểm browser DB vật lý outage/read204 mất phản hồi; giới hạn/Chrome extension/HMR ghi ở runbook.
-- Review cuối khép cả nhánh nút Tải lại chi tiết dùng chung callback đồng bộ. Sub-agent không còn blocker P1/P2 trong diff; smoke browser bản cuối kiểm retry404→tài nguyên vừa tạo và hai tab approve→notification→official/lịch sử đúng; harness PASS66.48s, đã dọn0case. `pnpm check` chạy lại sau gom callback đạt214FE+15harness. Chi tiết review/giới hạn ở runbook, không nhận review là runtime proof.
-- Không dependency/schema/API mới hoặc F4; chưa commit/push/PR/merge/Done trong lượt này.
-
-### DATN-45 / PCA-T09 — khung thông báo server
-
-- Mục tiêu: nối chuông/panel thông báo own từ API server, filter all/unread, phân trang20 và unread_count; dùng proposal PCA mục6.2/6.5, OpenAPI canonical và screen contract thông báo. Không polling hoặc mở trang mới.
-- Mapping đã xác nhận: PROFILE_CHANGE_SUBMITTED → `/personnel/profile-requests/{id}`; APPROVED/REJECTED → `/profile?request_id={id}`. Chỉ resource PROFILE_CHANGE_REQUEST/ID hợp lệ; GET chi tiết theo quyền hiện hành thành công mới mở và đánh dấu đọc. Mở khung không tự đọc; mất quyền vẫn cho own read thủ công.
-- Tải khi vào phiên nghiệp vụ, mở khung/filter/page và sau mutation hồ sơ/read. Không fallback demo; clear/abort dữ liệu khi đổi phiên, phân biệt lỗi phiên/quyền/dịch vụ và mất phản hồi read. Giữ đóng/Escape/ngoài/focus/mobile theo visual hiện có.
-- Ngoài phạm vi: email/push/realtime, sự kiện mới, schema/dependency, Neon/deploy và Git handoff. Tiêu chí: adapter/state tests, pnpm check, contract/harness, browser PostgreSQL test thật xuyên submit→HR→decision→owner và tự review/sub-agent review; chỉ ghi kết quả sau thực chạy.
-
-#### Nguồn và cách chạy lại DATN-45
-
-`src/features/notifications/ServerNotificationMenu.tsx` giữ UI riêng server, dùng `server-notifications-api.ts`/`server-notifications-resource.ts` và `notification-opener.ts`. Không import adapter demo. `ServerWorkspace` lắp chuông cho phiên thường, nhận callback sau submit/decision đã được xác nhận; không đổi đích login hoặc cổng limited. Read chỉ cập nhật trạng thái thông báo, không quyết định hồ sơ. GET sau read lấy snapshot/count mới; không trừ số lạc quan. Payload/quyền/URL theo canonical, không nhận URL từ message.
-
-Sau khi bàn giao về checkout có state runner sở hữu, dùng lại harness DATN-43 (không Gmail):
-
-```sh
-python3 scripts/authdb/manage.py check
-python3 scripts/authdb/manage.py run -- go test -tags=integration,profileuidemo -p 1 ./cmd/server -run '^TestProfileUIDemoServer$' -count=1 -v -timeout=45m
-```
-
-Terminal khác tại `web/`:
-
-```sh
-VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
-```
-
-Mặc định dùng5174 cho frontend và18080 cho harness; `pnpm dev` thường dùng5174→8080. Nếu5174 đang được một lượt kiểm khác sử dụng, có thể đặt `PROFILE_UI_TEST_PORT=5175` cho harness và đổi Vite sang5175 cùng lúc; không nới Origin runtime. Dùng fixture `employee@example.invalid`/`hr@example.invalid`/`limited@example.invalid` và mật khẩu tổng hợp trong hướng dẫn DATN-43 phía dưới. Không nhập credential thật. Gửi một đề nghị từ employee, logout/login HR, mở chuông/filter rồi click thông báo để xét duyệt, logout/login employee để mở kết quả. Official chỉ thay sau approve; reject giữ official.
-
-Harness in PID của chính lượt chạy: `kill -USR2 <PID>` bỏ HR của đúng fixture; gửi lại tín hiệu phục hồi role. Dùng để kiểm link notification cũ bị từ chối nhưng own read vẫn được. Chỉ có trong build tag opt-in, không thêm endpoint điều khiển. `kill -USR1 <PID>` dừng và đối soát/dọn DB case; Ctrl+C dừng Vite. Không chạy DB suite khác cùng lúc, không sao chép state/credential hoặc dùng `.env`/Neon.
-
-**Lệnh thực cho worktree ngày25/11/2026:** runner ở `/Users/quanjp/Projects/ai-staffing` giữ state sở hữu; lệnh chạy code worktree không sao chép secret:
-
-```sh
-PROFILE_UI_TEST_PORT=5175 python3 scripts/authdb/manage.py run -- python3 -c 'import os; os.chdir("/private/tmp/ai-staffing-DATN-45"); os.execvp("go", ["go", "test", "-tags=integration,profileuidemo", "-p", "1", "./cmd/server", "-run", "^TestProfileUIDemoServer$", "-count=1", "-v", "-timeout=45m"])'
-```
-
-#### Bằng chứng thực chạy ngày25/11/2026
-
-Môi trường: Node24.15.0, pnpm11.19.0, Go1.27.4, in-app browser, PG18 test sở hữu đã qua guard; không mail thật/Neon. Checkout gốc có thay đổi ngoài phạm vi được giữ nguyên, triển khai trong worktree DATN-45 từ main324727f. Dependency dùng nguyên lockfile, không thêm package. Lần install offline ban đầu không đủ cache, chạy lại install frozen-lockfile thành công; lockfile không đổi.
-
-| Ca browser + PostgreSQL thật | Kết quả quan sát |
-|---|---|
-| Employee submit → HR notification → click → approve → owner notification → self detail | Đạt lượt đầu; pending giữ official, approve cập nhật official, link self đúng request_id; read giữ sau reload. Harness dọn đạt193.430s, đối soát1 request. |
-| Notification cũ sau mất HR | Lượt cuối gửi pending mới, SIGUSR2 bỏ HR fixture; click không điều hướng/không lộ chi tiết, hiện lỗi quyền; vẫn own read được, count1→0. Reload bỏ menu HR, không mở danh mục. Phục hồi fixture để kiểm tiếp. |
-| Reject → owner nhận kết quả → mở terminal đã đọc | Đạt lượt cuối: thông báo chung không chứa lý do; chi tiết self hiển thị kết luận/lý do đúng người, official vẫn NULL. Read không approve/reject thêm. |
-| Mở/đóng/filter không tự read | Unread giữ nguyên khi mở, đóng, đổi filter; chỉ click mở thành công hoặc nút own read mới đổi. All/unread rỗng có trạng thái riêng. |
-| Phân trang/count | Tạo thêm21 đề nghị qua form/API thật, HR có22 notifications/21 unread. All trang2 có2 mục; unread trang2 có1 mục và total21. Đọc mục cuối → total/unread20, trang2 rỗng có nút quay lại; trang1 đủ20 mục. |
-| Focus/responsive | Escape/nút đóng trả chuông; click ngoài đóng; mở HR tới review-heading, mở self tới modal chi tiết. Nút read biến mất/đổi trang trả focus tiêu đề panel. Mobile390px: document390, panel358px; desktop1280: panel420px, không tràn. Viewport đã reset. |
-| Logout/Back/đổi user/limited | Logout và Back vẫn login; đổi actor không giữ danh sách trước. Phiên limited HR+ADMIN chỉ thấy cổng đổi mật khẩu, không chuông/khung nghiệp vụ. Không đổi credential trong lượt này. |
-| Backend dừng khi read | Sau read thành công lấy CSRF, dừng đúng harness rồi bấm own read: FE báo chưa rõ kết quả, không giảm số/giả success hoặc tự POST lại; GET tải lại lỗi hiển thị dịch vụ chưa sẵn sàng, không demo. Đây là proxy mất backend, không là mất phản hồi sau commit. |
-
-Harness cuối PASS283.061s: đối soát22 requests,23 notifications,19 unread trước khi dọn DB; ca read sau dừng không thể nhận xác nhận commit. Guard sau dọn vẫn PG18 đúng owner/system-ID và DB gốc0 bảng. Log khi browser hủy GET có code lỗi chung/context cancellation; không nhận chúng là ca DB outage đã kiểm, không log payload/credential.
-
-| Cổng thực chạy tại worktree DATN-45 | Kết quả |
-|---|---|
-| Tại `web/`: `pnpm check` | PASS:15 harness tests,213 FE tests (14 mới), lint/format/typecheck/build. |
-| Tại gốc: `go vet ./...`, `go test ./... -count=1`, `go build ./...` | PASS; không thay integration có build tag. |
-| `go vet -tags=integration,profileuidemo ./cmd/server` | PASS cho harness có build tag; browser PG dùng lệnh opt-in ở trên. Không chạy lại toàn bộ DB regression suite trong ticket UI này. |
-| `node --test scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs` | PASS42 tests kiểm tĩnh. |
-| `node scripts/check-harness.mjs`, `git diff --check` | PASS464 nguồn; kiểm kê không thay runtime. Kiểm staged được chạy riêng khi bàn giao Git. |
-
-**Review/giới hạn:** tự review và sub-agent độc lập đã tìm/sửa race load/read, clear khi401 đổi phiên và focus sau danh sách đổi;14 focused adapter/resource/opener tests đạt. Các ca401/403/503/timeout/mất phản hồi sau read và phản hồi cũ có kiểm bằng HTTP giả/deferred promises; không thay browser/PG. Chưa diễn tập browser read204 đã commit nhưng mất phản hồi hoặc DB vật lý outage; chưa HTTPS/Neon/deploy hay realtime/mọi sự kiện toàn app. Không nhận toàn FR-059/060 hoặc PCA-T10 từ ticket này. Chưa commit/push/PR/merge/Done.
-
-### Brief DATN-43 / PCA-T07 — đang triển khai
-
-- Mục tiêu: nối đề nghị cập nhật, lịch sử phân trang và chi tiết chính chủ trên `/profile`, theo proposal PCA mục4/6.5, OpenAPI PCA và workflow hồ sơ. Giữ official tách khỏi pending; không dùng fixture làm danh tính/dữ liệu server.
-- URL đã chốt: `/profile?request_id=<id>` chọn chi tiết sau GET có quyền; giữ đích login và cổng limited hiện hành. Query không cấp quyền đọc người khác.
-- Form chỉ gửi patch fullname/phone/address, expected_before_values, explanation và UUIDv4 Idempotency-Key; không tự replay POST. Lỗi chưa rõ kết quả dùng GET lịch sử đối soát. Refresh nền cùng phiên không dựng lại form; rời/đổi phiên xóa PII và bỏ phản hồi cũ.
-- Ngoài phạm vi: HR duyệt, notification UI, sửa official trực tiếp, schema/dependency, Neon/deploy và Git handoff. Tiêu chí: adapter/state tests, pnpm check, contract/harness, browser với PG test sở hữu, responsive/focus và tự review/sub-agent review; ghi kết quả thực/giới hạn sau kiểm.
-
-#### Chạy lại browser DATN-43
-
-Kiểm tra cổng5174/18080 đang rảnh và không có suite DB khác chạy. Harness opt-in dùng DB case hy sinh do runner tạo/dọn, không Gmail/Neon, không endpoint fault trong ứng dụng thường:
-
-```sh
-# Tại gốc, terminal1
-python3 scripts/authdb/manage.py check
-python3 scripts/authdb/manage.py run -- go test -tags=integration,profileuidemo -p 1 ./cmd/server -run '^TestProfileUIDemoServer$' -count=1 -v -timeout=45m
-```
-
-```sh
-# Tại web/, terminal2
-VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
-```
-
-- Tài khoản tổng hợp harness: `employee@example.invalid`, `hr@example.invalid`, `limited@example.invalid`; mật khẩu tổng hợp ban đầu `12345678`, không dùng vận hành. Employee có user_id khác employee_id, address/phone NULL. Không đưa credential thật vào bằng chứng.
-- Mở `/profile`, sửa trường cho phép, gửi; official không đổi khi pending, lịch sử có dòng mới, `/profile?request_id=<id>` mở chi tiết sau GET. Reload giữ dữ liệu DB. Form giữ nền lúc mở, không tự rebase; email/cơ cấu chỉ đọc. Không có CV/kỹ năng/dữ liệu prototype trong màn server.
-- Fault chỉ trong test: ghi chú chính xác `PCA43_STALE` đổi fullname official tổng hợp trước handler, kiểm stale khi patch fullname; `PCA43_LOST` đóng socket sau POST201 đã commit. Sau lost không gửi lại, đóng form → tải lại lịch sử → mở chi tiết đối soát. Không dùng các marker này trên dữ liệu thật.
-- Dừng bằng SIGUSR1 tới PID harness in ra, hoặc hết40phút; runner dọn đúng DB case. Ctrl+C Vite. Chạy guard lại sau dọn; không DROP/reset DB gốc hoặc dùng DATABASE_URL thay runner.
-
-#### Bằng chứng và giới hạn DATN-43 — 24/11/2026
-
-- FE5174 → proxy18080 → composition root/service/PostgreSQL18 test thật, owner/system-ID được guard xác minh; không Gmail. Browser xác nhận gửi patch Unicode → pending/detail, reload/deep link khôi phục; official trước/proposed/current tách đúng, NULL hiển thị Chưa cập nhật. Địa chỉ trắng bị validation, hủy bản nháp không thêm đề nghị.
-- Stale: marker thay nền khiến POST409, form khóa, yêu cầu tải lại official thay vì ghi đè. Lost: socket đóng sau commit, FE báo chưa xác định, không success/replay; danh sách cũ bị loại, nút đối soát bị khóa đến GET lịch sử mới; thấy đúng row đã lưu. Lượt chạy lại harness sau sửa câu SQL đối soát cuối đạt `TestProfileUIDemoServer`66.864s, đối soát2 request employee. Lượt đầu FAIL do sai tên bảng tại câu SQL kiểm cuối; không gọi lượt đó là harness pass. Fault là mô phỏng có kiểm soát tại test, không mất mạng vật lý.
-- Logout/Back về login không giữ PII; HR login chỉ thấy lịch sử self và không dựng chi tiết người khác qua adapter self; employee đổi request_id sang đề nghị HR nhận thông báo không tìm thấy. Limited ADMIN+HR deep link vẫn về change-password. Tab khác logout rồi tab đang giữ form gửi nhận401 → bỏ form/PII, về login. Đổi qua tab khác và quay lại giữ bản nháp; không suy thành mọi tổ hợp focus/pageshow đã được kiểm.
-- Responsive390px: document/scroll width390, modal358, bảng cuộn trong vùng riêng; không tràn trang. Form dài cuộn trong dialog; hủy thường trả focus về nút Đề nghị cập nhật, đóng detail trả về heading ổn định. Bổ sung fallback focus khi đóng form bị khóa qua dialog xác nhận sau lượt browser; thay đổi nhỏ này được review/code check, chưa kiểm lại riêng browser sau sửa.
-- Đã chạy `pnpm check`:15 tests harness,191 tests FE, lint/format/typecheck/build đạt. 15 tests mới input/adapter/resource kiểm patch/Go TrimSpace, code point/Unicode lỗi, byte65536/65537, DTO ownership/terminal, CSRF trước POST, clear/abort/thế hệ phản hồi, không retry và phân biệt lỗi trước/sau POST. Đây là HTTP giả/state tests, không thay bằng chứng browser/PG.
-- Tại gốc `go vet ./...`, `go test ./... -count=1`, `go build ./...` và `go vet -tags=integration,profileuidemo ./cmd/server` đạt; harness opt-in bổ sung chỉ phục vụ kiểm browser. Bộ42 tests `node --test scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs` đạt; `node scripts/check-harness.mjs`451 nguồn và `git diff --check` đạt.
-- Sau dọn harness, chạy tuần tự `python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m` đạt: migrations15.032s, repository37.629s, HTTP11.734s, server28.133s. Guard trước/sau đúng PG18/owner/system-ID7705732357505970219, DB gốc public0 bảng; DB case đã dọn. Đây là regression HTTP/DB thật, không thay các ca browser chưa kiểm.
-- Tự review và sub-agent review đã xử lý: không đối soát bằng list cũ trước uncertain POST, mọi GET401/403 xóa form/PII, điểm trả focus không bị unmount lúc tải lại official. Review hỗ trợ không là phê duyệt GitHub độc lập hoặc runtime proof.
-- Chưa kiểm browser danh sách hơn20 dòng, phone xóa từ official khác NULL, DB outage vật lý/403 đổi quyền giữa thao tác, mọi biên64KiB qua UI, HTTPS/Neon/deploy. Pagination/phone NULL/body boundaries và lỗi503 có tests helper/HTTP/PG ở đúng tầng tương ứng; không nhận là các ca browser đã pass. T09 tiếp nhận deep link/request detail, T10 kiểm xuyên self→HR→notification và FR; chưa nhận toàn FR-009 hay toàn PCA hoàn tất. Chưa commit/push/PR hoặc chuyển Jira Done.
-
-Người dùng đã duyệt phong cách pilot ngày **20/10/2026**: shell, danh sách/chi tiết dự án và workspace phân công. Đây là nền để mở rộng từng đợt, **không phải toàn bộ frontend đã hoàn thành**. Dữ liệu tại `src/demo/` chỉ trong bộ nhớ, reload khôi phục fixture; điểm minh họa không phải engine thật. Có hai chế độ tách biệt: prototype trong bộ nhớ và FE auth server (DATN-19) nối login/me/csrf/logout. Phiên server dùng màn tiếp nối tạm, không mở workspace mẫu; DATN-20 đã bổ sung form đổi mật khẩu lần đầu; luồng local hạn chế → đổi → login mới đã được kiểm phối hợp với người dùng, giới hạn kiểm chứng ghi tại sổ công việc. DATN-27 đã nối ba danh mục tổ chức với 12 API/DB test; DATN-29 nối phần đọc hồ sơ chính chủ và thay đích tạm bằng `/profile` cho phiên thường không có HR. HR giữ đích danh mục; DATN-34 nối UI Admin tạo/tra cứu tại /accounts. DATN-43 đã nối đề nghị cập nhật/lịch sử/chi tiết self; không sửa official trực tiếp. Chưa Go embed/TanStack Query. `pnpm dev` chạy FE+Go local cùng nhau, `pnpm dev:demo` giữ prototype riêng. [Bằng chứng pilot](DESIGN-PILOT.md).
+Server UI đã có đăng nhập/đổi mật khẩu lần đầu, tổ chức/tài khoản, hồ sơ cá nhân/HR, kỹ năng MANUAL và thiết lập dự án đến Chờ phân công. Prototype phân công/thực hiện/CV vẫn tách mode demo; không dùng chúng làm bằng chứng backend. [Nguồn theo miền](../docs/README.md#nguồn-theo-feature) giữ contract, bàn giao và giới hạn.
 
 ## Chạy local
 
@@ -434,7 +27,7 @@ pnpm format:check        # Prettier chỉ kiểm tra, không ghi file
 pnpm format              # chủ động ghi lại định dạng; review diff riêng
 pnpm test                # tìm mọi src/**/*.test.ts, hiện có model demo và helper
 pnpm build
-pnpm check:harness       # 7 test harness → kiểm kê nguồn
+pnpm check:harness       # test harness → kiểm kê nguồn
 pnpm check               # harness → lint → format:check → typecheck → test model → build
 node ../scripts/check-harness.mjs
 node ../scripts/check-harness.mjs --staged # chỉ lúc chuẩn bị bàn giao Git
@@ -448,7 +41,7 @@ Cổng local mặc định của DATN là **5174** cho cả demo và server; hos
 
 - `VITE_AUTH_MODE=demo` hoặc không khai báo: giữ prototype hiện có. `VITE_AUTH_MODE=server`: dùng principal máy chủ; giá trị khác báo lỗi cấu hình. Đây là cấu hình lúc Vite chạy/build, không nút hay query đổi quyền. Không tự fallback demo khi API lỗi.
 - `TASKASSIGN_API_TARGET` là địa chỉ backend **chỉ cho Vite dev proxy**, mặc định `http://127.0.0.1:8080`. Không chứa credential. `/api` giữ nguyên path/Origin; backend phải cấu hình `APP_ORIGIN` đúng scheme/host/port FE. Không mở CORS hoặc giả Origin. Production chưa triển khai proxy/Go embed; phải phục vụ API cùng origin trước vận hành.
-- Chế độ server không khởi tạo `useDemoWorkspace`, không tra principal vào employee fixture và không có bộ chọn danh tính. HR thường tới `/organization/departments`; navigation có Danh mục tổ chức. Admin-only ở màn tiếp nối `/`, deep link ba danh mục chỉ đọc; employee/Director không HR/Admin không truy cập danh mục. URL chưa nối báo rõ giới hạn, không mở dữ liệu mẫu. Phiên buộc đổi tới `/change-password` với form current/new/xác nhận; đổi thành công về login, không tự đăng nhập.
+- Chế độ server không khởi tạo `useDemoWorkspace`, không tra principal vào employee fixture và không có bộ chọn danh tính. HR thường tới `/organization/departments`; phiên thường khác tới `/profile`. Menu mở theo quyền server và tài nguyên: Admin quản lý tài khoản, HR quản lý hồ sơ/tổ chức, Giám đốc quản lý kỹ năng; PM/PTCM là trách nhiệm của từng dự án. Admin-only đọc danh mục tổ chức nhưng không sửa. URL chưa nối báo rõ giới hạn, không mở dữ liệu mẫu. Phiên buộc đổi tới `/change-password` với form current/new/xác nhận; đổi thành công về login, không tự đăng nhập.
 
 Chạy ứng dụng local chỉ bằng một lệnh, từ `web/` (Docker Desktop đã mở, Go/Node/pnpm/Python3 sẵn):
 
@@ -474,8 +67,8 @@ Hai lệnh dùng cùng5174 nên chạy từng chế độ một. Không cần `V
 
 Luồng tự kiểm:
 
-1. Mở FE khi chưa đăng nhập → login. Sai mật khẩu → lỗi chung, đúng → màn tạm với danh tính server.
-2. Reload → khôi phục bằng `me`; mở `/projects/kho` → chưa nối nghiệp vụ, không danh sách mẫu.
+1. Mở FE khi chưa đăng nhập → login. Sai mật khẩu → lỗi chung, đúng → đích theo quyền với danh tính server.
+2. Reload → khôi phục bằng `me`; mở màn được phép và kiểm dữ liệu server. Luồng dự án theo [kịch bản PST](../docs/api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026).
 3. Logout → lấy CSRF rồi POST body rỗng → về login; Back/reload không khôi phục phiên cũ.
 4. Đăng nhập tài khoản limited → form đổi mật khẩu; reload/URL dự án vẫn giữ cổng này. Nhập current/new/xác nhận, đổi thành công → login lại bằng mật khẩu mới; không tự login. Logout vẫn hoạt động.
 5. Lỗi dịch vụ/kết nối vẫn hiện rõ, không tự fallback demo hoặc báo logout thành công. Kiểm riêng lỗi backend bằng harness; Ctrl+C của lệnh dev sẽ dừng cả FE và BE theo thiết kế.
@@ -516,7 +109,7 @@ Kiểm UI chạy thật theo [hướng dẫn agent-desktop](../docs/ai/ui-testin
 ## Chuẩn thiết kế đã duyệt
 
 - Notion-inspired ở cách tổ chức workspace/bảng/side peek; không sao chép branding, thêm tính năng hay biến thành dashboard nhiều KPI.
-- Token màu/typography nguồn duy nhất là [src/index.css](src/index.css): canvas ấm, surface trắng, chữ/nút chính đậm, border nhẹ; không nhân bản hex sang từng màn hình. Inter có fallback hệ thống, chưa tải font ngoài.
+- Token màu/typography nguồn duy nhất là [src/index.css](src/index.css): nền trung tính, điểm nhấn xanh trên các màn server đã duyệt 10/12; prototype cũ giữ bảng màu của nó; không nhân bản hex sang từng màn hình. Inter có fallback hệ thống, chưa tải font ngoài.
 - Thang chữ đã duyệt 24/10: nhãn/tiêu đề bảng/tab đang chọn 14px/600, tiêu đề khu vực 16–18px/600; tên dữ liệu medium, ô nhập 14px/400, mô tả phụ giữ nhẹ. Tái dùng field-label/section-title/table-heading/tab thay vì làm đậm toàn trang; reset font thuộc base để không ghi đè style control.
 - Shell ổn định, breadcrumb/title/tabs rõ; bảng đủ mật độ để làm việc, tìm/lọc gần dữ liệu. Chi tiết task mở bên cạnh, không che toàn bộ workspace.
 - Phân công: việc đã chọn → ứng viên so sánh → bản nháp/tải dự kiến. Không tự chọn Top-1; thao tác nháp khác xác nhận. Thủ công không giả điểm/hạng.
@@ -528,7 +121,7 @@ Kiểm UI chạy thật theo [hướng dẫn agent-desktop](../docs/ai/ui-testin
 ## Vòng làm việc — harness tối thiểu
 
 1. Đọc [mục lục nguồn](../docs/README.md), chọn workflow/contract đúng miền; không đọc lại mọi baseline/research mỗi lượt.
-2. Ghi một mục đợt ngắn theo mẫu dưới đây; phạm vi người dùng chưa giao hoặc cấu trúc/nghiệp vụ chưa chốt phải hỏi trước.
+2. Ghi một mục ngắn tại brief của feature theo mẫu dưới đây; phạm vi người dùng chưa giao hoặc cấu trúc/nghiệp vụ chưa chốt phải hỏi trước.
 3. Implement trong phạm vi, giữ demo adapter tách khỏi UI. Quyền demo chỉ phục vụ trải nghiệm, không chứng minh quyền server.
 4. Chạy check theo bảng; review diff và kiểm tra không lan sang backend/DB/export. Không sửa test/tiêu chí chỉ để có màu xanh.
 5. Cập nhật cùng mục đợt: đã code / đã kiểm tra / chưa kiểm tra / bị chặn và bước sau. Khi lỗi môi trường lặp không tiến triển, báo bằng chứng thay vì vòng thử vô hạn.
@@ -542,7 +135,7 @@ Kiểm UI chạy thật theo [hướng dẫn agent-desktop](../docs/ai/ui-testin
 | Quyền/trạng thái/draft | `pnpm check` + test bất biến bị đổi + một hành trình UI chính/ca bị từ chối có liên quan |
 | API/auth/upload/backend | Đóng contract còn mở, đọc security/API; lập phạm vi riêng và check tích hợp/bảo mật, không dùng demo làm chứng cứ |
 
-### Mẫu đợt — dùng ngay tại sổ bên dưới
+### Mẫu đợt — dùng tại brief của feature
 
 ```text
 Đợt / trạng thái:
@@ -554,760 +147,215 @@ Kết quả: đã code; check thực chạy/kết quả; chưa kiểm tra/bị c
 Bàn giao: rủi ro còn lại; bước kế tiếp được giao/chờ duyệt:
 ```
 
-Không tạo file kế hoạch mới khi một mục ngắn đủ dùng. Đợt lớn cần kế hoạch riêng thì dẫn tới một file duy nhất và đóng/lưu lịch sử sau khi xong.
+Không tạo file kế hoạch mới khi một mục ngắn đủ dùng. Hướng dẫn sử dụng ở README, thiết kế tại proposal/brief; kết quả kiểm chi tiết ghi một lần ở evidence. [Lịch sử frontend](HISTORY.md) giữ các đợt đã bàn giao, không tiếp tục chép toàn nhật ký vào README.
+
 
 ## Sổ công việc
 
-### DATN-35 / OAP-T13 — kiểm xuyên luồng và bàn giao demo (đã kiểm, chờ bàn giao Git)
-
-- Mục tiêu/brief đã xác nhận: HR danh mục → Admin tạo → nhận Gmail thật → login hạn chế → đổi mật khẩu → login mới → hồ sơ → reload/logout/Back trên cùng lượt local. Đối chiếu 16 operation OAP, giữ regression năm API auth.
-- Nguồn: proposal OAP mục 3/7–9, SQL plan mục 7, OpenAPI canonical; runbook auth/DB/Gmail hiện có. Dùng lại bằng chứng đúng tầng, bổ sung kết quả thực chạy tại DATN-35.
-- Ngoài phạm vi: Neon/deploy/HTTPS vận hành, reset/gửi lại, công thức phân công, mở rộng FR, commit/push/merge hoặc Jira Done tự động. Không đọc/lưu/chụp credential trong thư hoặc form người dùng.
-- Tiêu chí: cổng Go/FE/contract/harness và suite PG18 sở hữu có kết quả; browser có thư thật và người dùng tự đổi/login mới; runbook, ma trận bằng chứng/FR/giới hạn và kịch bản báo cáo dùng lại được. Chưa kiểm không gắn pass.
-- Kết quả18/11: `pnpm check`174 tests FE/model và14 harness đạt; Go vet/test/build đạt sau test inventory mới; integration migrations/postgres/HTTP/server đạt20.494s/49.963s/4.465s/10.969s. Contract/harness32 và Swagger5 tests đạt; kiểm kê396 nguồn và diff check đạt. Chi tiết/lệnh ở [runbook OAP](../docs/api/auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail) và [ma trận DB](../scripts/authdb/README.md#datn-35--ma-trận-bàn-giao-postgresql-oap).
-- Browser Chrome cùng localdev5174→8080→PG18: HR tạo ba danh mục; rename/reload giữ dữ liệu; hai tab stale không ghi đè; phòng ban đang có employee tham chiếu bị chặn xóa. HR vào accounts bị từ chối, Admin vào danh mục chỉ đọc. Admin tạo một account nhân viên thường, mãEMP000001/limitedtrue; Gmail thật accepted. Reload giữ account nhưng không giữ kết quả mail. Người nhận tự dùng credential qua thư để login, browser thấy cổng đổi đúng account; không lưu mailbox/password/body thư vào evidence.
-- Limited: reload và deep link /profile hoặc /accounts vẫn về /change-password. Form390px không tràn ngang (scrollWidth375), override đã reset. Không nhập credential khi kiểm viewport.
-- Lỗi phát hiện19/11 (nguồn luồng DATN-20/19): focus refresh tháo form limited và refresh signed-out chồng nhau có thể mất thông báo. Đã giữ phase/form khi kiểm nền, busy chặn mutation tới khi me xác nhận; giữ thông báo/cooldown và thêm giải thích countdown login. Hai test hồi quy mới đạt; `pnpm check`176 tests đạt. READ ONLY metadata trước/sau xác nhận cờ từ true→false sau người dùng thử lại, không đọc hash/password, reset limiter/DB hoặc gửi lại thư.
-- Retest19/11: người dùng tự đổi/login bằng mật khẩu mới; browser quan sát `/profile` đúng EMP000001/tên/danh mục đã tạo, phone/address Chưa cập nhật, lịch sử Chưa kết nối. Reload giữ dữ liệu; /change-password chuyển về /profile; employee deep link accounts/catalog bị từ chối. Logout→Back→reload đều /login, không PII/principal cũ. Thử mật khẩu tạm cũ trên browser chưa được xác nhận riêng; HTTP/DB regression kiểm credential cũ mất hiệu lực. Success message sau204 được controller test, agent không quan sát trực tiếp lúc người dùng đổi.
-- Ảnh local chỉ dữ liệu tổng hợp: `/tmp/datn35-catalog-in-use.jpg`, `/tmp/datn35-limited-mobile.jpg`, `/tmp/datn35-profile-header.jpg` (không email/credential). Runbook có ma trận FR Done-candidate/Partial, giới hạn và demo8–10phút. Không nhận toàn FR-009/064 hoặc toàn app.
-- Đã tự review diff và đối chiếu bằng chứng; chưa sub-agent review riêng DATN-35. Chưa commit/push/merge/Jira Done. Giữ localdev đang chạy cho người dùng thử/demo, hiện đã logout; Ctrl+C dọn đúng DB lượt chạy. DB gốc/case suite đã kiểm sạch, không gọi auth_dev đang phục vụ demo là đã cleanup.
-
-### DATN-29 / OAP-T07 — Hồ sơ chính chủ và đích sau login
-
-- Mục tiêu/nguồn: nối phần đọc hồ sơ chính thức FR-009/BR-001 qua API DATN-28; proposal OAP 6.4 F3/6.6, OpenAPI SelfProfile; giữ auth và navigation DATN-27.
-- Brief URL đã được Quân duyệt: `/profile` không chứa ID; lấy employee_id từ principal server. `/` và login thường: HR (kể cả tổ hợp) về `/organization/departments`, các phiên thường khác về `/profile`; mọi phiên limited về `/change-password`, signed-out về `/login`. Reload/deep link kiểm me trước. Menu Hồ sơ của tôi cho mọi phiên thường; menu danh mục chỉ HR, Admin-only vẫn đọc deep link theo DATN-27. URL chưa nối báo giới hạn, không mở mock. Chưa có menu tài khoản.
-- Phạm vi: adapter DTO tối thiểu, giao diện đọc dùng lại visual, loading/lỗi và xóa PII theo phiên; NULL giữ nghĩa, địa chỉ nhắc Chưa cập nhật, lịch sử ghi chưa kết nối. Không form đề nghị/CV/kỹ năng hoặc dữ liệu fixture trong server mode.
-- Ngoài phạm vi: schema/API mới, Neon, email, dashboard, dependency; chưa commit/push hoặc chuyển Done.
-- Tiêu chí: adapter/navigation/lifecycle tests, pnpm check; browser với backend PostgreSQL test cho profile/reload/deep link/logout/limited, responsive/focus; sub-agent review. HTTP giả không thay bằng chứng browser/DB. Kết quả thực chạy bổ sung khi bàn giao.
-
-- Đã triển khai: `profile-api` đọc đúng employee_id từ principal, kiểm DTO allowlist/ID hai phía/NULL; `ProfileInformation` chia sẻ phần trình bày với demo, server không import people-directory/demo/CV/skills. `profile-resource` xóa dữ liệu trước tải lại, abort và bỏ response thế hệ cũ khi rời màn/đổi user; workspace keyed theo user_id:employee_id. Lỗi401/403 chỉ kiểm lại me một lần cho mỗi lần tải, không vòng retry; 500/503/mạng giữ thông báo lỗi, không fallback mock. Tải lại là GET do người dùng chọn. `/profile` bỏ query/hash, không nhận ID người khác từ URL.
-- Kiểm thực chạy 17/11/2026: tại `web/`, `pnpm check` đạt14 test harness/351 nguồn, lint/format/typecheck,168 test FE và build; `VITE_AUTH_MODE=server pnpm build`, `node scripts/check-harness.mjs` và `git diff --check` đạt. Test mới kiểm DTO, lỗi/status/network, gửi GET/cookie, khác user_id/employee_id, thế hệ response và clear dữ liệu; đây là test HTTP giả/resource, không React/E2E hoặc persistence. Sub-agent review chỉ đọc, chạy8 test adapter/resource/navigation và typecheck; góp ý wrapping tên dài và single-address email đã sửa, delta review không còn finding chặn.
-- Browser IAB thật với `pnpm dev`, FE5174 → backend8080 → PostgreSQL18 local sở hữu: HR login về danh mục rồi mở profile/reload; nhân viên không role login và `/` về profile, không vào danh mục; Admin-only đọc deep link danh mục, không có menu/ghi; URL `/projects` báo chưa nối. `/profile?employee_id=2` được đưa về `/profile` và vẫn đọc chính chủ. Logout rồi Back không hiện hồ sơ; đăng nhập tài khoản limited sau đó mở profile/reload đều về change-password, không giữ hồ sơ user trước. Không nhập/thay mật khẩu mới trong lượt này.
-- Browser dữ liệu/visual: NULL phone/address/department/job_level hiện Chưa cập nhật, nhắc địa chỉ không chặn sử dụng, không có form/đếm lịch sử giả. Đã đọc hai danh mục tổng hợp liên kết từ DB; phone/address có dữ liệu cũng hiển thị. Tên/vị trí100 ký tự không khoảng trắng ở viewport390×844: document clientWidth=scrollWidth=375, không tràn ngang. Focus vào heading sau mở/reload; tải lại trả focus về heading. Prototype tạm5175 vẫn dùng danh tính demo và màn cũ có tab/action/lịch sử riêng, không trộn principal server.
-- Browser lỗi DB: giữ ACCESS EXCLUSIVE departments bằng connection riêng với tín hiệu đã khóa, request profile hết hạn10s trả SERVICE_UNAVAILABLE; UI báo dịch vụ chưa sẵn sàng, không hiện hồ sơ hoặc giả hết phiên; rollback khóa rồi Tải lại thành công. Đổi tên bảng departments tạm trong DB case local gây INTERNAL_ERROR cũng giữ trạng thái lỗi; đã trả lại tên bảng. Không dùng sleep ngẫu nhiên để đồng bộ. Fixture role/tên/liên kết sửa trực tiếp có khóa users→employees chỉ phục vụ test, không gọi đó là API quản trị. Đã dọn hai danh mục tổng hợp, khôi phục HR/tên/NULL và không đổi credential.
-- Môi trường/giới hạn: `python3 scripts/authdb/manage.py check` xác minh PostgreSQL18/owner đúng/root public_tables=0; runtime dùng DB localdev tạm `auth_dev_9d3007553edc72d7`, không Neon/.env. Không chạy lại Go/DB integration DATN-28 như bằng chứng mới vì không sửa Go; API self/quyền persistence dùng bàn giao DATN-28. Chưa kiểm cắt mạng thật/HTTPS production, browser của mọi tổ hợp role hoặc E2E với tài khoản cấp thật (OAP-T13); tổ hợp role còn được kiểm ở navigation tests. Luồng đổi credential giữ bằng chứng auth trước, chưa kiểm lại đổi→login mới bằng credential mới trong lượt này. Chỉ hoàn thành phần đọc chính thức FR-009; không cập nhật/duyệt/lịch sử/CV/kỹ năng hoặc tài khoản mới. Chưa commit/push/chuyển Done.
-
-### DATN-27 / OAP-T05 — UI danh mục server
-
-- Mục tiêu: HR CRUD ba danh mục bằng API/DB test; Admin đọc qua deep link; navigation lấy principal server. Nguồn: proposal OAP 6.6/7, OpenAPI catalog, web/AGENTS và architecture/security.
-- Ngoài phạm vi: profile/tài khoản, dashboard/workspace mock, schema/Neon, email, dependency mới; không commit/push tự động.
-- Brief URL đã được Quân duyệt: `/organization/departments`, `/organization/positions`, `/organization/job-levels`; `/organization` về phòng ban. Query `q/page/page_size`; đổi loại về trang đầu. HR có mục Danh mục tổ chức và `/` chuyển phòng ban; Admin-only không có menu này nhưng deep link chỉ đọc; employee/Director không HR/Admin bị từ chối. Admin/employee/Director về màn đã đăng nhập tạm; limited mọi role về đổi mật khẩu; signed-out về login. URL chưa nối có thông báo, không mở prototype. T07 tiếp nhận đích hồ sơ, T12 bổ sung tài khoản; không kích hoạt menu chưa nối.
-- Tiêu chí: adapter tests + pnpm check, browser thật CRUD/reload/stale/reference và vai trò, responsive/focus, sub-agent review; fake HTTP không thay persistence/browser. Không hiển thị số hồ sơ tham chiếu vì DTO chỉ có id/name.
-- Đã code: adapter catalog strict DTO/error; server navigation/ba URL + query/phân trang, bảng dùng chung demo/server; form giữ tên nền chính xác, CSRF qua session, khóa double submit, không tự replay; stale/kết quả chưa rõ phải tải lại đối soát. Refresh nền giữ form thường và khóa mutation trong lúc đọc me; đổi user hủy vùng state cũ. Radix dialog trả focus về trigger hoặc heading sau tải lại.
-- Đã kiểm 16/11: tại `web/`, `pnpm check` đạt (14 harness + 162 test FE, lint/format/typecheck/build); `VITE_AUTH_MODE=server pnpm build` đạt. Root `node --test scripts/check-harness.test.mjs`, `node scripts/check-harness.mjs` (337 nguồn), `git diff --check` đạt. `python3 scripts/authdb/manage.py check` xác minh PostgreSQL18 sở hữu, root public_tables=0; không chạy migration/SQL trên Neon. Sub-agent read-only chạy 23 test adapter/navigation/session + typecheck; finding focus đã sửa, reviewer xác nhận không còn finding chặn.
-- Browser sau restart đã được Quân cho phép, 5174 → 8080 → PostgreSQL18 local mới: thêm/sửa/reload/xóa cả ba danh mục; phòng ban trim padding; tên trùng báo duplicate; vị trí fixture đang được nhân viên dùng báo không xóa được. Hai tab cùng phiên kiểm **rename và delete stale**, giữ tên đã cập nhật, chỉ tải lại đối soát. Chuẩn bị12 phòng ban tổng hợp kiểm page_size10: trang1 có10/trang2 có2, total12; tìm `%_` chỉ trả mục có chuỗi literal đó, đổi tìm kiếm về page1. Truy vấn cuối DB xác nhận dữ liệu lỗi/mất quyền không được tạo, mục stale-delete còn tồn tại, audit RENAME có entity_id và role fixture đã khôi phục HR.
-- Browser quyền server: Admin-only không có menu danh mục, deep link chỉ đọc, `/` ở màn tiếp nối; employee/Director không HR/Admin bị từ chối; HR+Admin tạo/xóa thật và `/` về phòng ban. Đang mở form HR rồi thu hồi role ở fixture: POST bị403, me cập nhật navigation/màn từ chối. Limited Admin login/deep link về đổi mật khẩu, không đổi credential để test. Fixture role thay đổi bằng SQL test dưới khóa users→employees, không gọi đó là API quản trị đã có.
-- Browser lỗi ghi: trigger test chỉ chặn tên tổng hợp `DATN27 lỗi ghi` trong DB local vừa tạo, POST trả500; UI không báo thành công, khóa gửi lại form và yêu cầu tải lại đối soát. Đã gỡ trigger/function; DB xác nhận không có hàng lỗi hoặc hàng tạo khi mất quyền. Đây không phải mô phỏng mất phản hồi sau commit/cắt mạng thật, cũng chưa phải browser503.
-- Responsive/focus: bản trước đã kiểm khung390px; với bảng/form có dữ liệu, IAB viewport nhỏ hiệu dụng document304px (tool yêu cầu390px nhưng runtime báo inner319/document304), bảng460px cuộn trong vùng riêng, không tràn trang; form/nút hiện đủ. Focus khi mở về input; Hủy về trigger; nháp có xác nhận bỏ thay đổi và sau khi bỏ về đúng nút Thêm; sau lưu/tải lại/đổi URL về heading. Prototype tạm5175 giữ danh tính mô phỏng và bảng đếm tham chiếu fixture, không trộn với dữ liệu server5174; không đổi cổng mặc định.
-- Giới hạn: HTTP giả chứng minh adapter/status/lỗi mạng và chặn retry; không thay browser500/DB ở trên. Chưa cắt mạng sau commit, browser503 hoặc HTTPS production; không tuyên bố đã triển khai hồ sơ/tài khoản/API quản trị. Bộ backend/integration DATN-26 không đổi và không chạy lại như bằng chứng mới của đợt UI. Sub-agent đọc cuối không còn finding; `pnpm check` chạy lại sau sửa focus đạt162 test FE/14 harness, lint/format/typecheck/build.
-- Bàn giao: đủ phạm vi code/kiểm local DATN-27 để Quân review; chưa commit/push/chuyển Done. T07/T12 dùng mapping URL/navigation ở brief trên. Mỗi lượt `pnpm dev` vẫn tạo/dọn DB local tạm riêng; reload trình duyệt giữ dữ liệu, restart runner không giữ phiên demo trước.
-
-#### Kịch bản F1 — danh mục tổ chức server
-
-1. Tại `web/`, chạy `pnpm dev` với Docker Desktop đang chạy; dùng tài khoản HR local trong phần hướng dẫn auth ở trên. `/` phải về phòng ban, navigation có Danh mục tổ chức.
-2. Lần lượt mở ba tab danh mục; thêm tên tổng hợp, sửa rồi reload để thấy dữ liệu còn và tên mới. Mục tự tạo chưa có tham chiếu xóa được; vị trí `Vị trí local demo` không xóa được vì fixture nhân viên đang dùng. Không có số hồ sơ sử dụng trong DTO server.
-3. Mở cùng danh mục ở hai tab; tabA mở sửa/xóa một mục, tabB sửa tên rồi lưu. TabA gửi với tên nền cũ phải báo stale và cho tải lại; không tự gửi lại mutation. Có thể thêm11mục tổng hợp qua UI để kiểm số mục/trang10, trang trước/sau và tìm kiếm literal.
-4. Các ca role cần fixture server chuẩn bị riêng trong **DB auth_dev_* của lượt pnpm dev đang chạy**. Xác minh major18/owner/system_identifier/migration4 không dirty và đúng LOCAL-001/002 trước mọi SQL; không dùng root test/DB khác/Neon. Dùng user_roles theo user_id liên kết LOCAL-001, khóa users rồi employees trong transaction, lần lượt HR/Admin/rỗng/Director/HR+Admin; reload UI hoặc gửi form cũ để kiểm403. Luôn khôi phục HR sau test; không sửa password/limited để tiện test.
-5. Mất phản hồi/lỗi lưu: không bấm gửi lại mù; tải lại danh sách để đối soát, rồi chủ động quyết định thao tác mới. Lỗi unknown/503 được test adapter; fault DB500 ở đợt này đã gỡ, không giữ trigger lỗi trong migration. Ctrl+C ở terminal `pnpm dev` dừng FE/BE và dọn đúng DB tạm của lượt chạy.
-
-### DATN-21 / AUTH-T20 — kiểm xuyên luồng và runbook (đang thực hiện)
-
-- Mục tiêu: kiểm FE–HTTP–PostgreSQL, tổng hợp AUTH-S01–S10 và cách chạy/dừng/dọn/demo tái hiện được.
-- Nguồn: proposal 6.4/9.2.2, OpenAPI, runbook DB; không thay schema, nối nghiệp vụ hoặc truy cập Neon.
-- Tiêu chí: cổng Go/FE/harness, DB integration/race/cleanup và browser bắt buộc; tách bằng chứng giả, lịch sử và ca chưa kiểm.
-- Bổ sung browser Chrome LOCAL-002 sau người dùng login mới: reload giữ danh tính Quản trị viên, /change-password chuyển về /; logout rồi Back vẫn login. Extension Chrome chặn bước reload cuối/console; chưa ghi pass. Form đổi ở màn nhỏ vẫn chưa kiểm.
-- Runbook và kết quả hiện hành: [auth-runbook](../docs/api/auth-runbook.md). Không tự commit/push/deploy hoặc chuyển Jira Done.
-
-### DATN-20 / AUTH-T19 — đổi mật khẩu lần đầu (đã triển khai, chờ bàn giao Git)
-
-- Mục tiêu: thay màn hạn chế tạm bằng form current/new/xác nhận; nối API thứ năm, thành công về login và không tự đăng nhập.
-- Nguồn: proposal auth mục 6.2.5, OpenAPI change-password, FR-001.AC4/FR-004 và security A08/A09; kế thừa adapter/controller DATN-19.
-- Ngoài phạm vi: không đổi schema, reset/quên mật khẩu, đổi tự nguyện, API nghiệp vụ, email hoặc Neon. Giữ prototype riêng.
-- Tiêu chí: kiểm Unicode/code point/byte, không gửi xác nhận; xử lý lỗi/429/phiên/mất phản hồi; browser local hạn chế → đổi → login mới, pnpm check và review.
-- Đã kiểm: pnpm check đạt (14 harness, 153 test FE, lint/format/typecheck/build); harness kiểm kê 304 nguồn. Sub-agent review read-only không còn finding cần sửa sau kiểm đường phục hồi login lỗi mạng. Browser thật 5174 → backend8080 → PostgreSQL18 local: login limited, deep link/reload về form, submit trống báo từng ô. Sau bước đổi do người dùng tự thao tác, agent quan sát màn login và xác nhận mật khẩu cũ bị từ chối qua browser. Người dùng tự login bằng mật khẩu mới; agent quan sát đúng tab Chrome thấy “Đã đăng nhập”, LOCAL-002 và vai trò Quản trị viên, không còn form hạn chế. IAB giữ phiên trước đổi đã về login; hai browser không chia cookie.
-- Giới hạn: browser xác nhận hành trình local login hạn chế → người dùng đổi → mật khẩu cũ bị từ chối → người dùng login mới → agent thấy màn tiếp nối. Lượt kiểm reload sau login mới bị extension UI của Chrome chặn automation, nên chưa xác nhận reload/Back và truy cập lại URL đổi với phiên mới tại lượt này; không ghi pass. Viewport nhỏ chưa kiểm trong đợt DATN-20. Timeout/500/503/429 và chống tự retry được kiểm bằng HTTP giả/controller; không gọi đó là cắt mạng hoặc transaction thật. Không đổi backend/schema/Neon; chưa commit DATN-20.
-- Review trước commit 14/11: chạy lại pnpm check đạt (153 test FE +14 harness, lint/format/typecheck/build), 11 test contract đạt, harness304 nguồn và git diff --check đạt. Sub-agent review lần cuối không có finding cần sửa; 23 test auth API/session/validation và typecheck của reviewer đạt. Browser IAB riêng dùng tài khoản thường LOCAL-001: reload khôi phục danh tính, /change-password chuyển về màn chính, logout rồi Back vẫn login. Màn login390px có body/page390px, không tràn ngang; đã reset viewport và dọn tab. Không đồng nhất các ca LOCAL-001 này với reload sau đổi của LOCAL-002, hoặc với form đổi ở viewport nhỏ.
-- Bàn giao: đủ để chuẩn bị commit phạm vi DATN-20 với các giới hạn đã ghi; còn kiểm riêng reload/Back sau login mới LOCAL-002, form đổi trên viewport nhỏ và tổng hợp xuyên luồng ở DATN-21; HTTPS/mất mạng thật vẫn chưa kiểm. Nhánh feature/DATN-20-initial-password-change; DATN-19 đã commit 21c464c, không stage/commit DATN-20, push/merge hoặc cập nhật Jira trong lượt review này.
-
-
-### Swagger cùng backend local — 14/11/2026
-
-- Người dùng yêu cầu Swagger ở URL backend8080/docs, chạy cùng `pnpm dev`, không server/harness riêng. Ngoài phạm vi: schema/API nghiệp vụ/Neon/production.
-- Đồng bộ localdev/runner/proxy mặc định sang8080; Swagger đã nhúng trong Go. Localdev dùng một router/limiter/DB chung, cho phép chính xác hai Origin loopback5174/8080 để Try it out và FE cùng hoạt động; không CORS, không tin Host/Forwarded hoặc query để cấp Origin. Production `cmd/server` vẫn chỉ APP_ORIGIN.
-- Đã kiểm: Go vet/test/build; HTTP tests hai Origin, từ chối Origin lạ/đa header, production không nhận local, chung limiter và Swagger; 28 test Swagger/contract/harness, 4 test Python runner, FE typecheck/build và format config đạt.
-- Cổng8080 đang được dự án khác sử dụng: không tự dừng tiến trình đó hoặc chuyển cổng. Runtime local mới cần người dùng giải phóng8080 trước; các kiểm HTTP Origin/Swagger/limiter chạy qua httptest, không ghi browser đã pass cấu hình mới khi chưa chạy.
-
-### DATN-19 / AUTH-T18 — Nối FE auth server — hoàn tất phạm vi, chờ người dùng duyệt
-
-- Mục tiêu: tách demo/server bằng cấu hình, nối login/me/csrf/logout; màn “Đã đăng nhập” tạm, phiên hạn chế chờ DATN-20.
-- Nguồn: proposal auth mục 6.2–6.4/9.2.2, OpenAPI, architecture/security, web/AGENTS. Người dùng đã chốt đích tạm và không mở fixture cho principal thật.
-- Ngoài phạm vi: API nghiệp vụ, schema/Neon, email, form đổi mật khẩu và thiết kế lại prototype.
-- Đã code: adapter bốn route, kiểm DTO allowlist/lỗi/Retry-After, controller có chống phản hồi cũ và gửi lặp, proxy dev giữ Origin, login/bootstrap/loading/error/logout, đích tạm/phiên hạn chế; lazy-load demo tách khỏi app server. Giữ visual token và primitives, không dependency/lockfile mới.
-- Đã kiểm: `pnpm check` đạt 14 test harness, 143 test FE (13 auth adapter/controller), lint/format/typecheck/build; 25 test contract/harness; Go vet/test/build và vet build tag integration/swaggerdemo đạt. Browser thật qua Vite5174 → backend18080 → PostgreSQL18 test sở hữu: sai/đúng login, reload, URL dự án, logout, Back/reload, phiên hạn chế/logout, backend dừng rồi phục hồi; mobile390px không tràn ngang. Prototype demo5175 giữ luồng riêng. Review agent đọc độc lập phát hiện mất cooldown khi focus; đã sửa và thêm hồi quy.
-- Chưa kiểm: HTTPS production, hết hạn tự nhiên sau8h trên browser, mọi lỗiDB/429 qua browser, mất phản hồi mạng sau commit thực. 401/403/429/503/response sai/race FE được kiểm bằng HTTP giả/controller; không thay bằng chứng transaction/DB. Không có React/E2E tự động; browser là kiểm thủ công bằng công cụ.
-- Tiếp nối runner local: người dùng chốt `pnpm dev` chạy FE+Go thật, không tự dừng20phút; `pnpm dev:demo` chạy prototype. Go `cmd/localdev` dùng chung `internal/app.AuthHandler`, chỉ migrate/seed DB ngẫu nhiên sở hữu trong cluster local được guard; Ctrl+C dọn riêng DB lượt chạy, không đọc dotenv/Neon. Harness kiểm thử giữ riêng.
-- Kiểm runner local: `pnpm dev` thực khởi động Go+Vite; browser login/reload/CSRF/logout đạt, Ctrl+C giải phóng5174/18080 và DB `auth_dev_*` còn0, khởi động lại đạt. 4 unit test Python runner +8 test guard DB, Go vet/test/build và HTTP/PostgreSQL integration `-race` cmd/server đạt; `pnpm check` đạt143 test FE. Không kiểm kill9/mất điện hoặc vận hành production; không lấy test/mock thay bằng chứng DB/browser.
-- Tiếp nối cổng local: người dùng chốt mặc định5174 cho DATN; đồng bộ package script, Vite config, `.env.example` và hướng dẫn. Đã kiểm format/typecheck/build/harness, `git diff --check`; chạy thực `pnpm dev` mở127.0.0.1:5174. Không sửa `.env` thật hoặc tiến trình5173 của dự án khác.
-- Bàn giao: DATN-20 nối form đổi mật khẩu; DATN-21 kiểm xuyên luồng. Không nhận hoàn tất toàn feature auth. Nhánh `feature/DATN-19-server-auth-frontend`; chưa commit/push, không đổi schema/Neon.
-
-
-### Sửa các điểm sau review FE — 29/10/2026 — hoàn tất phạm vi
-
-- Mục tiêu/nguồn: theo review được người dùng duyệt, sửa phạm vi chọn tất cả theo nhóm (UC003/UI-12), đồng bộ fixture task/lần nộp/nghiệm thu (UC004), bỏ câu hướng dẫn cũ về gỡ kỹ năng và gia hạn; dùng Dialog chung khi bỏ thay đổi PM/thời hạn. Nguồn: project_task_assignment_workflow UC003/004, skill_approval_workflow chốt 27/10; giữ các guard hiện hành.
-- Ngoài phạm vi: không mở rộng màn chi tiết, thêm thư viện/E2E, thay nghiệp vụ/schema/DB/Go/API hoặc đụng export Make. Dữ liệu mới chỉ là fixture có nhãn demo; không sinh thông báo lịch sử hoặc tự công nhận kết quả thực.
-- Tiêu chí: bảng theo nhóm chỉ chọn việc chờ phân công trong nhóm đó, không bỏ lựa chọn nhóm khác; bảng thường vẫn theo tập lọc. Task mẫu chờ nghiệm thu có lần nộp khớp lượt giao; DONE có kết luận/mốc kết thúc; reset khôi phục cùng fixture; PTCM có thể trả sửa hoặc nghiệm thu mẫu qua guard cũ.
-- Đã sửa: helper chọn task đặt gần feature và nhận đúng tập dòng của bảng; checkbox có trạng thái chọn một phần và nhãn nhóm. Fixture KHO-T005 có lần nộp/kết luận, acceptedAt và kết thúc lượt giao; KHO-T007 có lần nộp chờ đúng người/lượt giao. Khởi tạo/reset cùng bộ mẫu, không dựng thông báo lịch sử; phần kết quả ghi rõ Dữ liệu mẫu. Test luồng lấy submission theo task thay vị trí mảng để không phụ thuộc số bản ghi mẫu. Bỏ copy sửa/gỡ và “gia hạn chưa dựng”; hai form PM/thời hạn dùng Dialog hiện có thay window.confirm.
-- Kiểm tra: pnpm check đạt 130 test model/helper, 7 test harness/182 nguồn, lint/format/typecheck/build; diff check đạt. Thêm hai test phạm vi chọn và hai test tính nhất quán/khép vòng fixture. Browser: chọn Frontend chỉ t3, bỏ Frontend giữ t1/t2 Backend; mở t7 có lần nộp, nghiệm thu chuyển DONE và có lịch sử; hủy chỉnh hạn/PM mở Dialog chung, ở lại giữ PM mới đang chọn, bỏ không ghi thay đổi. Console không warn/error trong phiên kiểm tra. Lượt chạy đầu phát hiện import không dùng và đã bỏ trước khi chạy lại toàn bộ cổng.
-- Giới hạn/review: vẫn là dữ liệu trong bộ nhớ, chưa React/E2E tự động hoặc xác thực/API thật. Không sửa layout rộng chi tiết task trong đợt này; cảnh báo bundle >500 kB còn (~716 kB). Không thay kiểm tra quyền/nghiệp vụ, không nới guard để nghiệm thu dữ liệu thiếu. Ảnh `/tmp/fe-fixed-group-selection.png`, `/tmp/fe-fixed-fixture-review.png`.
-- Git: người dùng yêu cầu các commit tiếng Anh cùng nhánh feature/demo-login-session. Đăng nhập lưu riêng ecb7e6f; các sửa sau review được đóng gói commit fix riêng sau kiểm kê --staged, không push. Mục đăng nhập bên dưới là bằng chứng đợt trước; trạng thái chưa Git của báo cáo review đã được xử lý khi bàn giao lần này.
-
-### Đăng nhập và phiên mô phỏng — 29/10/2026 — đã duyệt, lưu commit ecb7e6f
-
-- Mục tiêu: bảo vệ nháp phân công khi mở thông báo; dựng điểm vào đăng nhập, đăng xuất, hết phiên và trạng thái tài khoản/quyền. Nguồn: người dùng duyệt thứ tự sửa nháp → phiên demo; roles_permissions mục 4, security mục 2/4, screen-contracts phần phiên mô phỏng.
-- Phạm vi: shell/App, guard điều hướng nháp, feature đăng nhập và helper/test phiên trong bộ nhớ. Không nhập/lưu mật khẩu, không xác thực server/cookie/token, không chọn thời lượng phiên hoặc chính sách username; không schema/backend/dependency. Không bảo vệ mọi form hoặc browser back/reload.
-- Tiêu chí: chưa vào phiên không thấy workspace; đường dẫn nội bộ được giữ khi đăng nhập lại và vẫn xét quyền; logout/hết phiên chặn workspace, không xóa nghiệp vụ mock; khóa/hồ sơ inactive/đổi quyền bị chặn; hủy rời nháp giữ nháp và chưa đọc. Điều khiển danh tính/hết phiên mang nhãn prototype.
-- Đã sửa: `/login` có danh tính prototype, không mật khẩu; gate trước shell, logout/hết phiên, đích nội bộ và quyền hiện hành. Helper tách khỏi UI, không lưu localStorage/cookie. Guard giữ callback chờ xác nhận; hủy không chạy read/navigation; đang mở nháp không tự thu hồi task. Login/hết phiên giữ nghiệp vụ mock; reset/reload khởi tạo mẫu như trước. Không đổi DB/Go/lockfile/dependency.
-- Đã kiểm tra: pnpm check đạt 126 test model, 7 test harness/178 nguồn, lint/format/typecheck/build; git diff --check đạt. Ba test phiên kiểm tra tài khoản/hồ sơ/đổi quyền và returnTo an toàn. Browser: deep link → login → đúng task/tab; hết phiên; đăng xuất/Back vẫn chặn workspace; tài khoản không có quyền vào dự án không thấy nội dung; `/accounts` trái quyền có lối về công việc. Dũng Start/nộp → Khoa nhận thông báo → tạo nháp Nguyễn Văn An → mở thông báo → ở lại giữ aria-pressed=true và unread=1; bỏ nháp mới mở đúng Kết quả và unread=0. Đăng xuất trong nháp cũng có cảnh báo. Không log warn/error trong phiên browser. Login ở 390px có page/viewport cùng 390px; đã khôi phục viewport.
-- Review/giới hạn: phát hiện và sửa điều hướng kép khi logout mang theo returnTo cũ; logout giờ về `/login`, hết phiên mới giữ đích. Khóa/hồ sơ inactive/đổi quyền được kiểm tra bằng model, chưa thử đầy đủ qua UI quản trị. Chưa React/E2E tự động, chưa đo mọi kích thước hoặc mọi form đang sửa. Cảnh báo bundle >500 kB còn (~714 kB), không nâng ngưỡng để che. Chưa chặn sidebar/browser back/reload rời nháp; không timeout tự động hay bảo mật server.
-- Bàn giao: nhánh feature/demo-login-session; người dùng đã duyệt và yêu cầu đóng gói commit local cùng các sửa sau review; không push. Mở localhost → chọn danh tính → Đăng nhập mô phỏng; dùng Đăng xuất ở header hoặc Mô phỏng hết phiên trong Điều khiển prototype để kiểm tra. Ảnh `/tmp/taskassign-login-demo.png`, `/tmp/taskassign-login-demo-mobile.png`. Bước sau chờ duyệt: hoàn thiện FE/responsive và bố cục chi tiết task rộng hơn, CV/AI và xác thực thật vẫn hoãn.
-
-### Review và bàn giao Git thông báo — 29/10/2026
-
-- Phạm vi: review toàn bộ thay đổi thông báo chưa commit, khung dưới chuông, deep link và tài liệu; nguồn domain_rules mục 5, roles_permissions/security, UI contract, hai mục triển khai bên dưới. Không mở rộng nghiệp vụ/backend/schema/dependency; người dùng đã duyệt giao diện và yêu cầu commit.
-- Phát hiện/sửa: route hiệu chỉnh đã kiểm tra quyền đọc, nhưng chưa truyền projectId cho màn danh sách nên PTCM nhận thông báo có thể thấy rỗng vì bộ lọc mặc định chỉ lấy yêu cầu chính chủ. Nay suy dự án từ đúng lượt đóng góp và chỉ truyền ngữ cảnh dự án khi actor là PTCM hiện hành; giữ canReadRequest và quyền thao tác hiện có.
-- Kiểm tra bàn giao: pnpm check đạt 123 test model, 7 test harness/174 nguồn, lint/format/typecheck và build. Diff check qua; cảnh báo bundle >500 kB còn (~706,63 kB). Review deep link hiệu chỉnh sau sửa bằng code; chưa chạy lại browser luồng hiệu chỉnh trong lượt bàn giao, không gọi model test là React/E2E. Bằng chứng browser khung/luồng nộp ở mục trước vẫn có giới hạn đã ghi.
-- Git: người dùng duyệt UI và yêu cầu commit; đóng gói feature thông báo cùng tài liệu/test trên feature/project-task-collaboration, tiếng Anh với Co-Authored-By Codex; không push. Kiểm kê --staged/diff cached trước commit; các ghi chú chưa commit ở mục triển khai bên dưới là trạng thái lịch sử trước bàn giao này.
-
-### Thu gọn khung thông báo — 29/10/2026 — đã triển khai, chờ duyệt
-
-- Mục tiêu/phạm vi: theo phản hồi đã duyệt, thay trang danh sách bằng khung dưới chuông khoảng 420px, cuộn nội bộ, giữ màn hình đang làm; mobile vừa viewport, Escape/bấm ngoài/đóng trả focus. Nguồn: UI contract thông báo dùng chung và chốt UI trong hội thoại; tham khảo notification drawer Atlassian và inbox Notion, không sao chép quy tắc đếm unseen.
-- Ngoài phạm vi: sự kiện, quyền, nguồn read state, schema/backend/dependency không đổi. Tiêu chí: mở khung không tự đọc; bấm thông báo mở đúng tài nguyên và đóng khung; trạng thái trống gọn, không giải thích kỹ thuật; link cũ tiếp tục mở khung.
-- Đã sửa: NotificationMenu ở slot header, Radix Dialog non-modal hiện có, không overlay hoặc dependency mới; desktop neo dưới chuông 420px, mobile inset hai bên, max-height/cuộn nội bộ. Nội dung là nút mở tài nguyên; giữ thao tác đọc riêng. Route /notifications cũ chuyển về workspace với query mở khung; link hiệu chỉnh tương thích. UI contract đã đồng bộ, phần trang danh sách ghi trong đợt trước được thay thế bởi mục này.
-- Browser: mở từ /projects/kho giữ URL; Escape trả focus chuông, bấm ngoài đóng. Mobile viewport 390px: mép trái 16, phải 359 (chừa scrollbar), không vượt viewport; đã sửa căn lề khi vw tính cả scrollbar, khôi phục viewport. Link cũ mở khung. Dũng bắt đầu/nộp KHO-T006 → Khoa nhận một thông báo; mở khung vẫn còn một chưa đọc → bấm nội dung đóng khung, số về 0, mở đúng /projects/kho?task=t6&panel=results và vùng Kết quả. Ảnh /tmp/taskassign-notification-popover-desktop.png, /tmp/taskassign-notification-popover-mobile.png. Chưa thử browser danh sách nhiều dòng/cuộn dài hoặc lặp lại mọi nhánh HR/kỹ năng/hiệu chỉnh trong đợt layout này.
-
-
-- Review/check sau sửa cuối: pnpm check qua harness, lint/format/typecheck, 123 test model và build; git diff --check qua. Không thêm test model cho thay đổi bố cục, không sửa helper sự kiện/quyền/read state. Cảnh báo bundle >500 kB vẫn còn (~706,52 kB). Chưa stage/commit/push.
-
-### Thông báo dùng chung — 29/10/2026 — đã triển khai, chờ người dùng duyệt
-
-- Mục tiêu: chuông/danh sách thống nhất cho giao/thay/thu hồi việc, nộp/trả sửa/nghiệm thu, yêu cầu và kết quả duyệt hồ sơ/kỹ năng, tái dùng thông báo hiệu chỉnh đã có. Nguồn: domain_rules mục 5, dictionary 5B mục 21, roles_permissions/security và UI contract; người dùng duyệt đợt tiếp theo sau commit ef48f5b.
-- Phạm vi: model/helper demo, reducer cập nhật cùng sự kiện đã thành công, danh sách/header và mở đúng tài nguyên theo quyền hiện hành. Không email/push/realtime, auth/backend/DB/schema/dependency, tệp CV/AI, làm rõ đặc tả hoặc cải tổ khung chi tiết.
-- Tiêu chí: một nguồn trạng thái đọc cho mỗi thông báo, không nhân đôi thông báo hiệu chỉnh; không phát lại khi render/reset/đánh dấu đọc, không thông báo cho thao tác lỗi. Đổi danh tính chỉ thấy thông báo của mình; quyền mất/khóa/tài nguyên không còn thì từ chối mở và không lộ nội dung riêng tư. Chỉ đánh dấu đã đọc không duyệt/chuyển trạng thái nghiệp vụ.
-- Đã code: model/helper thông báo, reducer gom sự kiện từ kết quả thao tác, chuông/số chưa đọc và route danh sách; ngữ cảnh chỉ hiển thị khi còn quyền. Giữ thông báo effort tại bản ghi gốc, adapter ghép vào danh sách chung, đánh dấu đọc cập nhật đúng nguồn. Link task mở đúng task/tab, link yêu cầu mở đúng hồ sơ/kỹ năng, hiệu chỉnh mở một yêu cầu theo quyền hiện hành. Không fixture thông báo giả hoặc state đếm chưa đọc riêng.
-- Review/check: pnpm check đạt 123 test model (6 ca nhóm mới), 7 test harness, kiểm kê 174 nguồn, lint/format/typecheck và build; git diff --check đạt. Test có giao/thay/thu hồi, không phát lại/render, hành trình action Start/nộp/trả sửa/nộp lại/nghiệm thu, đề nghị và quyết định HR/kỹ năng, gộp effort/read cùng nguồn/bất biến, mất phân công/role/tài khoản khóa/tài nguyên mất, reset. Harness kiểm kê nguồn, không kiểm chứng ngữ nghĩa nghiệp vụ; business review đọc code/quyền/sự kiện riêng.
-- Browser thực chạy: Dũng Start KHO-T006/nộp → Khoa thấy đúng một thông báo → mở đúng task/tab Kết quả và số chưa đọc giảm → yêu cầu chỉnh sửa → Dũng thấy đúng phản hồi → đánh dấu đọc không đổi task → mở lại đúng tab Kết quả. Đã sửa lỗi init tab cá nhân bị giữ Chi tiết dù query panel=results; kiểm tra lại đạt. Danh sách 390px có clientWidth=scrollWidth=390, không tràn ngang; đã reset viewport. Console không warn/error trong phiên; ảnh /tmp/taskassign-notifications-desktop.png và /tmp/taskassign-notifications-mobile.png. Browser chưa chạy lại luồng thông báo HR/kỹ năng/hiệu chỉnh/thay người hoặc mất quyền; các nhánh đó mới kiểm tra model/review, chưa có React/E2E tự động.
-- Bàn giao: đợt cộng tác trước đã commit ef48f5b; phần thông báo mới chưa stage/commit/push. Source UI contract đã ghi phạm vi; không sửa DB/Go/dependency/auth/upload/AI hoặc UX chi tiết task hoãn. Dữ liệu chỉ trong phiên, quyền client không thay server. Bundle ~705,99 kB còn cảnh báo >500 kB, không tăng ngưỡng. Bước sau: người dùng kiểm tra thông báo trước khi chốt đợt đăng nhập mô phỏng.
-
-### Bàn giao Git đợt cộng tác task — 29/10/2026
-
-- Người dùng đã kiểm tra chức năng OK, đồng ý đóng gói đợt hiện tại trước khi làm thông báo dùng chung. Commit trên feature/project-task-collaboration, tiếng Anh và attribution Codex; không push.
-- Review cuối giữ ba thao tác đúng phạm vi, bảo toàn đặc tả/estimate/PTCM và dữ liệu miền khác; UX khung chi tiết chật đã ghi riêng để xử lý sau. Không đổi DB/Go/dependency hoặc thêm tính năng ngoài duyệt.
-- pnpm check chạy lại đạt 117 test model, 7 test harness, 170 nguồn, lint/format/typecheck và build. Cảnh báo bundle >500 kB vẫn giữ; kết quả browser automation còn giới hạn như mục trước, không thay bằng lời xác nhận test của agent.
-- Kiểm tra bàn giao Git: kiểm kê --staged và git diff --cached --check trước commit; không tự merge/push. Các mục chưa commit bên dưới ghi nhận trạng thái ở thời điểm trước bàn giao này.
-
-### Ghi nhận UX chi tiết task — 29/10/2026 — hoãn tới đợt hoàn thiện FE
-
-- Nguồn: người dùng kiểm tra và xác nhận chức năng đợt thay PM/hạn task/trao đổi đã OK; hai ảnh phản hồi cho thấy khung chi tiết bên phải chật, nội dung dài và chiếm bề rộng Kanban. Đây là kết quả thử của người dùng, không thay thế phần browser automation chưa hoàn tất ở mục 28/10.
-- Mục tiêu đã đồng ý: xem xét khung bên phải chỉ để xem nhanh, có thao tác Mở chi tiết đưa nhật ký/kết quả/trao đổi vào vùng rộng hơn; thống nhất cách mở giữa Công việc của tôi và workspace dự án. Bố cục cụ thể cần duyệt ở đợt UX, chưa triển khai và chưa thay chuẩn side peek hiện hành.
-- Phạm vi lượt này chỉ ghi nhận tại sổ; không sửa UI/nghiệp vụ/quyền/schema, không mở thêm feature hoặc commit. Tiêu chí: mục tồn đọng có vị trí rõ trong đợt hoàn thiện/bàn giao FE, giữ nguyên các thay đổi có sẵn.
-- Kiểm tra: kiểm kê harness và git diff --check cho thay đổi tài liệu; không chạy lại build/test model vì không đổi code.
-
-### Thay PM, hạn task và trao đổi — 28/10/2026 — đã triển khai, chờ kiểm tra UI
-
-- Mục tiêu: ba thao tác đã được người dùng duyệt; nguồn project_task_assignment_workflow UC001/002, domain_rules mục 3/5, roles_permissions và screen-contracts UI-10/14, dictionary 5A (ngày ban đầu)/5B task_comments; chốt tiếp nối trong hội thoại: PTCM gia hạn có lý do, giữ estimate/ngày ban đầu, nhân viên trao đổi với PTCM.
-- Phạm vi: helper/model demo, state/actions, quản lý dự án và chi tiết task cá nhân/dự án; giữ convention và token hiện hành. Không làm rõ/sửa scope, CV/tệp/AI, thông báo dùng chung, auth/API/DB/migration/dependency hoặc commit.
-- Tiêu chí: Giám đốc thay PM không đổi PTCM/task/lịch sử cũ; hạn mới trong dự án, task chưa kết thúc, giữ kế hoạch gốc và estimate; trao đổi chỉ chính chủ đang được giao/PTCM hiện hành, đọc lịch sử theo quyền hiện hành và chỉ gửi khi dự án/task còn mở. Không mở quyền cho PM-only/Admin/Giám đốc chỉ từ quyền hệ thống.
-- Kết quả: Giám đốc có dialog Thay PM và lịch sử trước/sau trong Quản lý dự án; biên action đối chiếu PM cũ và quyền hiện hành. PTCM đặt cặp kế hoạch đầu/gia hạn task, giữ start đã lưu, cặp gốc và estimate; lịch sử hiển thị ở chi tiết cá nhân/dự án. Tab Trao đổi dùng chung nguồn comments, tác giả/thời điểm và quyền người được giao/PTCM; reset xóa dữ liệu phiên. Không sửa actor cũ, phân công, effort/submission hoặc official skills.
-- Review/check: pnpm check đạt 7 test harness, kiểm kê 170 nguồn, lint/format/typecheck, 117 test model (7 ca mới) và build; git diff --check đạt. Test bao phủ thay PM và quyền độc lập, dữ liệu cũ/người khóa/dự án COMPLETED, gia hạn nhiều lần/giữ mốc gốc/không đổi spec, ngày ngoài dự án/terminal, trao đổi đúng người/đổi PTCM/chỉ đọc khi kết thúc, action/reducer và reset. Lượt lint đầu bắt biến test chưa dùng; đã bổ sung kiểm tra giá trị và chạy lại toàn bộ đạt, không nới quy tắc.
-- Browser: đã mở Kho/KHO-T006 ở danh tính Khoa, thấy tab Trao đổi, vùng kế hoạch ban đầu/hiện tại và dialog Đặt thời hạn. Nhập date qua automation không ghi giá trị; sau đó tab bị treo ở native confirm, tab mới cũng không tương tác được. Chưa xác minh lưu/gia hạn hoặc vòng trao đổi/thay PM qua UI; không ghi là đã pass, không chạy kiểm tra responsive/console trong lượt này. Không có React/E2E tự động.
-- Giới hạn/bàn giao: state trong phiên, chưa API/auth/persistence/server audit hoặc notification dùng chung. Browser automation bị chặn không được dùng làm bằng chứng UI đạt. Build còn cảnh báo bundle >500 kB (~692,86 kB); không tăng ngưỡng. Đã đồng bộ quyết định tiếp nối/workflow/quyền/domain/UI contract; không đổi schema/migration/Go/dependency/Make, không stage/commit/push. Bước tiếp: người dùng kiểm tra ba hành trình chính trước khi đóng gói Git.
-
-### Bàn giao Git quản trị tài khoản — 28/10/2026
-
-- Người dùng duyệt kết quả và yêu cầu chia commit trên cùng nhánh feature/account-management. Chia hai phần: code/test quản trị tài khoản cùng tích hợp danh tính hiện hành; tài liệu nghiệp vụ, dictionary/ghi chú DBML và sổ harness. Không tách tích hợp quyền thành commit thiếu màn hình/provider; không mở nhánh mới hoặc push.
-- Dùng commit tiếng Anh theo convention, attribution Codex. Các câu chưa commit/chờ duyệt ở các mục dưới ghi nhận thời điểm trước bàn giao này. Giữ giới hạn username demo tạm, chưa auth/DB thật và cảnh báo bundle; chưa xác minh lại trực quan chú thích mới do kết nối trình duyệt ở lượt review trước.
-- Kết quả thực chạy: pnpm check đạt 110 test model, 7 test harness, kiểm kê 164 nguồn, lint/format/typecheck và build; git diff --cached --check nhóm code đạt. Code/test đã commit f401159; tài liệu trong commit tiếp nối cùng nhánh.
-- Cổng bàn giao: pnpm check; git diff --cached --check cho từng nhóm; node scripts/check-harness.mjs --staged sau khi stage tài liệu để kiểm kê cả nguồn và phần sổ mới. Kết quả và mã commit được báo sau khi hoàn tất; không thay chính sách/test để vượt cổng.
-
-### Review quản trị tài khoản và chốt tên đăng nhập — 28/10/2026 — hoàn tất trong phạm vi demo
-
-- Mục tiêu: review code, nguồn nghiệp vụ và harness của đợt tài khoản; áp dụng xác nhận mới nhất: mã nhân viên tự sinh đã chốt, tên đăng nhập e010 chỉ tạm cho demo. Nguồn: baseline 20/10 chốt tiếp nối 28/10, roles_permissions §3, security, UI-01 và dictionary 5B; không auth/BE/migration hoặc commit.
-- Tiêu chí: nguồn không áp quy ước username demo thành chính sách BE; UI nói rõ giới hạn; quyền/phân công/hồ sơ vẫn tách biệt; helper dùng nguồn danh tính hiện hành, bảo vệ Admin cuối, tạo tài khoản và hồ sơ cùng cập nhật; các cổng web và harness đạt, ghi riêng phần chưa kiểm tra.
-
-- Phát hiện và xử lý: nguồn từng khẳng định username theo mã là chính sách đích. Đã sửa baseline, sổ quyết định/index, roles_permissions/security, UI brief/contract, dictionary 5B và ghi chú DBML để phân biệt quyết định mã nhân viên với username demo tạm. Form và bình luận helper ghi rõ giới hạn; không đổi schema hoặc tên đăng nhập cũ. Thông báo action bị từ chối cũng nêu cả khóa tài khoản và vô hiệu hóa hồ sơ.
-- Review code: đối chiếu Admin tạo kèm hồ sơ, role hiện hành/thu hồi, bảo vệ Admin cuối kể cả HR vô hiệu hóa, khóa khi còn việc không tự chuyển trách nhiệm; HR vẫn quản lý hồ sơ của người bị khóa. Projection/IdentityProvider dùng state hiện hành, tên vị trí/cấp bậc không cấp quyền. Các diff tích hợp nhiều màn là truyền nguồn danh tính hiện hành; không thêm workflow tại các màn đó.
-- Kết quả: pnpm check đạt 7 test harness, 164 nguồn, lint/format/typecheck, 110 test model và build. Lượt đầu vướng test thông báo vô hiệu hóa do đổi câu chữ; đã sửa thông báo giữ nguyên khẳng định test, chạy lại đầy đủ đạt. git diff --check đạt; không thay Go/migration/package/lockfile; index Git vẫn trống.
-- Giới hạn: harness kiểm kê nguồn/lệnh, không chứng minh ngữ nghĩa; review nghiệp vụ thực hiện thủ công theo nguồn ở trên. Không truy cập DB thật, chưa auth/session/cấp số đồng thời server. Cảnh báo bundle 680,90 kB vẫn giữ. Browser lượt này không kết nối lại được nên chưa xác minh trực quan chú thích mới; hành trình tạo E010/e010 và mã chỉ đọc đã kiểm tra ở lượt trước, không ghi thành test UI mới. Chưa stage/commit/push.
-
-### Tự cấp mã và làm rõ quyền tài khoản — 28/10/2026 — đã triển khai, chờ duyệt UI
-
-- Mục tiêu: theo chốt tiếp nối của người dùng, hiển thị mã nhân viên/tên đăng nhập chỉ đọc, tự cấp mã nhân viên, E010/e010 là quy ước demo (username backend chưa chốt); đổi nhãn quản trị thành “Quyền hệ thống”, HR thành “Quản lý nhân sự”. Không đổi mã kỹ thuật ADMIN/HR/DIRECTOR, quyền thực tế, schema, tài khoản cũ, mật khẩu hoặc API.
-- Nguồn: baseline 20/10 phần tạo tài khoản và chốt tiếp nối 28/10; roles_permissions §3; screen-contracts UI-01. Đồng bộ mô tả dictionary/DBML, không migration. Giá trị trước lưu là dự kiến; giá trị sau tạo là chính thức trong phiên demo.
-- Phạm vi: feature accounts, helper/model/test, thông báo tạo và tài liệu nguồn liên quan. Tiêu chí: không nhập/sửa mã; lần tạo tính lại từ state hiện hành, không trùng mã cũ/tài khoản khóa; vai trò không bị suy từ vị trí/cấp bậc. Kiểm tra model, pnpm check và xem form thực tế; không tự commit.
-
-- Kết quả: input tạo không còn nhận username/employeeCode từ người nhập; form hiển thị readOnly từ helper cấp mã, lúc tạo tính lại theo state. Thông báo/table giữ mã và tên đăng nhập thực cấp. Quyền giữ nguyên; nhãn HR dùng chung trong quản trị và danh tính mô phỏng.
-- Kiểm tra: pnpm check đạt 7 test harness, kiểm kê 164 nguồn, lint/format/typecheck, 110 test model và build. Test mới kiểm tra không dùng lại mã khóa/inactive, mã dự kiến so với sau lưu, cấp tiếp và tránh tên đăng nhập đã tồn tại. Browser: Admin mở form thấy E010/e010 chỉ đọc, tạo chỉ với họ tên/email/vị trí thành công, bảng hiển thị đúng E010/e010; không còn nhập hai định danh. Cảnh báo bundle >500 kB vẫn giữ; không kiểm tra cạnh tranh server/DB thật.
-- Tài liệu: baseline 20/10 chốt tiếp nối 28/10, roles_permissions §3, UI-01, dictionary 5B và ghi chú DBML đã đồng bộ; không đổi cột/kiểu/khóa hoặc migration. Chưa commit/push.
-
-### Quản trị tài khoản — 28/10/2026 — đã triển khai, chờ duyệt UI
-
-- Mục tiêu: Admin quản lý tài khoản mô phỏng, tạo cùng hồ sơ ban đầu, cấp/thu hồi ADMIN/HR/DIRECTOR và khóa/mở; tài khoản mới/hồ sơ/quyền phản ánh trên cùng workspace. Nhân viên là nền; PM/PTCM theo dự án.
-- Nguồn: baseline 20/10 mục tạo ban đầu/địa chỉ; roles_permissions mục 3; UI-01/02; security mục 1–5; dictionary 5B users/user_roles và 5A employees. Đã đọc architecture trước thêm context chia sẻ identity; không đổi tầng backend hoặc dependency.
-- Phạm vi: models/demo accounts, UI quản trị và tích hợp nguồn identity hiện hành vào guard/projection/navigation liên quan. Tạo hồ sơ dùng danh mục HR, bảo vệ Admin active cuối kể cả HR vô hiệu hóa; khóa còn việc chỉ cảnh báo, không tự giao lại. Ghi lịch sử metadata demo. Không mật khẩu/email/thư mời/reset mật khẩu/phiên thật; không schema/DB/AI/Make/export/commit/push. CV extraction/review hoãn theo xác nhận người dùng.
-- Tiêu chí: tạo hợp lệ xuất hiện phía HR/nhân sự và danh tính demo; dữ liệu lỗi không tạo dở; thay vai trò cập nhật quyền thực của demo, không chỉ menu; khóa chặn thao tác/ứng viên nhưng giữ lịch sử; mở không khôi phục hồ sơ inactive; Admin cuối được bảo vệ; không nhận quyền quản lý dự án từ ADMIN. Chạy model liên miền, pnpm check, review diff và hành trình UI chính/viewport nhỏ nếu kết nối cho phép.
-- Đã dựng: /accounts dành cho Admin, tìm/lọc/bảng/icon, tạo kèm hồ sơ và sửa role/khóa/mở có xác nhận, lịch sử metadata. Admin mẫu Trần Quốc Bảo thêm cuối people để giữ mã E001..E008; vị trí Quản trị hệ thống là danh mục mẫu, không sinh quyền từ tên vị trí. Không cấp thông tin đăng nhập thật.
-- Tích hợp: nguồn identity hiện hành thay guard fixture ở helper/UI liên quan, projection người mới và trạng thái tài khoản vào app/action/reassignment/candidate; sidebar/route cùng nguồn. Diff chạm nhiều guard hiện có để quyền thay đổi có hiệu lực, không mở tính năng khác ở các màn đó. Khóa tài khoản chỉ chặn actor; hồ sơ vẫn active thì HR quản lý CV/xử lý thông tin và Giám đốc xét đề nghị kỹ năng theo quyền, không vô hiệu hóa hồ sơ ngầm. Không singleton mutable hoặc lấy role từ Person. Default fixture chỉ giữ tương thích test cũ; app truyền identity hiện hành. Reset đưa actor về Khoa để không giữ danh tính mới đã bị xóa khỏi fixture.
-- Model/check: pnpm check qua 7 test harness, kiểm kê 164 nguồn, lint/format/typecheck, 109 model tests (8 ca accounts mới) và build. Ca mới bao phủ tạo nguyên bộ/không tạo dở, stale/role/lock, Admin cuối và HR vô hiệu hóa, người mới dùng hồ sơ/CV/HR/dự án/thực hiện/log/nộp kết quả, reset và giữ các miền khác. Không là test API/transaction/concurrency server.
-- Browser: Khoa vào /accounts bị từ chối; Admin tạo trống hiện lỗi trường, nhập E100 tạo thành công; người mới hiện trong danh tính và hồ sơ HR. Cấp HR rồi chọn người mới: thấy menu HR, mở hồ sơ tìm E100 thành công, không được mở accounts. Khóa rồi chọn người đó: route bị chặn, menu quản trị mất; mở khóa lại thành công. Khóa Admin cuối bị chặn. Đã xem desktop/390px và form 390px, bảng/form cuộn trong vùng riêng, reset viewport. Console không warn/error trong lượt kiểm tra; ảnh /tmp/taskassign-accounts.png. Chưa browser mọi nhánh model: đổi vai trò chính mình, HR vô hiệu hóa Admin cuối, thu hồi Director mới hoặc hủy form đã nhập.
-- Review/bàn giao: chưa thấy lỗi chặn trong phạm vi đã rà; không sửa schema/Go/dependency/Make/export, chưa stage/commit/push. Bundle 680,39 kB >500 kB còn cảnh báo; không tăng ngưỡng. Không auth/session/API/DB thật; role/lock chỉ trong phiên, reload khôi phục fixture. CV extraction/review và mật khẩu tiếp tục hoãn. Chờ người dùng test/duyệt UI. Thay helper trong lúc review làm HMR khôi phục fixture; đã mở lại Admin và xác minh trang 9 tài khoản mẫu sau cùng, ảnh bàn giao cập nhật theo bản này.
-
-
-### Bàn giao Git đợt CV — 28/10/2026
-
-- Người dùng xác nhận tự test OK và yêu cầu commit. Bàn giao code, test và tài liệu liên quan trên feature/employee-cvs, commit tiếng Anh kèm attribution Codex; không push. Những câu chưa commit/chờ duyệt bên dưới là ghi nhận thời điểm trước bàn giao này.
-- Review phạm vi gồm CV metadata mô phỏng, quyền chính chủ/HR và nhãn hỗ trợ thay; không có Go/schema/migration/dependency/export. Giữ giới hạn đã ghi: không upload/download/parser/AI thật, agent chưa xác minh trọn vẹn file picker/dirty-close qua extension; xác nhận test của người dùng ghi riêng, không thay thành kết quả agent tự chạy.
-- Kiểm tra đóng gói: pnpm check, kiểm kê nguồn staged và git diff --cached --check; kết quả hoàn tất được báo cùng mã commit. Cảnh báo bundle >500 kB vẫn giữ.
-
-
-### Review CV cá nhân/HR — 28/10/2026 — hoàn tất trong phạm vi MVP
-
-- Kiểm tra nối tiếp: đã truy cập lại được tab localhost có sẵn sau khi thao tác tạo tab mới vẫn lỗi detached. Xác minh trực tiếp nút/tiêu đề form HR “Bổ sung CV thay nhân viên”, mô tả HR chỉ bổ sung và nhân viên tự chọn; phía Dũng vẫn “Bổ sung CV” và có nút chọn hiện tại, HR không có nút chọn thay. Đã xem screenshot HR, console không warn/error; hủy form không chọn tệp, khôi phục route/danh tính ban đầu. Chưa thử lại file picker/dirty-close hoặc các empty/inactive copy bằng UI; không coi kết nối khôi phục là đã vượt qua giới hạn chọn tệp.
-
-- Mục tiêu: đối chiếu workflow CV mục 1/3/4, UI-02/05 với helper/state/form và màn cá nhân/HR; làm rõ luồng chính nhân viên, HR bổ sung hỗ trợ. Không thêm quyền, schema, parser, dependency hoặc commit/push.
-- Phạm vi sửa: nhãn/hướng dẫn CV và ghi rõ trách nhiệm tại nguồn workflow/UI contract. Tiêu chí: HR không bị hiểu là được chọn CV hiện tại thay; có bản chưa chọn thì hướng dẫn chọn, không ép bổ sung lần nữa; hồ sơ inactive không hướng dẫn thao tác không được phép. Rà quyền/giữ phiên bản/tách official và kiểm tra lại code/copy phù hợp.
-- Kết quả: không phát hiện mâu thuẫn chặn luồng demo ở helper/action/reducer và nối route đã rà: chỉ chính chủ chọn hiện tại, HR bổ sung không tự chọn, bản cũ giữ nguyên, official/pending skills không bị sửa, reset cùng nguồn, không đưa CV vào Person/tra cứu. Chưa phải xác minh bảo mật/transaction server.
-- Đã chỉnh copy: nút và tiêu đề form HR ghi “Bổ sung CV thay nhân viên”; nguồn workflow/UI-05 ghi nhân viên chủ động, HR hỗ trợ; có phiên bản chưa chọn thì hướng dẫn chọn thay vì bổ sung lặp; inactive không hướng dẫn thao tác bị chặn. Không thay quyền/schema.
-- Check: pnpm check qua 7 test harness, 156 nguồn, lint/format/typecheck, 101 model tests và build; bundle 657,18 kB còn cảnh báo >500 kB. Browser mở lại bị mất kết nối extension (detached); chưa xác minh trực quan nhãn mới trong lượt này, không lặp chọn tệp vốn bị chặn. Bằng chứng desktop/390px ở đợt triển khai phía dưới vẫn chỉ áp dụng bản trước tinh chỉnh copy. Không tuyên bố file picker/dirty-close đã pass; chưa upload/download/AI thật. Không stage/commit/push.
-
-
-### CV cá nhân và CV nhân sự — 28/10/2026 — đã triển khai, chờ duyệt UI
-
-- Mục tiêu: tab CV cá nhân và vùng CV trong hồ sơ HR dùng chung phiên bản, giữ người bổ sung/ngày/tên/dung lượng, chỉ chính chủ xác nhận bản hiện tại; giữ bản cũ và không ảnh hưởng official skills.
-- Nguồn: cv_extraction_approval_workflow mục 1/3/4; screen-contracts UI-02/05; security mục 1/3/5; dictionary 5B mục 12/13. Quyền HR chọn CV thay còn mở, không thực hiện.
-- Phạm vi: models/demo/feature CV, nối workspace state/actions và màn hồ sơ; test logic và review UI. Chỉ metadata trong bộ nhớ, chọn tệp kiểm tra cơ bản PDF/DOCX ≤10 MiB; không đọc nội dung/lưu binary/upload/download thật hoặc tuyên bố kiểm tra PDF text/DOCX container. Điều khiển trạng thái trích xuất ghi rõ mô phỏng; không AI/parser, kỹ năng trích xuất/xét duyệt, dependency, schema/migration/DB hoặc commit/push.
-- Tiêu chí: nhân viên bổ sung → xác nhận → HR thấy cùng bản hiện tại → HR bổ sung bản mới, bản hiện tại giữ nguyên → chính chủ đổi sang bản mới; kể cả mô phỏng parser lỗi vẫn chọn được. Chặn chọn thay/truy cập người khác, giữ phiên bản cũ và official không đổi; reset khôi phục fixture. Kiểm tra model, pnpm check, hành trình chính và bố cục nhỏ.
-- Đã code: shared state/actions/helper riêng, tab CV cá nhân và tab CV trong side peek HR, form bổ sung metadata, xác nhận đổi bản hiện tại, tác giả/ngày/dung lượng, giữ bản cũ, các nhãn/điều khiển trích xuất mô phỏng. Dũng có hai phiên bản mẫu để demo ngay; metadata mẫu không phải tệp có thể tải. Không thêm hành động xóa hoặc quyền Giám đốc quản lý CV thay người khác.
-- Browser thực chạy: Dũng đổi sang bản cũ có trích xuất FAILED, xác nhận thành công; chuyển HR mở đúng hồ sơ thấy cùng lựa chọn và không có nút chọn thay. Mở form HR, nút lưu bị khóa khi chưa chọn tệp; đổi trạng thái trích xuất bằng điều khiển demo không đổi bản hiện tại. Đã xem desktop và khung HR 390px, không thấy tràn ngang; reset viewport; console không warn/error trong lượt kiểm tra. Chọn tệp tổng hợp qua extension bị chặn vì quyền file URL hiện chưa bật, không thay quyền extension. Vì vậy chưa xác minh end-to-end bổ sung tệp/dirty-close hoặc lỗi file qua UI; không gọi là đã pass.
-- Check và review: pnpm check qua 7 test harness, kiểm kê 156 nguồn, lint/format/typecheck, 101 test model (4 ca CV mới) và build. Review helper/action/reducer xác nhận kiểm tra quyền trước ghi, state thuần, đổi CV chỉ tác động employeeCvs; không có sửa cấu trúc DB hoặc official skills. Cảnh báo bundle 656,67 kB >500 kB còn nguyên, không tăng ngưỡng. Không API/auth/upload/download thật; chưa kiểm tra MIME nội dung/scan/mật khẩu/DOCX container, retry thật hoặc xét duyệt kỹ năng CV. Chưa stage/commit/push; chờ người dùng thử form chọn tệp tại trình duyệt của mình và duyệt UI.
-
-### Bàn giao Git luồng kỹ năng — 28/10/2026
-
-- Người dùng đã duyệt UI/review và yêu cầu commit. Gom code, test và nguồn nghiệp vụ phụ thuộc trên feature/skill-requests; commit tiếng Anh, attribution Codex. Các ghi nhận chưa commit/chờ duyệt dưới đây mô tả thời điểm trước bàn giao này.
-- Kiểm tra trước đóng gói: pnpm check qua 7 test harness, kiểm kê 151 nguồn, lint/format/typecheck, 97 test model và build. Cảnh báo bundle 644,89 kB >500 kB còn; không tăng ngưỡng. Review phạm vi không có Go/migration/dependency/export hoặc thay cấu trúc DB; DBML chỉ đổi chú thích. Không chạy lại browser hoặc DB, không push.
-
-### Review đồng bộ luồng kỹ năng — 27/10/2026 — hoàn tất rà soát phạm vi
-
-- Mục tiêu/nguồn: người dùng yêu cầu review code và tài liệu sau khi duyệt UI; đối chiếu chốt 27/10 trong sổ quyết định, skill_approval_workflow mục 1–8, UI-06/07 và dictionary 5B mục 8/9/11.
-- Phạm vi/tiêu chí: rà form/helper/decision/projection và nguồn trực tiếp; sửa chỗ tài liệu còn mô tả REMOVE mới hoặc câu dễ hiểu là tự duyệt. Ghi nhận kỹ năng cá nhân của Giám đốc là điểm hoãn xem xét, không quyết định bỏ kỹ năng hay cấp tự duyệt. Không sửa code/nghiệp vụ/schema, không chạy DB, không stage/commit/push. Kiểm tra test model kỹ năng, harness và diff tài liệu; không lặp toàn bộ hành trình browser đã được duyệt.
-
-- Kết luận code: không phát hiện lỗi chặn trong phạm vi form/helper/decision/projection đã rà; ADD/UPDATE suy theo nền, REMOVE mới bị chặn ở helper, pending không vào official, xét duyệt kiểm tra quyền/chính chủ/nền/version, quyết định và official cùng state mô phỏng. Căn cứ allowlist đúng lượt đóng góp, không kéo logSnapshot; bảo vệ tham chiếu catalog giữ cả lịch sử. Đây không phải kiểm chứng API/transaction thật.
-- Phát hiện và đã sửa tài liệu: testing_verification còn liệt kê REMOVE như thao tác mới; T29 chưa nhắc chặn REMOVE; dictionary/DBML cần chú thích ngay tại operation; bản DB hợp nhất thiếu dẫn chốt 27/10. Đã đồng bộ những điểm này mà không đổi cấu trúc. Làm rõ câu “Giám đốc trực tiếp đánh giá đề nghị của người khác” và ghi điểm hoãn xem xét kỹ năng cá nhân của Giám đốc tại workflow, không tạo quyết định quyền mới.
-- Check thực chạy: 7 test model kỹ năng qua; 7 test harness qua; kiểm kê 151 nguồn và git diff --check qua. Không sửa code nên không chạy lại build/full suite hoặc browser trong lượt này; lượt trước đã ghi riêng kết quả 97 model tests và luồng browser. Diff DBML chỉ comment/note, không bảng/cột/FK mới. Không migration/DB thật.
-- Bàn giao: người dùng đã xác nhận UI ổn; chờ yêu cầu commit. Cảnh báo bundle >500 kB và việc chưa kiểm tra lại viewport nhỏ ở lượt tinh chỉnh trước vẫn giữ, không coi checklist là toàn bộ đã pass. Các nguồn lịch sử đã đánh dấu không bị sửa hàng loạt.
-
-### Hoàn thiện căn cứ xét duyệt kỹ năng — 27/10/2026 — đã kiểm tra, chờ duyệt UI
-
-- Mục tiêu: theo xác nhận tiếp nối của người dùng, bỏ lựa chọn loại/gỡ trong đề nghị nhân viên; suy ADD/UPDATE theo official, củng cố thông tin hỗ trợ Giám đốc đánh giá.
-- Nguồn: skill_approval_workflow mục 2–5, screen-contracts UI-06/07; chốt tiếp nối 27/10 trong sổ quyết định DB. Đồng bộ nguồn hiện hành, giữ cấu trúc DB/enum lịch sử, không thêm quyền gỡ trực tiếp hoặc luồng CV.
-- Phạm vi/tiêu chí: form và helper chặn gửi REMOVE mới; hiện nhận diện nghề nghiệp/ngày gửi/lịch sử cùng kỹ năng, phần đóng góp và tình trạng căn cứ; rubric mức đề nghị và ý kiến chuyên môn trước quyết định. Không áp ngưỡng ký tự/năm/task mới, không bắt dẫn task nội bộ, không lộ liên hệ/nhật ký hoặc mở quyền dự án. Chạy cổng FE, test logic thay đổi, xem luồng chính và review trước bàn giao; không commit/push.
-
-- Kết quả: form bỏ bộ chọn loại/gỡ, helper chặn REMOVE mới ngay tại biên thao tác; giữ tương thích xử lý bản ghi cũ, không thêm quyền gỡ. Màn duyệt có mã/vị trí/ngày gửi, mức trước/sau và rubric mức đề nghị đặt liền nhau; căn cứ hiện phần đóng góp/tình trạng nộp/nghiệm thu, nhắc khi requirement không ghi skill đang xét. Lịch sử quyết định cùng người/kỹ năng mở khi cần; ý kiến chuyên môn nhập trước khi chọn quyết định. Route chỉ truyền mã/ID nhân viên, không mở liên hệ cá nhân cho màn duyệt.
-- Đồng bộ nguồn: sổ quyết định hiện hành, skill workflow/domain/API, UI-06/07 và brief, dictionary 5B/ghi chú DBML cùng chốt 27/10. DBML chỉ thêm comment, không đổi bảng/cột/ràng buộc; các mô tả REMOVE cũ được phân định là tương thích thiết kế/lịch sử, không còn là thao tác tạo đề nghị nhân viên.
-- Kiểm tra: pnpm check qua 7 test harness/151 nguồn, lint/format/typecheck, 97 test model và build; test đã bổ sung chặn REMOVE mới, vẫn kiểm tra xử lý bản ghi cũ và công nhận lại. Sau tinh chỉnh bố cục cuối, lint/format/typecheck/build chạy lại qua (JS 644,89 kB; cảnh báo bundle >500 kB còn). Browser: Dũng gửi React Trung cấp→Nâng cao, form không còn loại/gỡ; official chưa đổi khi pending. Hà xem nhận diện, rubric, đóng góp/chưa nộp và nhắc requirement khác skill; nhập ý kiến trước quyết định, chấp thuận có lý do, mở bản đã duyệt thấy ý kiến/quyết định chỉ đọc. Đã xem desktop; chưa chạy lại viewport nhỏ và các nhánh UI từ chối/rút/ADD trong lượt này (model và kiểm tra đợt trước vẫn giữ riêng). Không API/DB/auth server hoặc đánh giá tự động chất lượng minh chứng.
-- Review: không tự suy mức từ năm/task, không bắt task nội bộ hoặc ngưỡng ký tự, không thêm vai trò. Căn cứ yếu vẫn cần người duyệt đánh giá/làm rõ; không coi validation có chữ là đủ cơ sở phê duyệt. Chưa stage/commit/push; chờ người dùng duyệt giao diện.
-
-### Kỹ năng cá nhân và xét duyệt thủ công — 27/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: đợt được người dùng duyệt; skill_approval_workflow mục 1–8, screen-contracts UI-06/07/13, dictionary 5B mục 8/9/11 và security mục 1/3. Theo harness/convention hiện hành, không nhân bản đặc tả vào kế hoạch.
-- Phạm vi: state năng lực chính thức/yêu cầu thủ công, form cá nhân, bổ sung/rút, hàng chờ và quyết định Giám đốc, projection dùng chung và bảo vệ tham chiếu danh mục. Nhánh feature/skill-requests; giữ commit danh mục trước đó. Không CV/upload/API/auth/DB/schema/dependency hoặc thuật toán xếp hạng mới.
-- Tiêu chí: pending không đổi official; quyết định có lý do, không tự duyệt, bảo vệ phiên bản/nền; căn cứ đúng đóng góp không lộ log/task khác; một pending/người/kỹ năng; lịch sử terminal bất biến; cập nhật official phản ánh cùng state ở tra cứu/phân công. Test model và hành trình gửi → duyệt → đối chiếu, desktop/màn nhỏ; review rồi chờ duyệt, không commit/push.
-- Ghi nhận bản đầu trước chốt tiếp nối 27/10 ở trên (phần REMOVE được thay thế): tab Kỹ năng trong Hồ sơ của tôi, giữ Thông tin cá nhân gọn trong khung căn giữa; danh sách official và lịch sử, ADD/UPDATE/REMOVE, căn cứ ngoài bằng text, chọn 0..n lượt đóng góp, bổ sung khi pending/rút có lý do. Giám đốc có route/sidebar Xét duyệt kỹ năng, tìm/lọc, so trước/đề nghị và rubric bốn mức; quyết định có lý do/ý kiến chuyên môn tùy trường hợp. REMOVE được duyệt gỡ official, giữ request; công nhận lại tạo dòng mới. Form/decision có cảnh báo nội dung chưa lưu; xác nhận gỡ/rút dùng alertdialog hiện có.
-- Đồng bộ: official mới qua cùng PeopleDirectory tới tra cứu/ứng viên, skill gaps và gate gợi ý demo; nguồn này cũng dùng khi đổi người. Không thay fixture rank/điểm bằng engine hoặc tự nâng từ task nghiệm thu. Xóa danh mục bị chặn bởi official/task/request/căn cứ kể cả terminal, chỉ trả số tổng hợp. Reset khôi phục official ban đầu và xóa request phiên; lượt giao hiện tại vẫn chọn làm căn cứ được dù reset xóa work history.
-- Kiểm tra: pnpm check qua 7 test harness/151 file nguồn, lint/format/typecheck, 97 test model (7 ca mới) và build; git diff --check qua. Browser Dũng gửi React Trung cấp→Nâng cao, dẫn task của mình và căn cứ ngoài, bổ sung; Hà đọc căn cứ/giải trình mới, chấp thuận có lý do, Dũng thấy official và lịch sử cập nhật. Gửi trống/duyệt thiếu lý do báo lỗi; nhân viên đổi danh tính ở route review bị từ chối. Khoa tra cứu và mở đối chiếu manual thấy React Nâng cao của Dũng; không xác nhận phân công thử. Desktop đã xem hồ sơ/decision; màn 390px có page 375px, bảng cuộn riêng 540px/form 358px không tràn nội dung. Các nhánh ADD/REMOVE/từ chối/rút/self-review/nền/version/tham chiếu/multi-contribution đã kiểm tra model, không tuyên bố thử hết browser.
-- Review/bàn giao: đã sửa cảnh báo nền không phù hợp xuất hiện khi mở quyết định đã chấp thuận (chỉ cảnh báo với pending) và bảo toàn khả năng dẫn lượt giao hiện tại sau reset. Không thấy lỗi chặn trong phạm vi đã kiểm tra. Chưa backend/auth/API/persistence/audit server/CV/upload hoặc React/E2E tự động; quyền chỉ mô phỏng. Cảnh báo bundle >500 kB còn nguyên (642,22 kB, gzip 181,80 kB), không tăng ngưỡng. Giữ thay đổi trên feature/skill-requests, chưa stage/commit/push; chờ người dùng duyệt.
-- Xác minh cuối: mở lại quyết định APPROVED không còn cảnh báo nền/pending; kiểm tra thêm gửi không dẫn task nội bộ vẫn hợp lệ. Pane xét duyệt tại 390px rộng 390px, nội dung 389px không tràn; đã khôi phục viewport. Console phiên cuối không warn/error. Test hồi quy reset→dẫn lượt giao hiện tại qua; không truy cập DB hoặc dữ liệu trình duyệt của người dùng (dùng tab kiểm tra riêng).
-
-### Cân bố cục danh mục kỹ năng — 27/10/2026 — đã duyệt UI
-
-- Mục tiêu/nguồn: phản hồi ảnh của người dùng; chuẩn bố cục trong sổ này. Bỏ giới hạn chiều rộng lồng nhau để lề trái/phải cân đối với shell.
-- Phạm vi: SkillCatalogs và sổ này; giữ chức năng đã được người dùng kiểm tra OK, không đổi nghiệp vụ/state/schema hoặc các màn khác.
-- Tiêu chí: tiêu đề, thanh lọc và bảng cùng dùng chiều rộng khung nội dung; bảng giữ cuộn riêng ở màn nhỏ. Chạy lint/format/typecheck/build và review diff.
-- Kết quả/review: bỏ max-w-5xl ở SkillCatalogs, dùng chiều rộng shell. Lint/format/typecheck/build qua; cảnh báo bundle cũ vẫn còn. Browser desktop 1414px đo lề nội dung trái/phải cùng 32px; viewport 390px có page 375px, bảng 520px cuộn riêng. Khôi phục viewport/danh tính sau xem; không thử lại toàn bộ CRUD vì chỉ đổi class bố cục. Không stage/commit/push.
-
-### Danh mục kỹ năng — 27/10/2026 — đã duyệt UI, bàn giao Git
-
-- Bàn giao Git: người dùng đã kiểm tra chức năng OK, duyệt bố cục sau chỉnh sửa và yêu cầu commit trên feature/skill-catalogs bằng tiếng Anh, kèm attribution Codex; không push. Ghi nhận chưa commit/chờ duyệt bên dưới là trạng thái trước lần bàn giao này.
-
-- Mục tiêu/nguồn: UI-09 trong screen-contracts, skill_approval_workflow phần chốt DB 15/10, dictionary 5B mục 6–7 và roles_permissions. Giám đốc quản lý nhóm/kỹ năng; không trạng thái danh mục, không xóa còn tham chiếu hoặc đổi nghĩa kỹ năng đã dùng.
-- Phạm vi: model/helper/state demo, màn danh mục và điều hướng theo quyền; nối lựa chọn yêu cầu task và tên kỹ năng ở tra cứu/chi tiết/phân công với nguồn dùng chung. Khóa mẫu hiện có được giữ ổn định, tên hiển thị tách khỏi khóa. Không đổi schema/DB/backend/dependency, CV/xét duyệt năng lực/thuật toán; không commit/push.
-- Tiêu chí: chỉ Giám đốc active được CRUD; tên/nhóm hợp lệ, chặn xóa có tham chiếu bằng thông tin tổng hợp không lộ task/hồ sơ; thêm và sửa tên đồng bộ UI, không đổi mức/điểm/nhật ký/lịch sử; reset phục hồi. Chạy pnpm check, test bất biến và hành trình UI chính/desktop/màn nhỏ rồi review.
-- Đã code: route/sidebar desktop và màn nhỏ theo quyền Giám đốc, hai danh mục có tìm/lọc, form thêm/sửa có nhắc không đổi nghĩa và xác nhận bỏ nội dung chưa lưu; xóa xác nhận bằng alertdialog, chặn tham chiếu với thống kê tổng hợp. ID không thay khi sửa tên/nhóm; tên duy nhất trong mỗi danh mục, kỹ năng bắt buộc thuộc nhóm tồn tại. Adapter kiểm tra actor active, nền tên/nhóm, tham chiếu lúc ghi; task form và biên lưu dùng catalog hiện hành. Giữ bốn mức, trọng số/điểm minh họa và fixture năng lực, không thay thuật toán.
-- Kiểm tra: pnpm check qua 7 test harness/142 file nguồn, lint/format/typecheck, 90 test model (5 ca mới) và build; git diff --check qua. Browser: Khoa bị từ chối danh mục; Hà đổi React thành React.js, tên trùng bị chặn, thêm Python; Khoa thấy React.js/Python trong form và tạo task Python thành công. Chặn xóa React với tham chiếu tổng hợp; thêm nhóm trống, hủy rồi xác nhận xóa; lọc Cơ sở dữ liệu chỉ hiện PostgreSQL. Desktop đã xem; trang 390px không tràn ngang, form rộng 358px, đã reset viewport; console không warn/error. Tải lại trang khôi phục fixture như thiết kế.
-- Review/bàn giao: không thấy lỗi chặn trong phạm vi đã kiểm tra. Bảo toàn tasks/work/profileState khi đổi catalog và chặn task dùng ID đã bị xóa qua model; không thử mọi nhánh bằng UI. Kiểm tra tham chiếu hiện gồm nhóm→skills, năng lực fixture và task mọi trạng thái; CV/yêu cầu kỹ năng/run snapshot chưa dựng, không giả đã bảo vệ các dữ liệu chưa có. Không tự xác định được nghĩa tên bằng code; hướng dẫn sửa tên chỉ nhằm chỉnh cách gọi, kỹ năng khác cần tạo mục mới. Không API/auth/persistence/DB/schema/Make/dependency hoặc commit/push. Cảnh báo bundle 607,41 kB >500 kB còn nguyên; chờ người dùng duyệt.
-
-### Vô hiệu hóa hồ sơ HR — 27/10/2026 — đã duyệt UI, bàn giao Git
-
-- Bàn giao Git: người dùng đã tự kiểm tra và xác nhận OK, sau đó yêu cầu commit đợt này bằng tiếng Anh trên feature/employee-deactivation; không push. Các ghi nhận chưa commit bên dưới mô tả thời điểm hoàn tất triển khai trước lần bàn giao này.
-
-- Mục tiêu/nguồn: workflow employee_profile_workflow mục 3, roles_permissions/domain_rules về active và UI-02. HR vô hiệu hóa khi hết công việc/trách nhiệm mở, giữ dữ liệu/lịch sử và loại khỏi lựa chọn nghiệp vụ; không đồng nhất khóa tài khoản.
-- Phạm vi: trạng thái hồ sơ và lịch sử trong adapter demo, kiểm tra điều kiện, UI hồ sơ HR/lọc/xác nhận, projection nhân sự và kiểm tra lúc chọn/xác nhận phân công/chỉ định; nhánh feature/employee-deactivation. Không schema/backend/DB/dependency/Make, không khôi phục, tự bàn giao hoặc tự xử lý pending, không stage/commit/push.
-- Tiêu chí: báo rõ các mục đang chặn bằng dữ liệu tối thiểu; xác nhận/hủy đúng; trạng thái đồng bộ, lịch sử còn nguyên, người inactive không thao tác hoặc nhận trách nhiệm mới; reset khôi phục fixture. Check model và một hành trình UI desktop/màn nhỏ rồi review.
-- Đã code: EmployeeProfile.employmentStatus và lịch sử vô hiệu hóa trong state demo; helper thuần kiểm tra task ASSIGNED/IN_PROGRESS/PAUSED/PENDING_REVIEW và trách nhiệm dự án PLANNING/IN_PROGRESS/COMPLETED (còn chờ đóng), bảo vệ Admin active cuối khi có dữ liệu. HR xem nhận diện tối thiểu các mục chặn, xác nhận/hủy, lọc ACTIVE/INACTIVE/tất cả; hồ sơ inactive vẫn xem và HR chỉnh hành chính, không có khôi phục. Dialog xác nhận dùng primitive Radix hiện có với role alertdialog, chặn đóng do click ngoài; không thêm dependency.
-- Đồng bộ: projection Person.active dùng trạng thái hồ sơ hiện hành; candidate/tra cứu và PM/PTCM cùng directory. Validate draft/chỉ định/lưu phân công/đổi người kiểm tra lại; adapter chặn actor inactive và route guard chặn mở trực tiếp. Chỉ công cụ đổi danh tính/reset demo còn dùng được; không phải auth/revoke session server. Request/history/log/submission không bị xóa hay tự xử lý.
-- Kiểm tra: pnpm check qua 7 test harness/136 file nguồn, lint/format/typecheck, 85 test model (4 ca mới) và build; git diff --check qua. Cảnh báo JS 593,80 kB >500 kB vẫn còn, không tăng ngưỡng. Browser đã thử từ chối HR route cho Khoa, chặn Dũng/Thanh, hủy và xác nhận Hà, lọc inactive/xem lại lịch sử, đổi Hà bị chặn và Khoa phân công không còn Hà. Desktop và 390px không tràn trang, console không warn/error; đã reset viewport. PM/PTCM và stale draft/lượt giao kiểm tra qua model, chưa thử mọi nhánh bằng browser.
-- Bàn giao: không DB/schema/migration/backend/dependency/Make hoặc Git mutation ngoài tạo nhánh; chưa commit/push. Reload/Khôi phục dữ liệu mẫu trả lại fixture; trường hợp Admin cuối chưa có actor Admin trong demo hiện tại, không giả là đã thử UI.
-
-### Rà đồng bộ nghiệp vụ và harness sau chốt cấp bậc — 26/10/2026 — hoàn tất
-
-- Bàn giao Git 26/10: người dùng yêu cầu commit; gom hồ sơ HR, cấp bậc công ty và nguồn nghiệp vụ/DB/harness phụ thuộc vào một commit trên feature/company-job-levels. Đã review diff và chạy lại pnpm check: 7 test harness, kiểm kê 133 file, lint/format/typecheck, 81 test model và build qua; cảnh báo bundle 586,97 kB vẫn còn. Không chạy lại browser hoặc DB; không push. Các ghi nhận chưa commit bên dưới mô tả thời điểm kết thúc từng đợt trước lần bàn giao này.
-
-- Mục tiêu/nguồn: kiểm tra điểm vào docs/README, quyết định tiếp nối 26/10 và Bàn giao, workflow hồ sơ/quyền, dictionary/DBML và contract UI-02/UI-08. Sửa chỗ thiếu hướng dẫn hoặc còn mô tả cũ; không tạo bản sao nghiệp vụ.
-- Ngoài phạm vi: không đổi nghiệp vụ/schema, code FE/backend/dependency, migration/DB thật, ảnh UML/Figma/export; không stage/commit/push. Giữ thay đổi có sẵn trên feature/company-job-levels.
-- Tiêu chí: nguồn hiện hành thống nhất cấp bậc theo danh mục HR; hướng dẫn/checklist dẫn đúng nguồn; lịch sử được phân biệt; harness và liên kết nguồn qua kiểm tra, nêu rõ giới hạn.
-- Đã sửa: mô tả module danh mục trong harness đủ ba nhóm; baseline 20/10/tóm tắt 15/10 có chỉ dẫn chốt thay thế; điểm vào UI và checklist T36/ma trận kiểm thử có cấp bậc; header workflow phân biệt thiết kế DB với tiến độ FE mô phỏng. Mục lục nguồn dẫn bản trình bày DB để harness kiểm kê cả file này. Không sửa instruction AGENTS/CLAUDE hoặc script vì cơ chế đọc nguồn/kiểm kê hiện hành vẫn phù hợp.
-- Đã kiểm tra: 7/7 test harness, kiểm kê 133 file không thiếu/ignore; kiểm tra 266 liên kết file cục bộ trong tài liệu thay đổi tồn tại; DBML/ERD cùng 33 bảng và 56 FK nội tuyến có bảng/cột đích; git diff --check qua. Phép dò ERD ban đầu dùng sai dạng entity-block đã sửa thành đọc cạnh quan hệ và chạy lại qua, không cần sửa sơ đồ.
-- Giới hạn/bàn giao: rà ngữ nghĩa tập trung phần cấp bậc và các ranh giới liên quan (HR/Admin/nhân viên, địa chỉ, snapshot/quyền, DB/FE), không nghiệm thu lại mọi miền. Kiểm tra văn bản không thay parser/render DBML/Mermaid hoặc DB thật; link check không kiểm anchor/URL. Chỉ sửa tài liệu nên không chạy lại build/UI/test FE đã qua đợt trước. Chưa chạy cổng --staged, chưa stage/commit/push; UML/Figma/export và migration cũ không tự được đồng bộ.
-
-### Cấp bậc theo danh mục công ty — 26/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: người dùng đồng ý thay nghiệp vụ nhập cấp bậc tự do bằng danh mục do HR quản lý; quyết định tiếp nối 26/10 trong sổ quyết định DB, workflow hồ sơ/UI-02/UI-08 và dictionary 5B. Đồng bộ tài liệu/DBML trước rồi sửa FE; giữ phần hồ sơ HR đã được duyệt nhưng chưa commit trên nhánh feature/company-job-levels.
-- Phạm vi: thêm job_levels và employees.job_level_id nullable trong thiết kế, thay seniority_level; HR CRUD danh mục và chọn cấp bậc từ cùng state. Không hardcode tập cấp bậc cho mọi công ty, không thứ hạng/điểm/hệ số lương/quyền mới, không thêm công ty/multi-tenant hoặc quan hệ cấp bậc–vị trí. Không sửa migration/DB thật/backend/dependency/Make, không stage/commit/push.
-- Tiêu chí: tên danh mục bắt buộc/không trùng, không xóa mục đang tham chiếu; cấp bậc có thể chưa cập nhật, chỉ chọn ID hợp lệ; đổi tên đồng bộ hồ sơ/tra cứu/ứng viên, lịch sử trước/sau giữ tên đã chụp; không nhận thay đổi qua yêu cầu cá nhân, không đổi skill/load/trách nhiệm. Dictionary/DBML/UC cùng 33 bảng và cùng FK nullable. pnpm check, kiểm kê tĩnh thiết kế, browser luồng HR đại diện và màn nhỏ, review diff.
-- Đã sửa: ghi quyết định tiếp nối 26/10, đồng bộ workflow/UC/quyền/API thiết kế, dictionary 5B 22 bảng, proposal/Mermaid/DBML 33 bảng, mapping và bản trình bày DB. Các header/tổng ở nguồn hiện hành đổi theo chốt mới; không viết lại lịch sử 15–20/10. Bản pitch vốn bị ignore được đưa vào allowlist đúng một file để phần trình bày đã cập nhật không bị bỏ sót khi bàn giao Git. Không tạo/chạy migration hoặc chỉnh tài liệu gốc/export.
-- FE: EmployeeProfile dùng jobLevelId nullable thay chuỗi seniority, OrganizationState thêm jobLevels; cùng CRUD HR/validation tên/tham chiếu. Màn /organization đổi nhãn Danh mục tổ chức với ba nhóm; HR chọn cấp bậc hiện hành hoặc Chưa cập nhật trong form hồ sơ. Person.seniority vẫn là tên hiển thị dẫn xuất, không trường nhập/nguồn dữ liệu thứ hai. Chỉ fixture công ty demo có Middle/Senior, không enum sản phẩm. Lịch sử trực tiếp giữ ID và tên đã chụp; reset khôi phục cùng danh mục/hồ sơ.
-- Đã kiểm tra: pnpm check qua 7 test harness/132 nguồn, lint/format/typecheck, 81 test model/helper và build (JS586.97kB, vẫn cảnh báo >500kB). Hai test mới bao phủ cấp bậc tự đặt tên không theo IT/quyền HR/unique/chặn xóa, gán ID/NULL/snapshot tên khi đổi hoặc xóa danh mục/allowlist cá nhân; các test HR cũ chuyển sang FK. Kiểm kê tĩnh: 33 bảng DBML duy nhất khớp 33 thực thể Mermaid, bảng mới/khóa nullable đúng dictionary, đích FK inline tồn tại. Đây không phải parser DBML/render dbdiagram hoặc chạy PostgreSQL. Kiểm tra thêm 233 liên kết file local trong các nguồn Markdown bị sửa: đích đều tồn tại, chưa kiểm tra anchor/URL ngoài.
-- Browser/review: Khoa không có quyền danh mục; HR thêm Chuyên viên bậc 3 → hiện ngay trong dropdown hồ sơ Dũng → gán/lưu → xóa bị chặn, hiện Dũng/E007. Đổi tên thành Chuyên viên chính phản ánh hồ sơ, lịch sử vẫn Middle → Chuyên viên bậc 3. Chọn Chưa cập nhật lưu NULL → mục hết tham chiếu xóa được. Màn390 có ba nhóm, bảng cuộn riêng (page375 ≤ viewport390), form cấp bậc là select, viewport đã reset; console không warn/error. Ảnh /tmp/taskassign-job-level-history.png, /tmp/taskassign-job-level-select.png và /tmp/taskassign-job-level-mobile-form.png.
-- Giới hạn/bàn giao: đồng bộ sang tra cứu/ứng viên kiểm tra qua projection/model, không thử lại toàn vòng phân công/nghiệm thu hoặc mọi breakpoint; chưa backend/API/quyền server/persistence/DBML parser/migration thật. Mọi thay đổi hồ sơ HR trước đợt được giữ nguyên; chưa stage/commit/push. UC được đồng bộ trong đặc tả văn bản; ảnh UML cũ/Figma/export không được chỉnh trực tiếp. Khi vẽ lại sơ đồ tổng quan, đổi UC HR thành Quản lý phòng ban, vị trí và cấp bậc.
-
-### Hồ sơ nhân sự HR — 26/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: phạm vi người dùng duyệt; employee_profile_workflow mục 1–3, screen-contracts UI-02/UI-03/UI-04, dictionary 5B mục 3–5/10. HR tìm/lọc/xem và sửa trực tiếp hồ sơ hành chính, dùng danh mục hiện hành.
-- Phạm vi: feature/hr-employee-profiles; model/adapter hồ sơ, lịch sử mô phỏng, danh sách/chi tiết/form và điều hướng. Không vô hiệu hóa, tạo tài khoản, CV/kỹ năng, đổi role/PM/PTCM, DB/backend/dependency hoặc commit/push.
-- Tiêu chí: HR-only cả URL; mã nhân viên chỉ đọc; validation email/tên/FK/địa chỉ; hủy không lưu; cập nhật dùng chung và giữ lịch sử trước/sau/người/thời điểm; pending không bị ghi đè, duyệt yêu cầu cũ kiểm tra xung đột. Không lộ liên hệ trong projection nghề nghiệp. pnpm check, browser hành trình chính/desktop/màn nhỏ, review diff.
-- Đã sửa: /employee-profiles, điều hướng HR desktop/mobile và giữ route khi đổi danh tính; danh sách tìm không dấu theo mã/tên/email, lọc phòng ban/vị trí, chi tiết side peek gọn, form mở khi cần. HR sửa fullname/email/phone/address/departmentId/positionId/seniority theo allowlist; mã chỉ đọc, không tạo hồ sơ/yêu cầu cá nhân giả. Lưu theo trường với snapshot nền và lịch sử trực tiếp trong ProfileState; chụp tên danh mục trước/sau để lịch sử không đổi theo lần sửa/xóa danh mục sau. Đây là lịch sử trong phiên, không bảng DB mới hoặc audit server.
-- Đồng bộ/review: seniority nullable nằm trong hồ sơ; projection nghề nghiệp dùng giá trị hiện hành, null hiện “Chưa cập nhật”, giữ skill/load/quyền và không ghép liên hệ/ID cơ cấu. Tái dùng ProfileFields cho bố cục chỉ đọc. Resolve yêu cầu cá nhân giữ lịch sử HR, đối chiếu nền theo trường và giữ các trường công tác. Không tự xử lý pending hoặc đổi trách nhiệm dự án khi sửa chức danh. Adapter kiểm tra trước một dispatch; reducer/reset dùng cấu trúc hiện có.
-- Đã kiểm tra: pnpm check qua 7 test harness/132 nguồn, lint/format/typecheck, 79 test model/helper và build; git diff --check. Bốn test mới bao phủ quyền/allowlist/lịch sử/projection riêng tư, email/giới hạn/FK/địa chỉ, xung đột pending/giữ trường khác, action/reset/tham chiếu danh mục; thêm snapshot tên danh mục bất biến sau đổi tên. Browser: Khoa mở URL HR bị chặn; HR tìm Dũng không dấu, email trùng báo tại trường; hủy hỏi bỏ thay đổi/tiếp tục giữ form; lưu tên/email/địa chỉ/vị trí/cấp bậc → chi tiết/lịch sử và hồ sơ cá nhân Dũng cùng đổi. Nhân viên không thấy nav HR và URL bị chặn. Lọc phòng ban Nhân sự còn 1/8; tìm không có kết quả hiện trạng thái rỗng. Màn390: bảng cuộn riêng, page375 ≤ viewport390, form vừa chiều rộng; xóa trắng địa chỉ báo lỗi, bỏ thay đổi giữ địa chỉ cũ. Viewport đã reset; console không warn/error. Ảnh /tmp/taskassign-hr-profile-detail.png và /tmp/taskassign-hr-profile-mobile-form.png.
-- Giới hạn/bàn giao: xung đột pending, đổi tham chiếu phòng ban và lịch sử sau đổi tên danh mục được kiểm tra model, chưa tái tạo toàn bộ bằng browser; chưa mọi breakpoint hoặc vòng phân công/nghiệm thu. Dữ liệu trong bộ nhớ, reload/HMR có thể khôi phục fixture; không API/auth/persistence/audit server, không DB/backend/Make/dependency hoặc stage/commit/push. Build còn cảnh báo JS >500kB, không nâng ngưỡng; chờ người dùng duyệt UI. Vô hiệu hóa hồ sơ là đợt riêng chưa triển khai.
-
-
-### Phòng ban và vị trí công việc — 26/10/2026 — hoàn tất phạm vi, UI được người dùng duyệt
-
-- Mục tiêu/nguồn: phạm vi được người dùng duyệt; employee_profile_workflow mục 1/3/5, screen-contracts UI-08, dictionary 5B mục 3–5. HR tìm/thêm/sửa/xóa danh mục khi không có hồ sơ tham chiếu, giữ định danh ổn định.
-- Phạm vi: feature/organization-catalogs; model/adapter/test tổ chức, state/actions, màn hai tab, điều hướng HR và projection tên vị trí/phòng ban trong hồ sơ. Hồ sơ frontend chuyển từ tên tự do sang departmentId nullable/positionId bắt buộc theo thiết kế đã chốt; không đổi schema DB. Ngoài phạm vi: HR sửa/vô hiệu hóa hồ sơ, gán tổ chức, CV/kỹ năng/tài khoản/login, cây cơ cấu/trưởng phòng/trạng thái mới, API/DB/dependency.
-- Tiêu chí: chỉ HR kể cả URL trực tiếp; tên bắt buộc tối đa 100 ký tự, không trùng; hủy/lỗi không lưu, xóa có xác nhận và kiểm tra tham chiếu tại thao tác. Sửa tên phản ánh hồ sơ/tra cứu/phân công đang dùng, không cấp quyền hoặc đổi kỹ năng/cấp bậc; reset khôi phục danh mục và tham chiếu. pnpm check, review diff và browser desktop/mobile đại diện.
-- Đã sửa: route /organization và mục HR desktop/mobile, hai nhóm danh mục có tìm kiếm/thêm/sửa/xóa bằng icon có tên truy cập/title. Form mở khi cần, hủy có nội dung hỏi bỏ thay đổi; kiểm tra tên trim/bắt buộc/100 ký tự/trùng trong cùng danh mục, giữ ID khi sửa. Mục đang dùng hiện hồ sơ liên quan và không có nút xác nhận xóa; adapter kiểm tra lại quyền/tham chiếu/tên nền. Mục chưa dùng xóa bằng xác nhận; không xóa hoặc sửa hồ sơ theo dây chuyền.
-- Đồng bộ/review: danh mục có mẫu khai báo riêng, hồ sơ dùng departmentId/positionId, tên vị trí hiện hành đi qua professionalPeople/provider dùng chung; phòng ban suy trong hồ sơ cá nhân. Tái sử dụng isHr cho quyền duyệt hồ sơ và danh mục, không đồng nhất chức danh với quyền. Review đã bỏ mặc định danh mục fixture trong professionalPeople để compiler buộc các bên truyền state hiện hành, tránh hiển thị tên cũ. Đổi danh mục không sửa yêu cầu cá nhân hoặc kỹ năng/cấp bậc/eligibility/thứ tự gợi ý. Không đưa ID cơ cấu/contact/address vào Person/tra cứu/ứng viên.
-- Đã kiểm tra: pnpm check qua 7 test harness, 127 nguồn, lint/format/typecheck, 75 test model/helper và build; git diff --check qua. Năm test mới kiểm tra tham chiếu mẫu, CRUD/HR/unique/tên nền, xóa có tham chiếu và danh mục trống, projection tên vị trí/quyền/kỹ năng/patch hồ sơ, action lỗi không dispatch/reset. Browser tab riêng: người thường vào URL bị từ chối; HR thêm tên rỗng/trùng bị chặn → giữ nội dung khi tiếp tục sửa → lưu → xóa mục chưa dùng; xóa Nhân sự bị chặn, hiện HR/E001. Sửa Nhân sự phản ánh hồ sơ HR; sửa Kỹ sư phần mềm phản ánh hồ sơ Khoa và giữ Senior. Mobile390 có bảng cuộn riêng, không tràn trang (scrollWidth375 ≤ innerWidth390 do scrollbar), form mở/hủy và tìm không có kết quả; viewport đã reset. Không ghi nhận warn/error console trong lượt kiểm tra. Ảnh /tmp/taskassign-organization-desktop.png và /tmp/taskassign-organization-mobile-form.png.
-- Giới hạn/bàn giao: bộ nhớ, reload/hot reload có thể khôi phục fixture; không API/auth/persistence/audit server hay kiểm thử cạnh tranh nhiều phiên. Browser kiểm tra hành trình đại diện, chưa mọi breakpoint/mọi nhánh CRUD; đồng bộ sang gợi ý/tra cứu được kiểm tra model, không chạy lại toàn vòng phân công/nghiệm thu. Chưa HR gán tổ chức/sửa hồ sơ trực tiếp/vô hiệu hóa; không schema/backend/Make/dependency, stage/commit/push. Build còn cảnh báo JS573.91kB >500kB, không nâng ngưỡng che cảnh báo. Chờ người dùng duyệt UI, sau đó chốt đợt hồ sơ nhân sự HR riêng.
-- Đóng gói theo yêu cầu sau khi người dùng duyệt: review lại toàn diff, quyền HR/UI/adapter, tham chiếu ổn định/chặn xóa, tên nền, projection vị trí hiện hành, reset và ranh giới dữ liệu. Chưa phát hiện lỗi chặn commit; không sửa thêm logic hoặc mở rộng nghiệp vụ trong lượt Git. Chạy lại pnpm check (7 test harness, 127 nguồn, lint/format/typecheck, 75 test model/helper, build); đối chiếu staging bằng harness --staged và diff --cached --check. Dùng skill commit, commit tiếng Anh trên feature/organization-catalogs, attribution Co-Authored-By: Codex; không push/merge. Bằng chứng browser và cảnh báo bundle giữ như trên, không coi kiểm tra tự động là kiểm chứng quyền server.
-
-### Đóng gói hồ sơ cá nhân và HR duyệt cập nhật — 26/10/2026
-
-- Người dùng duyệt luồng/bố cục và yêu cầu review rồi commit; giữ nhánh feature/personal-profile-review. Gom model/demo, màn hồ sơ/hàng đợi HR, đồng bộ tên nghề nghiệp và sổ bàn giao thành một feature độc lập; không đổi DB/nghiệp vụ hoặc thêm phạm vi mới.
-- Review lại quyền, patch ba trường, snapshot/xung đột nền, quyết định terminal, projection không lộ dữ liệu hành chính, provider bao toàn bộ màn/dialog và reset. Chưa phát hiện lỗi chặn commit; bổ sung lời xác nhận reset có cả hồ sơ/yêu cầu cập nhật cho đúng dữ liệu được khôi phục. Giữ các giới hạn đã ghi ở hai mục dưới, không mở rộng ngoại lệ tự duyệt đã hoãn.
-- pnpm check qua 7 test harness, 122 nguồn, lint/format/typecheck, 70 test model/helper và build; sau chỉnh câu reset kiểm tra lại format/typecheck/build. Bằng chứng browser của hai lượt trước giữ nguyên, không chạy lại mọi hành trình cho bước Git. Build còn cảnh báo >500kB; staging được kiểm tra bằng harness --staged và diff --cached --check trước commit. Commit tiếng Anh theo Conventional Commits, attribution Co-Authored-By: Codex; không push/merge.
-
-### Làm gọn hồ sơ cá nhân — 26/10/2026 — hoàn tất, chờ duyệt UI
-
-- Mục tiêu/nguồn: bố cục được người dùng duyệt, chuẩn thiết kế local và screen-contracts UI-03. Giới hạn vùng hồ sơ, chia cá nhân/công tác, nhãn–giá trị cùng hàng; nhắc địa chỉ và lịch sử rỗng gọn hơn.
-- Phạm vi: PersonalProfile, lời hướng dẫn trong ProfileChangeForm và sổ này; tiếp tục feature/personal-profile-review, giữ thay đổi trước. Không sửa model/quyền/luồng HR, schema/backend/dependency hoặc màn khác.
-- Tiêu chí: thông tin đầy đủ, địa chỉ dài xuống dòng; desktop hai nhóm, mobile một cột không tràn; form vẫn mở/gửi/hủy theo hành vi hiện hành. Kiểm tra lint/format/typecheck/build, harness và browser đại diện; không thêm test logic cho thay đổi trình bày.
-- Đã sửa/review: vùng hồ sơ tối đa 1024px; hai nhóm trong một surface, nhãn–giá trị ngang từ sm, một cột nhóm dưới md. Mã nhân viên giữ tại phần nhận diện, không lặp thành trường; các dữ liệu khác vẫn đầy đủ. Nhắc địa chỉ bằng chữ gọn, hướng dẫn phạm vi cập nhật chuyển vào form; lịch sử rỗng chỉ một dòng. Component ProfileFields cục bộ dùng dl/dt/dd và minmax/break-words cho giá trị dài; không thay token chữ toàn app hoặc logic yêu cầu/duyệt.
-- Đã kiểm tra: lint, format:check, typecheck, build và kiểm kê harness 122 nguồn qua; git diff --check qua. Browser desktop thấy hai nhóm, lịch sử rỗng gọn; mobile390 page390, hai nhóm xếp dọc, form mở và hủy có nội dung → xác nhận bỏ giữ hồ sơ/lịch sử nguyên trạng. Console không warn/error; viewport đã reset. Ảnh /tmp/taskassign-profile-compact-desktop.png và /tmp/taskassign-profile-compact-mobile.png.
-- Giới hạn/bàn giao: không chạy lại test model hoặc vòng HR đầy đủ vì không sửa logic; chưa thử mọi breakpoint hoặc địa chỉ chính thức dài bằng luồng duyệt trong lượt này. Build vẫn cảnh báo bundle >500kB (JS563.22kB); không đổi dependency/DB/backend/export, stage/commit/push. Giữ mọi thay đổi trước; chờ người dùng duyệt bố cục.
-
-### Hồ sơ cá nhân và HR duyệt cập nhật — 26/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: đợt được người dùng duyệt; employee_profile_workflow mục 1–2/Địa chỉ khi hoàn thiện hồ sơ, screen-contracts UI-03/UI-04/mục 4, dictionary 5B mục 3/10. Xem thông tin chính thức → đề nghị fullname/phone/address → HR duyệt/từ chối → xem kết quả; pending không sửa hồ sơ, đối chiếu nền theo trường.
-- Phạm vi: feature/personal-profile-review; model/adapter/state demo, hai màn hình và điều hướng, danh tính HR mẫu, projection tên nhân sự dùng chung. Dữ liệu hành chính tách khỏi projection nghề nghiệp; context chỉ chia sẻ projection Person cho các component đang có, không là kho quyền hoặc API. Ngoài phạm vi: HR cập nhật trực tiếp/vô hiệu hóa, CV/kỹ năng/danh mục/tài khoản/login, DB/backend/dependency, thông báo tổng quát hoặc ngoại lệ tự duyệt đã hoãn.
-- Tiêu chí: form mở khi cần, hủy không lưu; address thiếu chỉ nhắc, không xóa trắng và không ép patch khác phải kèm address. Chỉ HR xử lý; từ chối cần lý do, nền đổi chặn chấp thuận, terminal bất biến. Tên chính thức hiển thị thống nhất sau duyệt, giữ actor ID/lịch sử; contact/address không lộ ở tra cứu/phân công. Test model, pnpm check và hành trình UI đại diện desktop/mobile.
-- Đã sửa: route /my-profile chỉ đọc hồ sơ của actor, form ba trường + ghi chú tùy chọn, lịch sử mở khi cần; /profile-requests dành cho HR có tìm/lọc, drawer so trước/đề nghị/hiện tại và xác nhận chấp thuận/từ chối. Bổ sung HR mẫu; điều hướng desktop/mobile theo quyền, không có tab CV/kỹ năng rỗng. ProfilePatch chỉ ghi trường thay đổi, không một-pending/người, rút yêu cầu hoặc thêm quyền sửa email/cơ cấu. Giữ snapshot trước lúc mở form, kiểm tra nền khi gửi/duyệt; requests terminal bất biến; reset khôi phục cả hồ sơ. Chỉ context tên nghề nghiệp dùng chung, không sửa fixture/global store để đổi tên; lịch sử actor ID giữ nguyên.
-- Đã kiểm tra/review: 6 test mới cho pending/approve bất biến, quyền HR/reject có lý do, nhiều pending và xung đột theo trường, địa chỉ/allowlist, đồng bộ projection/không lộ liên hệ, action và reset. Browser riêng: hủy có nội dung không gửi; họ tên rỗng báo tại trường; Dũng gửi tên/SĐT/địa chỉ → pending giữ hồ sơ cũ → HR chấp thuận không cần ghi chú → hồ sơ chính thức đổi; hàng chờ về 0. Đề nghị chỉ đổi SĐT → từ chối trống bị chặn → có lý do giữ số cũ và nhân viên xem lý do trong lịch sử. Xóa trắng địa chỉ đã có bị chặn. Nhân viên ở URL HR thấy từ chối quyền. Tên mới hiện ở selector/bảng task/tra cứu và tìm không dấu; drawer nghề nghiệp chỉ có dữ liệu allowlist. Console không warn/error. Mobile390: page390, form358, drawer HR390; bảng cuộn riêng, viewport đã reset. Ảnh /tmp/taskassign-profile-approved.png, /tmp/taskassign-profile-hr-review.png, /tmp/taskassign-profile-form-mobile.png, /tmp/taskassign-profile-hr-mobile.png.
-- Cổng cuối: pnpm check qua 7 test harness, kiểm kê 122 nguồn, lint/format/typecheck, 70 test model/helper và build; git diff --check qua. Đã xử lý lỗi TypeScript lúc kiểm tra đầu, dùng reverse trên mảng đã lọc thay vì nâng target/dependency; không bỏ test hoặc nới lint. Build còn cảnh báo JS 562.66 kB >500 kB, chưa tối ưu bundle trong đợt này.
-- Giới hạn/bàn giao: mô phỏng trong bộ nhớ, không API/auth/server transaction hoặc persistence; quyền client không là bảo mật server. Xung đột và lỗi dữ liệu nền đã kiểm tra model, chưa thử cạnh tranh nhiều phiên thật; chưa React/E2E tự động hay mọi thiết bị. Kết quả ở lịch sử + notice trong phiên, chưa xây notification hồ sơ tổng quát. Ngoại lệ tự xử lý yêu cầu của người kiêm nhiệm chưa mở rộng trong đợt này. Không DB/backend/dependency/export hoặc stage/commit/push. Chờ người dùng duyệt UI/luồng trước đợt mới.
-
-### Đổi người trước khi bắt đầu — 25/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: chốt tiếp nối của người dùng, project_task_assignment_workflow mục Thay người/thu hồi và screen-contracts UI-12. Giữ đổi ứng viên trong bản nháp; thêm đổi trực tiếp cho task ASSIGNED chưa có thực hiện, do PTCM hiện hành, có lý do và kiểm tra manual hiện hành.
-- Phạm vi: feature/task-reassignment; adapter/action/test, chi tiết task và tái dùng bảng ứng viên. Không triển khai thay giữa chừng/thu hồi, gợi ý người thay, bàn giao, notification phân công tổng quát, backend/DB/dependency hoặc đổi nghiệp vụ. Lựa chọn khác hạng đầu/manual sau run và ngoại lệ kỹ năng vẫn giữ lý do đã chốt; đổi lựa chọn nháp tự nó không sinh thêm lý do.
-- Tiêu chí: hủy/lỗi giữ người cũ; thành công kết thúc lượt cũ có actor/thời điểm/lý do, giữ mốc khóa đặc tả và lịch sử, tạo lượt mới ASSIGNED. Bảng/Kanban/tải/công việc cá nhân dùng chung state; chỉ người mới được bắt đầu. Kiểm tra model, cổng pnpm check, hành trình UI đại diện và màn nhỏ.
-- Đã sửa: TaskReassignment trong chi tiết task, tái dùng bảng ứng viên/đối chiếu kỹ năng/tải, tìm người và xem tải dự kiến hai bên. Có lý do đổi người và lý do ngoại lệ khi thiếu kỹ năng bắt buộc; hủy nháp không lưu. Adapter reassignUnstartedTask kiểm tra quyền/trạng thái/dấu vết thực hiện/lượt giao nền; action assignmentReplaced ghi tasks + work cùng lần, ID/thời điểm tại biên thao tác. Lượt cũ kết thúc có actor/thời điểm/lý do, lịch sử mở khi cần; mốc khóa đặc tả giữ nguyên. Bản nháp phân công hiện có đã cho chọn lại, không thêm cơ chế hoặc lý do mới.
-- Đã kiểm tra/review: 5 test mới bao phủ thành công/quyền/tải/cá nhân/khóa đặc tả, lỗi không dispatch và nền cũ, giới hạn trạng thái/dữ liệu đã làm, ngoại lệ kỹ năng/PLANNING và đổi lựa chọn nháp. Browser phiên riêng: thiếu lý do bị chặn, Hủy→Bỏ thay đổi giữ Dũng; xác nhận Dũng→An đổi bảng/Kanban/lịch sử; Dũng mất task hiện tại nhưng giữ lịch sử lượt cũ, An thấy task và Bắt đầu thành công. PM-only không có thao tác chuyên môn; PTCM không còn nút đổi khi task đã bắt đầu. Mobile390: page390/dialog358, bảng cuộn riêng; đã trả viewport mặc định. Review phát hiện key React trùng ở sidebar, đã sửa và chạy lại luồng mở/xác nhận/lịch sử, không warn/error mới. Ảnh /tmp/taskassign-reassignment-desktop.png, /tmp/taskassign-reassignment-result.png và /tmp/taskassign-reassignment-mobile.png.
-- Cổng cuối: pnpm check qua 7 test harness, kiểm kê 114 nguồn, lint/format/typecheck, 64 test model/helper và build; git diff --check qua. Build còn cảnh báo bundle >500 kB (JS 540.68 kB), không tăng ngưỡng để giấu cảnh báo.
-- Giới hạn/bàn giao: dữ liệu trong bộ nhớ, reload khôi phục fixture; chưa API/auth/server transaction, cạnh tranh nhiều người hoặc E2E tự động. Chưa thêm thông báo phân công tổng quát (notification hiện tại dành cho effort); không gọi notice xác nhận là notification gửi nhân viên. Thay giữa chừng/thu hồi vẫn chưa triển khai theo chốt MVP. Không schema/backend/dependency/export, stage/commit/push. Bước sau: người dùng duyệt giao diện/luồng trước khi mở phạm vi mới.
-
-### Đóng gói vòng đời dự án — 25/10/2026
-
-- Người dùng duyệt giao diện và yêu cầu commit. Gom vòng đời cùng bố cục quản lý đã duyệt trên feature/project-lifecycle; thông điệp tiếng Anh theo Conventional Commits, attribution Co-Authored-By: Codex. Các ghi chú chưa commit bên dưới mô tả thời điểm bàn giao từng lượt.
-- Trước đóng gói: pnpm check qua 7 test harness, kiểm kê 111 nguồn, lint/format/typecheck, 59 test model/helper và build; git diff --check qua. Giữ bằng chứng UI/giới hạn ở hai mục dưới; không test browser lại cho thao tác Git. Không backend/DB/dependency/export, push hoặc merge.
-
-### Bố cục quản lý dự án — 25/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: review UI được người dùng duyệt, chuẩn thiết kế local và UI-10 trong screen-contracts; dùng baseline-ui để giữ token, typography và Radix hiện có.
-- Phạm vi: hàng quản lý PTCM/bắt đầu/hoàn thành/đóng/hủy, lời giải thích theo ngữ cảnh, lịch sử thu gọn. Giữ nhánh feature/project-lifecycle và toàn bộ thay đổi chưa commit; không đổi logic/state/quyền, DB/API/dependency hoặc mở rộng feature.
-- Tiêu chí: nội dung trái/nút phải trên desktop, nút xuống dưới trên màn nhỏ; hủy có phân cách và chỉ nút đỏ; điều kiện chặn ở đúng hàng; task cancellation giữ dạng gọn trong sidebar. Check lint/format/typecheck/build, xem desktop/mobile và mở/hủy các modal đại diện.
-- Đã sửa/review: ProjectManagementRow dùng chung trong feature cho hàng PTCM, bắt đầu và vòng đời; phân cách nhẹ, mô tả theo trạng thái/điều kiện, bỏ câu giải thích PTCM chung. Nút đổi có tên truy cập đầy đủ; lịch sử giữ details thu gọn mặc định. ProjectLifecycleActions chỉ đổi phần trình bày cho dự án, không áp hàng rộng lên nút hủy task. Giữ handler/guard/dữ liệu xác nhận và primitives hiện hành, không đổi logic ở demo hoặc reducer.
-- Đã kiểm tra: lint, format:check, typecheck và build qua; harness kiểm kê nguồn và git diff --check. Browser riêng: Thanh/Kho thấy ba hàng cân trục, Hoàn thành vẫn disabled có lý do; Portal có hàng Bắt đầu đúng ngữ cảnh. Mở/Hủy form đổi PTCM, Chưa bắt đầu, Quay lại ở hủy dự án và hủy T006 đều không lưu dữ liệu. Mobile390: page390, cả ba hàng flex-column, nút dưới nội dung; trả viewport mặc định. Console không warn/error. Ảnh /tmp/taskassign-management-rows-desktop.png và /tmp/taskassign-management-rows-mobile.png.
-- Giới hạn/bàn giao: chỉ review bố cục/tương tác đại diện, không chạy lại trọn luồng hoàn thành/đóng hoặc mọi nhánh lịch sử/pending; kiểm tra model của đợt vòng đời giữ tại mục dưới. Không sửa modal xác nhận sang hệ primitive khác, chưa audit accessibility toàn app. Build còn cảnh báo bundle >500 kB. Không stage/commit/push hoặc DB/backend/export; giữ toàn bộ thay đổi trước. Bước sau người dùng duyệt phần quản lý mới.
-
-### Vòng đời dự án — 25/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: khép vòng PM hoàn thành/đóng/hủy dự án và hủy task; project_task_assignment_workflow UC001/UC004, work_effort_workflow mục 6 và screen-contracts UI-10/UI-14/UI-15. Skill clean-code giúp giữ hàm chuyển trạng thái ở adapter, UI chỉ điều phối/xác nhận.
-- Phạm vi: nhánh feature/project-lifecycle từ main đã merge; adapter demo, reducer/actions, vùng quản lý/chi tiết, bộ lọc trạng thái và test. Ngoài phạm vi: thay PM, giao lại/thu hồi, HR/CV/auth/API/DB/schema/dependency, công thức và ngoại lệ mới.
-- Tiêu chí/đã sửa: chỉ PM hiện hành; hoàn thành cần ít nhất một DONE, còn lại DONE/CANCELLED; đóng chặn pending effort và chuyển DONE sang CLOSED; hủy có lý do, giữ minh chứng, kết thúc lượt giao/task mở. Hủy dự án kết thúc pending effort bằng REJECTED/PROJECT_CANCELLED, không áp dụng đề nghị, không giả kết luận nghiệm thu cho submission chưa quyết định. Dự án/task/effort/event cập nhật trong một action bộ nhớ, không phải transaction server. Có cảnh báo nháp bị bỏ trước thao tác; không đổi state khi hủy dialog/lỗi. Giữ lịch sử actor/thời điểm/lý do; tiến độ tính cả CLOSED, không tụt về 0 sau đóng. Dữ liệu khóa có nhắc chỉ đọc; yêu cầu kết thúc do hủy có nhãn riêng và cảnh báo nhật ký có thể chưa đầy đủ.
-- Đã kiểm tra: pnpm check (7 test harness, kiểm kê 110 nguồn, lint/format/typecheck, 59 test model/helper và build); git diff --check. Sáu test mới: quyền/điều kiện hoàn thành, hoàn thành→đóng/tiến độ, lý do/kết thúc lượt giao, pending chặn đóng/kết thúc khi hủy đúng dự án, nộp có log→hủy giữ snapshot trong một dispatch và khóa hành động, task terminal/nền cũ/sai dự án/hủy PLANNING. Không bỏ qua lỗi lint: đã sửa prefer-const trong test và chạy lại cổng.
-- Browser phiên riêng: PTCM không có thao tác vòng đời; Thanh/PM thấy lý do chặn hoàn thành khi còn task mở. Hủy T007 chờ review: bỏ lý do bị chặn, lưu chuyển CANCELLED và hàng chờ về 0. Hủy các task mở còn lại → hoàn thành → đóng; T005 DONE→CLOSED, thông tin dự án vẫn 100% và 1/1 hiệu lực; không còn nút ghi. Kanban có thông báo 7 task đóng/hủy và đường xem danh sách. Portal PLANNING: Quay lại không thay đổi; xác nhận hủy chuyển dự án/task mở CANCELLED. Mobile390: dialog358/page390, trang sau hủy không tràn; đã trả viewport mặc định. Console không warn/error. Ảnh /tmp/taskassign-lifecycle-closed.png và /tmp/taskassign-lifecycle-mobile.png.
-- Review/giới hạn: giữ module theo convention, reducer thuần, thời điểm ở biên action; không sửa snapshot nộp/log/acceptedAt hoặc tác giả đóng góp. Pending chặn đóng, pending khi hủy và trường hợp log/snapshot không rỗng được kiểm tra model, chưa chạy các nhánh đó bằng browser. Không E2E tự động/auth/server concurrency/persistence hoặc thông báo hủy task tổng quát mới; thông báo trong đợt này dành cho yêu cầu hiệu chỉnh bị kết thúc. Build còn cảnh báo JS >500 kB, chưa tối ưu bundle. Không stage/commit/push, backend/DB/export. Bước sau chờ duyệt, chưa tự làm thay/thu hồi phân công.
-- Tự kiểm tra: Thanh → Kho → Quản lý dự án (xem lý do chưa hoàn thành); mở một task đang mở → Hủy công việc/nhập lý do/xác nhận. Muốn thử hoàn thành nhanh: giữ T005 đã nghiệm thu, hủy sáu task mở còn lại rồi Hoàn thành dự án → Đóng dự án. Đây là dữ liệu thử để xem trạng thái, không phải cách kết thúc dự án thật. Thử nhánh hủy trên Portal hoặc khôi phục fixture trước; không reload giữa một luồng nếu muốn giữ thay đổi.
-
-### Đóng gói frontend sau bốn đợt refactor — 25/10/2026 — hoàn tất kiểm tra snapshot
-
-- Phạm vi: người dùng yêu cầu commit local các thay đổi đã review trên feature/frontend-workspace-components; không push, không đổi nghiệp vụ hoặc source đã duyệt. Dùng skill commit, thông điệp tiếng Anh và attribution Codex theo môi trường, không bịa email.
-- Chia snapshot theo nội dung: 3fef9a5 bổ sung tra cứu/hiệu chỉnh và typography đã duyệt; 90c439f thêm quality gates/convention và định dạng; commit cuối tách model/state/shell/component, mở rộng tìm test và cập nhật ranh giới module. Dùng bản chụp đầu đợt để stage snapshot trung gian, không ghi đè source đang làm việc. Những dòng “chưa stage/commit” ở các mục cũ mô tả thời điểm bàn giao của từng đợt, không là trạng thái Git hiện hành.
-- Đã kiểm tra hai snapshot trung gian bằng bản export từ Git index trong thư mục tạm: snapshot chức năng qua 6 test harness/82 nguồn, typecheck, 45 test và build; snapshot quality qua 7 test harness/85 nguồn, lint, format, typecheck, 45 test và build. Tái dùng node_modules local và tắt pnpm tự cài dependency chỉ trong các lệnh kiểm tra thư mục tạm; không chứng minh cài mới sạch hoặc thay cấu hình repo. Không kiểm tra browser lại vì chỉ đóng gói nội dung đã duyệt.
-- Snapshot cuối qua pnpm check: 7 test harness/107 nguồn, lint, format, typecheck, 53 test và build; cổng --staged và git diff --cached --check qua. Hash đối chiếu xác nhận source/config/lockfile giữ đúng nội dung trước đóng gói; chỉ sổ này bổ sung thông tin bàn giao. Ba nhóm commit đều có attribution Codex; chưa push. Bundle >500 kB và các giới hạn demo/E2E đã ghi ở từng đợt vẫn giữ nguyên; không coi refactor là hoàn thiện backend hoặc giải quyết ngoại lệ đã hoãn.
-
-### Đợt 4 — component workspace theo trách nhiệm — 25/10/2026 — hoàn tất phạm vi
-
-- Mục tiêu/nguồn: đợt 4 được người dùng giao; web/AGENTS và ranh giới module hiện hành; project_task_assignment_workflow UC002–UC004, screen-contracts UI-10/UI-12/UI-14 chỉ đối chiếu hành vi đang có. Skill clean-code dùng để tách vùng trình bày có trách nhiệm rõ.
-- Phạm vi: nhánh feature/frontend-workspace-components; bảng/chi tiết/bộ lọc dự án và các vùng việc đã chọn, ứng viên, bản nháp phân công. Giữ state điều phối, guards, keys, focus, nội dung và class hiện hành; không đổi nghiệp vụ/schema/công thức/dependency/API hoặc sửa ngoại lệ đã hoãn. Không stage/commit/push.
-- Tiêu chí: component nhận dữ liệu/callback tường minh, không thêm bản sao state hoặc barrel/tầng rỗng; pnpm check qua, đối chiếu phần di chuyển và thử một hành trình phân công/lối ra có nháp cùng bảng/Kanban/chi tiết. Ghi rõ giới hạn kiểm tra khi bàn giao.
-- Đã sửa: tách sáu component trong hai feature; ProjectWorkspace còn 545 dòng (trước 857), AssignmentWorkspace còn 372 dòng (trước 635). Số dòng chỉ mô tả kết quả, không là tiêu chí chất lượng. Bảng dùng lại cho danh sách/theo nhóm; toolbar và sidebar không tự quyết định thêm quyền. Chọn tất cả/mở task/focus, thay nhánh/chọn người/bỏ việc, validation và xác nhận vẫn do component điều phối quản lý. Panel nháp chỉ sở hữu đóng/mở phần trình bày, không nhân bản draft; bộ đếm vẫn theo danh sách ID ban đầu như trước.
-- Đã kiểm tra/review: pnpm check qua 7 test harness/107 nguồn, lint, format:check, typecheck, 53 test hiện có và build; không thêm test hình thức chỉ để tăng số ca. Đối chiếu bản chụp đầu đợt: cả 187 nội dung JSX tĩnh/thuộc tính chuỗi của workspace và 197 của phân công giữ nguyên sau tách; callback đã chuyển được đối chiếu riêng, không coi kiểm kê chuỗi là chứng minh toàn bộ hành vi. Quét 56 module TS/TSX không thấy import runtime nội bộ hỏng hoặc vòng import trực tiếp; git diff --check qua.
-- Browser đại diện: tab local riêng, Khoa chọn T001 → thủ công chọn Dũng, tải hiện tại 28/nháp +24/dự kiến 52; rời sang Cấu trúc có cảnh báo, Tiếp tục chọn giữ nháp. Đổi gợi ý/thủ công không mất người đã chọn, manual không có điểm; xác nhận cập nhật T001 ASSIGNED/Dũng và số chờ phân công 3 → 2. Tìm T001 rồi đổi Kanban/theo nhóm giữ từ khóa/trạng thái, mở chi tiết đúng người, đóng chi tiết trả focus về thẻ Kanban; console không warn/error. Ảnh /tmp/taskassign-components-review.png. Không chạy lại mọi nhánh nghiệm thu/hiệu chỉnh/tạo task, mobile hoặc mọi kích thước; không thêm React/E2E tự động.
-- Bàn giao: chỉ tái cấu trúc trình bày, không thay nghiệp vụ/DB/backend/Make/dependency hoặc xử lý ngoại lệ đã hoãn. Giữ mọi thay đổi có sẵn, chưa stage/commit/push. Bộ nhớ/guards client vẫn là demo; bundle còn cảnh báo >500 kB (~524.0 kB/gzip153.5 kB), không tăng ngưỡng hoặc gọi việc tách component là tối ưu bundle. Chờ người dùng duyệt, không tự mở đợt mới.
-
-### Đợt 3 — App, shell và state demo — 24–25/10/2026 — hoàn tất phạm vi
-
-- Mục tiêu/nguồn: đợt 3 người dùng giao; convention web/AGENTS, kiến trúc .claude/docs/architecture.md và ranh giới module đợt 2. Giữ luồng UI-10/UI-12/UI-14/UI-15 hiện có, không chốt nghiệp vụ mới.
-- Phạm vi: nhánh feature/frontend-app-state; App composition, shell/route, selector điều hướng và hook điều phối demo; reducer chung cho projects/tasks/groups/work/events/notice. Giữ mọi thay đổi cũ; không đổi UI/schema/quyền/công thức, dependency, persistence hoặc tối ưu workspace lớn. Không commit/push.
-- Tiêu chí: thân logic nghiệp vụ demo không đổi; reducer thuần, không tự lấy giờ hoặc sinh ID. Nộp/nghiệm thu/cập nhật lượt giao giữ state liên quan đồng bộ; cập nhật nhóm rồi task cùng lượt render không mất nhóm. Đổi danh tính không reset dữ liệu, khôi phục mẫu giữ hành vi cũ; pnpm check, test reducer và một hành trình UI đại diện.
-- Đã sửa: App chỉ giữ composition/danh tính/dialog/điều hướng; tách shell, route và selector nhãn/ngữ cảnh. State demo chung qua hook/reducer và biên thao tác không import React. Giữ keys remount, đường dẫn, nhãn, callback trả lỗi về form, khôi phục mẫu và guards nghiệp vụ hiện hành; không di chuyển Date/UUID vào reducer. Skill clean-code giúp tách trách nhiệm, không thêm framework/tầng rỗng hoặc nhân bản nghiệp vụ.
-- Đã kiểm tra/review: pnpm check qua 7 test harness/101 nguồn, lint, format, typecheck, 53 test và build. Bảy test mới: hai selector quyền/nhãn và năm test state/actions, gồm nhóm rồi task không mất cập nhật, lượt giao cũ giữ tác giả/mốc kết thúc truyền vào, project/event snapshot, phân công → log → nộp → trả sửa → nộp lại → nghiệm thu đồng bộ, lỗi trước dispatch, cùng state/payload cho cùng kết quả và reset không sửa fixture. Đối chiếu App cũ với App/shell/routes: giữ nguyên 104 nội dung JSX tĩnh/thuộc tính chuỗi (className/nhãn/path); quét 50 module không có vòng import runtime hoặc import TS nội bộ hỏng. git diff --check qua.
-- Browser: tab localhost riêng trong React.StrictMode, Dũng T006/Bắt đầu → nộp không log → đổi Khoa (state không mất) → Kho/Nghiệm thu thấy lần nộp → chấp nhận; task DONE, hàng chờ từ 2 còn 1, project vẫn IN_PROGRESS, quyết định có người/thời điểm; console không warn/error. Ảnh /tmp/taskassign-app-state-review.png. Không chạy lại toàn bộ luồng browser hoặc responsive/HR/Admin; tạo dự án, nhóm/task và reset được kiểm tra orchestration/model, không tuyên bố đã thử tất cả UI trong đợt này.
-- Giới hạn/bàn giao: vẫn là demo bộ nhớ, quyền client không thay server; không chống cạnh tranh/retry/transaction thật và chưa React/E2E tự động. Khôi phục giữ hành vi cũ: xóa toàn bộ work trong phiên, không tự dựng minh chứng/snapshot cũ. Bundle vẫn cảnh báo >500 kB (~522.3 kB/gzip152.9 kB); không tăng ngưỡng hoặc mở tối ưu bundle. Giữ thay đổi các đợt trước, không DB/backend/Make/dependency, chưa stage/commit/push. Đợt 4 chờ duyệt: tách các vùng/component workspace lớn theo trách nhiệm, chưa tự thực hiện.
-
-### Đợt 2 — ranh giới module FE — 24/10/2026 — hoàn tất phạm vi
-
-- Mục tiêu/nguồn: đợt 2 được người dùng giao; convention web/AGENTS, kiến trúc .claude/docs/architecture.md; project_task_assignment_workflow UC001–UC004, work_effort_workflow mục 2–5 và screen-contracts UI-10 đến UI-15 chỉ đối chiếu hành vi hiện có, không chốt lại nghiệp vụ.
-- Phạm vi: nhánh feature/frontend-module-boundaries; tách type/nhãn, fixture, logic demo dự án/cấu trúc/thực hiện/phân công từ model.ts; import trực tiếp, không barrel tương thích. Chuyển WorkLogPanel về work-logs và mở rộng tìm test dưới src. Giữ mọi thay đổi cũ; không đổi UI/schema/quyền/công thức, dependency, state App hoặc component workspace lớn; không commit/push.
-- Tiêu chí: module type/nhãn không kéo fixture; demo không import UI, không có vòng import runtime; work-logs không phụ thuộc ngược personal-work. Bộ test cũ vẫn đủ và qua với import mới, test thư mục con không bị bỏ qua. pnpm check, review di chuyển nguyên thân hàm/fixture và một hành trình UI đại diện nếu môi trường sẵn sàng.
-- Đã sửa: model.ts được thay bằng hai module type/nhãn và sáu module demo có chủ sở hữu rõ; toàn bộ nơi dùng import trực tiếp, không để barrel cũ. WorkLogPanel chuyển nguyên component sang work-logs, loại cạnh phụ thuộc ngược personal-work; model.test.ts đổi tên workspace.test.ts và giữ nguyên các ca test. Lệnh test tìm đệ quy dưới src; thêm test cn ở src/lib để xác minh test ngoài demo được chạy. ESLint chặn ba cạnh import đã nêu ở mục Ranh giới module; không thêm dependency hay thay state App.
-- Đã kiểm tra/review: pnpm check qua 7 test harness/93 nguồn, lint, format, typecheck, 46 test (45 ca cũ + một helper mới) và build. Đối chiếu bản chụp đầu đợt: cả 54 declaration từ model giữ nguyên nội dung; 33 file TS/TSX cũ còn lại giữ nguyên AST ngoài import/đường dẫn. Quét 42 module TS/TSX không thấy vòng import runtime hoặc import TS nội bộ hỏng (loại asset CSS khỏi đồ thị); probe trong bộ nhớ xác nhận ba guard ESLint thực sự từ chối các cạnh bị cấm. git diff --check qua.
-- Browser đại diện: tab local riêng, Dũng → T006 → Bắt đầu → Nhật ký → lưu 30 phút, danh sách/chi tiết cùng IN_PROGRESS, panel hiện một log/30 phút và hàng chờ rỗng; console không warn/error. Ảnh /tmp/taskassign-module-refactor.png. Không test lại toàn bộ phân công/nộp/nghiệm thu/hiệu chỉnh bằng browser hoặc responsive vì không đổi thân logic/JSX; các bất biến cũ vẫn qua model test.
-- Giới hạn/bàn giao: vẫn là demo bộ nhớ, không API/auth/DB; bước này không chứng minh bảo mật server hay chốt thuật toán. Guard đường dẫn không thay công cụ kiểm toán mọi cạnh import động/re-export. Bundle vẫn >500 kB (~520.1 kB/gzip153.2 kB), chưa tối ưu. Giữ thay đổi các đợt trước; chưa stage/commit/push. Các đường dẫn model.ts/WorkLogPanel cũ bị bỏ vì đã chuyển nội dung, không mất nghiệp vụ hoặc test. Đợt 3 chờ duyệt: tách App/shell và gom thao tác state demo, chưa tự thực hiện.
-
-### Đợt 1 — convention và cổng chất lượng FE — 24/10/2026 — hoàn tất phạm vi
-
-- Mục tiêu/nguồn: phạm vi chuẩn hóa được người dùng duyệt; chỉ dẫn web/AGENTS.md, vòng harness và kiến trúc .claude/docs/architecture.md. Skill clean-code áp dụng tên rõ, trách nhiệm rõ và formatter thống nhất, không ép giới hạn số dòng/tham số máy móc.
-- Phạm vi: nhánh feature/frontend-quality-gates; ESLint/TypeScript/React Hooks, Prettier, devDependencies/lockfile, scripts và kiểm kê harness. Giữ mọi thay đổi có sẵn; chỉ sửa lỗi lint cần thiết và định dạng cơ học. Không đổi UI/nghiệp vụ/schema/API, tách module/state, thêm thư viện runtime hoặc commit/push.
-- Tiêu chí: lint và format:check chỉ đọc, format là lệnh sửa tường minh; pnpm check chạy cả hai cổng. Kiểm kê không bỏ sót config mới; typecheck/test/build vẫn qua. Review riêng thay đổi cơ học và sửa lint; không tắt hàng loạt quy tắc để che lỗi.
-- Đã sửa: convention ngắn trong AGENTS; ESLint recommended/TypeScript và hai quy tắc Hooks cơ bản, Prettier chạy riêng, cấu hình môi trường browser/Node. Pin bảy devDependencies mới và lockfile, không đổi dependency runtime. Thêm lint/format:check vào pnpm check; kiểm kê ba config mới và test hồi quy kiểm kê. Chuẩn hóa cơ học 32 file source/test/CSS/config; lint đã qua ngay lượt đầu nên không cần sửa logic hoặc thêm eslint-disable. Giữ định dạng Markdown và lockfile do pnpm quản lý.
-- Đã kiểm tra/review: pnpm check qua 7 test harness/85 nguồn, lint không warning, format:check, typecheck, 45 test model và build. Hash trước/sau xác nhận pnpm check không đổi source/config/lockfile/tài liệu web. Probe trong bộ nhớ xác nhận bắt any/biến thừa/Hook điều kiện/thiếu dependency và sai định dạng; không tạo file lỗi trong repo. So sánh 34 TS/TSX với bản chụp đầu đợt bằng transpile/chuẩn hóa: cùng logic và nội dung JSX (gộp các chuỗi children liền kề khi đối chiếu); CSS chỉ đổi định dạng. pnpm install --offline --frozen-lockfile qua với cache hiện tại; không chứng minh cài mới trên máy sạch. git diff --check qua.
-- Giới hạn/bàn giao: chưa typed lint, React Compiler diagnostics, kiểm tra kiến trúc import tự động hoặc React/E2E; lint không thay review nghiệp vụ. Không chạy browser lại vì chỉ công cụ/định dạng, không tuyên bố đã test UI lại. Build vẫn cảnh báo JS >500 kB (~520.1 kB/gzip153.8 kB), không tăng ngưỡng. Không backend/DB/export, stage/commit/push. Những file sửa logic từ các đợt trước vẫn giữ nguyên trong worktree; diff với HEAD gồm cả các đợt đó, không phải toàn bộ là đợt này. Bước sau chờ duyệt: tách trách nhiệm module/fixture/model và đưa WorkLogPanel về miền work-logs, chưa tự thực hiện.
-
-### Sửa truy cập đóng góp lịch sử sau review — 24/10/2026 — hoàn tất phạm vi, chờ duyệt
-
-- Mục tiêu/nguồn: review được người dùng duyệt; work_effort_workflow mục 2–5 và screen-contracts UI-14/UI-15. Giữ lối vào nhật ký chính chủ sau khi trở thành PTCM; ngày bổ sung không mặc định ngoài khoảng thực hiện.
-- Phạm vi: nhánh bug/work-log-history-access; model chọn đóng góp/ngày form, ContributionHistory, WorkLogPanel, tra cứu projection hiệu chỉnh và test hồi quy. Giữ mọi thay đổi trước; không DB/schema/API/dependency, không cấp quyền thực hiện cho PTCM hoặc tự hoàn thiện dữ liệu kinh nghiệm/phòng ban. Bundle chưa tối ưu ở đợt này.
-- Tiêu chí: task DONE vẫn mất quyền thực hiện khi chủ cũ thành PTCM nhưng nhật ký riêng còn truy cập; không mở nhật ký người khác/đặc tả mới; ngày form mới hợp lệ hoặc trống, sửa log giữ ngày gốc. Chạy pnpm check, diff review và một luồng browser đại diện.
-- Đã sửa/review: lịch sử chọn đóng góp chính chủ không còn lối vào từ danh sách thực hiện, kể cả lượt DONE giữ nguyên ID sau khi bổ nhiệm PTCM; không nhân đôi task còn trong danh sách. Giữ guard người dùng hoạt động, dự án/lượt giao, chỉ đọc khi khóa và không dựng lại quyền thực hiện. Ngày mới lấy ngày gần nhất trong khoảng thực tế, thiếu khoảng hợp lệ thì để trống; ngày sửa giữ nguyên. Tra contribution hiện hành trực tiếp, không clone toàn bộ lượt giao mỗi lần đọc; tách lọc hàng/đánh dấu thông báo và trình bày lại component lịch sử cho dễ đọc. Skill baseline-ui giữ Radix/token/thang chữ, không thêm hệ primitive.
-- Đã kiểm tra: pnpm check qua 6 test harness, kiểm kê 82 nguồn, typecheck, 45 test model và build; git diff --check qua. Ba test hồi quy mới: nghiệm thu rồi bổ nhiệm PTCM vẫn có lối vào lịch sử/không quyền thực hiện, không lặp task hiện hành và không chuyển tác giả ở lượt cũ, ngày mặc định theo mốc thực tế/ngày Việt Nam/thiếu khoảng hợp lệ. Browser riêng: Dũng Start T006 → log 1 giờ → nộp → Khoa chấp nhận → Thanh chỉ định Dũng làm PTCM → Dũng/my-work có lịch sử dù danh sách thực hiện rỗng → drawer giữ đúng log 1 giờ; mở form bổ sung/sửa có ngày/min/max đúng, Hủy giữ 0 yêu cầu. Mobile390: drawer390, form358, page390 không tràn; trả viewport mặc định. Console không warn/error. Ảnh /tmp/taskassign-history-access-fixed.png.
-- Giới hạn/bàn giao: trường hợp ngày kết thúc trước hôm nay, thiếu khoảng hợp lệ, giao lại và khóa dự án được kiểm tra model, không tái tạo bằng browser; không chạy lại toàn bộ luồng từ chối/duyệt hiệu chỉnh. Không DB/API/auth/persistence, chưa commit/push; giữ toàn bộ thay đổi trước. Build còn cảnh báo JS >500 kB (~520.1 kB/gzip153.8 kB). Tra cứu vẫn chưa có phòng ban/kinh nghiệm tổng hợp được xác minh; không tạo dữ liệu giả hoặc gọi là đủ toàn UC. Bước tiếp theo chờ người dùng duyệt, không tự mở feature mới.
-
-### Hiệu chỉnh nhật ký bị khóa — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: work_effort_workflow mục 2–6/R01, screen-contracts UI-15 và API mục 4; hiện hành nhóm 5/Bàn giao trong sổ quyết định DB. Chính chủ gửi/rút ADD/UPDATE/DELETE, PTCM hiện hành duyệt, lịch sử/snapshot tách biệt.
-- Phạm vi: feature/work-log-corrections; giữ các sửa typography/tra cứu chưa commit. Model demo, tab Nhật ký cá nhân, hàng chờ hiệu chỉnh trong dự án, lịch sử đóng góp cũ và thông báo trong phiên. Tái dùng form/primitive theo skill baseline-ui. Không API/auth/DB/schema/dependency, không tự chốt vòng đời dự án chưa dựng hoặc công thức đánh giá.
-- Tiêu chí: pending không đổi log/tổng; approve ADD nối result_log_id, UPDATE/DELETE có history/request; reject có lý do, rút chỉ pending chính chủ; terminal không xử lý lặp. Duyệt kiểm tra lại nền/ngày/tổng xuyên dự án/quyền; không đổi snapshot/accepted_at/task state. ASSIGNED/PAUSED hiện hành không mở ngoại lệ; CLOSED/CANCELLED chỉ đọc. Người cũ không được xem chi tiết task mới từ quyền lịch sử.
-- Đã sửa: requests/notifications và projection lượt giao trong WorkState demo, tách hàm send/resolve khỏi UI. Tái dùng form Nhật ký cho yêu cầu, lý do bắt buộc, pending/log không gửi trùng; thêm lịch sử đối chiếu/trạng thái/rút và thông báo trong vùng hiệu chỉnh. Tab Hiệu chỉnh nhật ký của dự án chỉ PTCM hiện hành; chính chủ xem kết quả trong Nhật ký. Có vùng đóng góp lượt cũ chỉ mở log của mình, không mở đặc tả/đầu ra hiện tại của người mới. Projection lượt giao được chụp khi ghi/nộp và khi shared tasks thay đổi; không suy ngày kết thúc từ ngày kế hoạch, thiếu mốc thì báo thiếu dữ liệu thay vì đoán.
-- Đã kiểm tra: pnpm check qua 6 test harness, kiểm kê 82 nguồn, typecheck, 42 test model và build; git diff --check qua. Tám test mới: pending/approve UPDATE, ADD retry/resultLogId, DELETE/history, duplicate pending/reject/withdraw, nền đổi/PTCM đổi, tổng xuyên dự án lúc duyệt, khóa trạng thái/không gửi thay, DONE/old assignment/snapshot bất biến. Browser desktop: Dũng Start T006 → ghi 1 giờ → nộp → gửi UPDATE 2 giờ (bỏ lý do bị chặn) → tổng vẫn 1 giờ → Khoa duyệt → tổng 2 giờ nhưng snapshot lần nộp vẫn 1 giờ. Thử ADD rồi rút và DELETE rồi từ chối (lý do trống bị chặn), đều không đổi log; hiển thị quyết định/thông báo. Mobile390: tab hàng chờ rỗng page390, form bổ sung rộng358/page390 không tràn, Hủy không tạo; đã trả viewport mặc định. Console không warn/error trong phiên. Ảnh /tmp/taskassign-corrections-project.png ghi thời điểm có dữ liệu thử.
-- Giới hạn/bàn giao: không API/auth/server transaction/persistence, không sửa DB/schema/dependency hoặc commit/push; giữ mọi sửa trước. Build thành công, còn cảnh báo bundle JS >500 kB (~519.6 kB/gzip153.6 kB), chưa tối ưu hoặc tăng ngưỡng. Chưa test bằng browser các nhánh xung đột, approve ADD/DELETE, lịch sử lượt giao cũ hoặc COMPLETED/CLOSED/CANCELLED; đã kiểm tra model. UI vòng đời hoàn thành/đóng/hủy/giao lại chưa dựng nên không tuyên bố đã khép các thao tác đó hay auto-reject pending khi hủy; các guard trạng thái hiện tại đã có. Fixture DONE cũ thiếu thời điểm kết thúc sẽ báo thiếu mốc khi xin hiệu chỉnh; dùng task vừa nghiệm thu trong phiên để demo đầy đủ. Vite cập nhật mã/test đã khôi phục fixture trong phiên kiểm tra; reload cũng mất dữ liệu như trước. Chờ người dùng duyệt, chưa tự mở đợt hồ sơ/HR.
-- Tự demo: mở /my-work, danh tính Dũng → T006/Bắt đầu → Nhật ký/ghi thời gian → Kết quả/nộp → Nhật ký/bấm icon Yêu cầu sửa hoặc Yêu cầu bổ sung, nhập lý do/gửi. Không reload giữa luồng. Đổi Khoa → Kho/Hiệu chỉnh nhật ký → Xét chấp thuận (hoặc Từ chối có lý do). Đổi Dũng → Nhật ký xem tổng/quyết định; Kết quả xem snapshot lúc nộp giữ nguyên. Có thể rút yêu cầu pending trước khi duyệt.
-
-### Tra cứu nhân sự độc lập — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: UI-13 trong screen-contracts, R06 trong roles_permissions và chuẩn thiết kế local. PM/PTCM mở danh sách độc lập, tìm và xem dữ liệu nghề nghiệp được phép; không cần task đang phân công.
-- Phạm vi: nhánh feature/personnel-directory; giữ 16 file typography chưa commit. Thêm projection demo allowlist, màn tra cứu, điều hướng/route và test. Không đăng nhập/API/DB/schema/dependency, HR/CV/contact, roster, điểm/hạng hoặc nút phân công. Skill baseline-ui giữ primitives/token/thang chữ đã duyệt.
-- Tiêu chí: PM-only/PTCM đọc được, nhân viên/Giám đốc không kiêm nhiệm không đọc qua link trực tiếp; tìm không dấu/không kết quả không giữ chi tiết cũ. Tải dùng cùng loadFor với phân công và phản ánh shared state. Kinh nghiệm/kết quả chưa có nguồn tổng hợp thì hiện thiếu dữ liệu, không lấy assignment hoặc estimate làm thành tích, không tự đặt KPI.
-- Đã sửa: route /personnel, sidebar/điều hướng nhỏ theo quyền, bảng tìm tên/vị trí/kỹ năng (hỗ trợ không dấu), bấm tên mở drawer Radix dùng chung. Đổi query bỏ lựa chọn cũ, đổi danh tính remount và kiểm tra quyền lại; không trả toàn bộ Person/task qua projection. Tải dùng loadFor từ shared tasks; skill dùng cùng nguồn people với phân công. SearchInput nhận id tùy chọn để nối nhãn, không đổi các nơi gọi cũ.
-- Đã kiểm tra: pnpm check qua 6 test harness, kiểm kê 78 nguồn, typecheck, 34 test model và build; diff check qua. Ba test mới kiểm tra quyền hiện hành/thu hồi/kiêm nhiệm, tìm không dấu/allowlist và tải khi shared state thay đổi. Browser: Khoa mở An (36 giờ), tìm cuong/không kết quả/xóa tìm; đổi Dũng và Hà tại /personnel đều chặn, ẩn menu; Thanh PM-only xem được. Mobile 390px: tên mở được drawer, page/drawer = 390px, bảng cuộn riêng; đã bỏ cột hành động dư và nhãn ẩn gây tràn ngang. Console không có warn/error trong phiên kiểm tra, đã trả viewport mặc định. Ảnh /tmp/taskassign-personnel-directory.png.
-- Giới hạn/bàn giao: kinh nghiệm/kết quả chưa có read model tổng hợp được xác minh nên hiển thị trạng thái thiếu dữ liệu, không dựng thành tích/KPI từ assignment; chưa có dữ liệu phòng ban trong fixture. Không test lại trọn vòng phân công/nghiệm thu bằng browser; cập nhật tải được kiểm tra model. Demo không có auth/server security/persistence; chưa commit/push. Build thành công nhưng có cảnh báo chunk JS vượt 500 kB (~500.5 kB, gzip ~148.7 kB); chưa tối ưu bundle ở đợt này, không tăng ngưỡng để giấu cảnh báo. Bước tiếp theo: người dùng duyệt màn tra cứu trước khi giao đợt mới.
-
-### Đồng bộ typography các phần còn lại — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: yêu cầu mở rộng chuẩn chữ đã duyệt; chuẩn thiết kế ở trên, screen-contracts UI-10/UI-11/UI-14/UI-15. Rà các màn đang có trong web/src, không suy từ Make rằng đã có HR/Admin/hồ sơ.
-- Phạm vi: danh sách dự án, form nhóm/task/dự án/trách nhiệm, nhật ký/nộp/nghiệm thu và primitives CSS dùng chung; giữ nhánh `feature/workspace-typography`. Skill baseline-ui giữ token/primitives và thứ bậc chữ. Không thêm màn, đổi nghiệp vụ/state/validation/bố cục, schema/API/dependency hoặc commit/push.
-- Tiêu chí: cùng thang chữ cho nhãn/tiêu đề bảng/tab/khu vực; helper/error và giá trị không đậm theo nhãn. Reset font không ghi đè cỡ/độ đậm đã khai báo của control. Typecheck/build, harness/diff; xem danh sách và form đại diện desktop/mobile, thử mở/hủy/validation cơ bản; không kiểm thử lại mọi ngoại lệ nghiệp vụ.
-- Đã sửa: nhãn form dùng field-label hoặc span riêng khi label bao control, tiêu đề bảng/tab/khu vực theo thang chung; giữ helper/error regular. Reset font chuyển vào base, .field khai báo 14px/400 nên không ghi đè cỡ/độ đậm của Button (14px/500). Đồng bộ tạo dự án/nhóm/task/PTCM, pause, nhật ký, nộp/nghiệm thu, lịch sử và tiêu đề modal/empty state. Skill baseline-ui giúp giữ primitives/token hiện có, không thêm bộ style hoặc dependency mới.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 75 nguồn, typecheck, 31 test model và build; diff check qua. Browser 1440px: form task nhãn 14px/600, control 14px/400, Button 14px/500; gửi trống hiện lỗi/focus trường rồi Hủy không tạo. Xem danh sách dự án; mobile 390px form tạo dự án, nhật ký, nộp kết quả: modal không tràn ngang, nhãn rõ nhưng placeholder/helper regular; header/page rộng 390px. Chỉ mở/hủy form, không lưu nhật ký, nộp kết quả hoặc tạo dữ liệu; đã trả viewport mặc định.
-- Giới hạn/bàn giao: form nhóm/PTCM/quyết định nghiệm thu và các nhánh sửa/xóa lịch sử đã review code nhưng chưa mở lại từng nhánh trên browser; chưa audit accessibility/E2E toàn app. Không có màn HR/Admin mới. Giữ nguyên logic/dữ liệu/demo, chưa stage/commit/push; người dùng duyệt phần còn lại trước khi đóng gói Git.
-
-### Đóng gói typography — 24/10/2026
-
-- Người dùng đã duyệt hai workspace và màn phân công, yêu cầu commit theo chuẩn repo. Gom chung 11 file của hai lượt trên nhánh `feature/workspace-typography`; thông điệp tiếng Anh theo Conventional Commits, attribution `Co-Authored-By: Codex`. Không push/merge hoặc thay đổi ngoài phạm vi.
-- Trước đóng gói: `pnpm check` qua 6 test harness, kiểm kê 75 nguồn, typecheck, 31 test model và build; diff check qua. Kiểm tra thêm snapshot staged trước commit. Bằng chứng UI/giới hạn giữ tại hai mục dưới; các ghi chú “chưa commit” là trạng thái khi bàn giao từng lượt.
-
-### Phân cấp chữ màn phân công — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: áp dụng thang chữ hai workspace vừa được người dùng duyệt cho màn phân công; screen-contracts UI-12/UI-13 và chuẩn thiết kế ở trên. Skill baseline-ui giữ token/primitives hiện có.
-- Phạm vi: AssignmentWorkspace và sổ này, tiếp tục nhánh `feature/workspace-typography`, giữ các thay đổi chưa commit của đợt trước. Không đổi bố cục/breakpoint, công thức/xếp hạng, quyền, state/validation, DB/API/dependency.
-- Tiêu chí: task đang chọn, nhánh, bảng ứng viên, kỹ năng và bản nháp có thứ bậc rõ; nhãn 14px/600, tiêu đề khu vực 16px/600, tên việc/người medium, giá trị nhập regular. Check typecheck/build, harness/diff, xem gợi ý/thủ công và bản nháp ở laptop/màn nhỏ; không kiểm thử lại mọi ngoại lệ nghiệp vụ.
-- Đã sửa: tái dùng section-title/field-label/table-heading-strong/workspace-tab/workspace-field từ đợt trước; nhấn rõ mã task/nhánh hiện tại, tiêu đề danh sách việc/bản nháp, bảng ứng viên và đối chiếu kỹ năng. Nhãn lý do tách khỏi textarea; tên việc/người medium, thông tin phụ và điểm minh họa giữ nguyên. Không sửa logic lựa chọn/xác nhận hoặc CSS bố cục.
-- Đã kiểm tra: typecheck/build qua; harness kiểm kê nguồn và diff check qua. Browser 1440px/390px: gợi ý → mở đối chiếu An → chọn Dũng → thủ công/tìm Cường → chọn Cường thấy hai nhãn lý do và bản nháp cập nhật. Computed style: heading khu vực 16px/600, nhãn/tiêu đề bảng/tab đang chọn 14px/600, textarea 14px/400; mobile page = viewport = 390px, bảng 470px cuộn nội bộ. Đã trả viewport mặc định; chỉ thử trong bản nháp, không xác nhận giao việc.
-- Giới hạn/bàn giao: không chạy lại toàn bộ validation/luồng nghiệp vụ hoặc test model vì không đổi logic. Hai file thay đổi mới là AssignmentWorkspace và sổ này; giữ nguyên thay đổi đợt trước. Chưa stage/commit/push; chờ người dùng duyệt màn phân công trước khi mở rộng tiếp.
-
-### Phân cấp chữ hai workspace — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: làm rõ nhãn lọc, tiêu đề bảng/tab/khu vực và chi tiết ở Công việc của tôi, workspace dự án theo xác nhận của người dùng; nhãn 14px/600/màu chữ chính, giá trị nhập regular. Nguồn: chuẩn thiết kế ở trên, screen-contracts UI-10/UI-14 và chốt typography 24/10.
-- Phạm vi: CSS typography dùng chung có áp dụng tường minh, hai workspace và thành phần chi tiết/Kanban liên quan. Không đổi palette, bố cục, nghiệp vụ, state, DB/API/dependency; chưa hoàn thiện phân công hoặc mở rộng toàn app. Skill baseline-ui giữ thang chữ/token hiện có.
-- Tiêu chí: nhãn và dữ liệu có thứ bậc, tên task medium; nút/input không vô tình thừa hưởng độ đậm; laptop/mobile không tràn trang. Check typecheck/build, harness/diff, xem hai màn và chi tiết/lọc trên browser.
-- Đã sửa: style nhãn/tiêu đề khu vực/tiêu đề bảng và tab dùng chung, áp dụng tường minh tại hai workspace (kể cả bảng cấu trúc và tiêu đề cột Kanban), không thay style bảng toàn hệ thống/phân công. Nhãn tách span riêng khỏi select; giá trị select khai báo 14px/400 và có khoảng dành cho mũi tên. Tên task giữ medium, nội dung/mã/mô tả phụ giữ thứ bậc cũ. Các tiêu đề đặc tả/nhật ký/kết quả dùng chung thang 16px/600; không đổi hành vi.
-- Đã kiểm tra: typecheck/build qua; harness kiểm kê 75 file và diff check qua. Browser 1440px/390px: xem hai màn, lọc trạng thái và mở chi tiết; xem các vùng Chi tiết/Nhật ký/Kết quả cá nhân. Computed style xác nhận nhãn/heading bảng 14px/600, select 14px/400, tab đang chọn 600, heading khu vực 16px/600; nút Bắt đầu không bị đậm theo. Hai trang ở 390px không tràn ngang (page = viewport = 390), bảng cuộn riêng; đã trả viewport mặc định.
-- Giới hạn/bàn giao: chưa chạy lại mọi form/luồng phân công/nghiệm thu, test model hoặc audit accessibility toàn app vì đợt này không đổi logic. Nhánh `feature/workspace-typography`; chưa stage/commit/push. Người dùng xem hai màn mẫu trước khi quyết định mở rộng typography ra các màn còn lại.
-
-### Đóng gói Git cho bản demo — 22/10/2026
-
-- Theo yêu cầu commit của người dùng: lưu các đợt đã duyệt trên nhánh tổng hợp `feature/task-execution-review`, kế thừa HEAD hiện tại và giữ nguyên các nhánh cũ; không push, merge main, xóa nhánh hoặc thay nghiệp vụ/DB.
-- Chia snapshot thành ba phạm vi: đồng bộ quy tắc ghi nhật ký/contract; frontend thực hiện, nộp, nghiệm thu và Kanban cùng điều khiển danh tính demo; UX phân công và sổ bàn giao. Thông điệp tiếng Anh theo Conventional Commits, trailer `Co-Authored-By: Codex`, không bịa email hoặc issue.
-- Kiểm tra trước đóng gói: `pnpm check` qua 6 test harness, kiểm kê 75 nguồn, typecheck, 31 test model và build. Cổng `--staged`/diff kiểm tra snapshot trước khi ghi commit; không chạy DB/Go/Make/export. Bằng chứng UI và giới hạn của từng đợt giữ trong các mục dưới; không gọi demo là API thật. Các câu “chưa commit” bên dưới mô tả thời điểm bàn giao từng đợt, không phải trạng thái Git sau đóng gói.
-
-### Danh tính trình diễn — 22/10/2026 — hoàn tất
-
-- Mục tiêu/nguồn: yêu cầu người dùng thêm nhãn và thứ tự theo kịch bản PM Thanh → PTCM Khoa → nhân viên Dũng; roles_permissions mục 1 và nguyên tắc prototype tại web/AGENTS.md. PM/PTCM phải kèm ngữ cảnh dự án, không là role hệ thống mới.
-- Phạm vi: nhãn/thứ tự option dùng chung desktop/mobile trong App và sổ này, nhánh `feature/demo-identity-labels`; skill frontend-patterns. Không đổi danh tính mặc định, dữ liệu, quyền, điều hướng, schema/dependency hoặc các thay đổi có sẵn.
-- Tiêu chí: ba người chính đứng đầu, những danh tính khác còn đủ; nhãn trách nhiệm suy từ projects hiện hành, giữ cảnh báo điều khiển prototype. Typecheck/build, harness/diff và xem bộ chọn/chuyển người trên UI.
-- Kết quả: cùng danh sách option ở desktop/mobile, thứ tự Thanh/Khoa/Dũng/Hà/Cường/An/Bình; nhãn hệ thống tách nhãn PM/PTCM kèm mã dự án. Trong workspace dùng dự án đang xem, ngoài workspace liệt kê trách nhiệm ở các dự án; người không có trách nhiệm trong ngữ cảnh hiện tại hiện Nhân viên. Desktop thêm dòng trách nhiệm bên dưới/tooltip để không phải đọc phần bị cắt trong select. Không suy quyền từ nhãn hoặc thứ tự, skill frontend-patterns giữ dữ liệu hiển thị dùng chung.
-- Đã kiểm tra: typecheck/build qua; browser desktop xác nhận đủ bảy option/đúng thứ tự và Thanh chuyển về danh sách dự án, mobile390 dùng cùng option và đổi Dũng thành công; đã reset viewport. Harness và diff check qua. Chỉ đổi App và mục sổ này so với đầu đợt, giữ toàn bộ thay đổi trước, chưa stage/commit/push. Không kiểm tra lại luồng chuyên môn/backend vì không thay quyền/state nghiệp vụ.
-
-### Hoàn thiện UX phân công — 22/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: bố cục thích ứng theo bề rộng workspace, làm rõ task/nhánh đang dùng, đối chiếu kỹ năng và tải hiện tại/sau bản nháp; xác nhận dễ tiếp cận. Nguồn: project_task_assignment_workflow UC003/UC003.2; ai_recommendation_workflow mục 1/3; screen-contracts UI-12/UI-13; chuẩn thiết kế ở trên và phê duyệt đợt này.
-- Phạm vi: AssignmentWorkspace, CSS bố cục và sổ này; skill frontend-patterns, nhánh `feature/assignment-workspace-ux`. Không đổi thuật toán, công thức, quyền, schema/DB/API/dependency; giữ thay đổi các đợt trước. Các lỗi ghi từ Make chỉ sửa nếu còn tái hiện trong local, không dựng thêm màn hình để sửa lỗi cũ.
-- Tiêu chí: màn rộng ba vùng, laptop thu gọn việc đã chọn để đủ chỗ so sánh, màn nhỏ không tràn trang; tìm kiếm không làm hiểu nhầm người trong bản nháp; tải dự kiến tách phần tăng do nháp, lý do ngoại lệ và kiểm tra khi confirm giữ nguyên. Check harness/model/typecheck/build, review diff và thử gợi ý/manual/confirm/hủy cùng viewport nhỏ.
-- Đã sửa: container query theo bề rộng thực của workspace; màn rộng ba vùng, laptop chuyển việc đã chọn thành dải ngang, màn nhỏ xếp dọc và bảng cuộn nội bộ. Thanh xác nhận bám khi cuộn có mã task/nhánh/số việc và lỗi cần bổ sung. Bản nháp thu gọn danh sách nhưng vẫn thấy tải/lỗi; thêm Bỏ lựa chọn, đối chiếu kỹ năng với nhãn Yêu cầu/Hiện có, tách Hiện tại/Nháp tăng/Sau nháp. Tìm kiếm hoặc xem nhánh khác không đổi lựa chọn; thông báo rõ nếu người trong nháp không thuộc danh sách đang xem. Không tạo thêm preview ứng viên độc lập, tránh lệch người giữa danh sách/chi tiết; skill frontend-patterns giúp giữ state chung và bổ sung tên truy cập/disclosure.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 75 file, typecheck, 31 test model và build; `git diff --check` qua. Browser Khoa/Kho: gợi ý chọn An → tìm Cường báo nháp An còn nguyên → manual không điểm/hạng → chọn Cường thiếu mandatory bị yêu cầu cả lý do lựa chọn sau run và lý do ngoại lệ → nhập đủ mới xác nhận được → hủy giữ nháp → thu gọn vẫn thấy tải → xác nhận T001 sang ASSIGNED/Cường và số chờ giao giảm. Chọn An cho T001/T002 chỉ tăng nháp 56 giờ, hiện tại vẫn 36, tổng dự kiến 92; không đổi dữ liệu chính thức trước xác nhận.
-- Responsive: 1600px ba vùng (184/821/260), 1280px dải việc + hai vùng (701/260), 390px một vùng, page375/viewport390, bảng470 cuộn trong vùng341; không tràn ngang trang. Kiểm tra console và khôi phục viewport sau phiên. Bằng chứng UI: `/tmp/taskassign-assignment-wide.png`. Bản local không còn nút “Quay lại kết quả gợi ý” hoặc ba cụm từ kỹ thuật đã ghi từ Make; không sửa export hoặc tuyên bố đã sửa các màn chưa dựng.
-- Bàn giao: chỉ đổi AssignmentWorkspace/CSS và mục sổ này; model/thuật toán/quyền/DB/backend/dependency không đổi, giữ mọi sửa cũ; chưa stage/commit/push. Demo trong bộ nhớ, chưa API/auth/persistence hoặc React/E2E tự động. Không chạy lại toàn bộ vòng nộp/nghiệm thu hay mọi quyền bằng browser trong đợt bố cục này; test model liên quan vẫn qua. Bước sau chờ duyệt: rà luồng phân công → thực hiện → nghiệm thu ở mức MVP rồi mở rộng màn hình khác.
-- Tự xem: 127.0.0.1:5174 → danh tính Khoa → dự án Kho → chọn ba task chờ giao → Xem gợi ý; thử đổi task, mở Đối chiếu kỹ năng, chọn người/tìm kiếm/chuyển thủ công, theo dõi tải và xác nhận/hủy. Reload để lấy lại fixture; không lưu thật.
-
-### Nghiệm thu và Kanban dự án — 21–22/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: khép vòng nộp → PTCM trả sửa có lý do → nộp lại → chấp nhận DONE; thêm Kanban toàn dự án cùng tìm/lọc/chi tiết, PM chỉ theo dõi nếu không kiêm PTCM.
-- Nguồn: work_effort_workflow mục 3–4, project_task_assignment_workflow UC004; roles_permissions mục 1–2, security mục 3; dictionary 5A mục 4/7/8; screen-contracts UI-10/UI-14/UI-15 và bảng trạng thái. Bố cục Kanban dự án theo chốt người dùng: Chờ phân công / Đã phân công / Đang xử lý (PAUSED có nhãn) / Chờ nghiệm thu / Đã nghiệm thu; đóng/hủy xem qua danh sách.
-- Phạm vi dự kiến: demo effort/review và test, App state chung, project workspace/board, component lần nộp dùng chung. Skill frontend-patterns; nhánh `feature/project-review-kanban`, giữ toàn bộ thay đổi có sẵn. Không API/DB/schema/dependency, kéo thả, roster/reviewer riêng, hiệu chỉnh log khi khóa hoặc tự hoàn thành dự án.
-- Tiêu chí: quyền PTCM hiện hành + không tự review đầu ra cũ; lần nộp/quyết định bất biến, chặn màn hình cũ/xử lý lặp; trả sửa mở log/nộp lại đúng quy tắc, thiếu log vẫn nghiệm thu. Board/bảng/cá nhân/tiến độ cùng dữ liệu; PM không có nút quyết định. Check model/harness/typecheck/build, review diff và vòng chính desktop/viewport nhỏ.
-- Đã code: tab Nghiệm thu trong dự án, kết quả/tiêu chí và lịch sử lần nộp; PTCM xác nhận chấp nhận hoặc yêu cầu sửa có lý do. Trả sửa giữ lượt giao, mở lại log/nộp từ IN_PROGRESS; chấp nhận ghi acceptedAt/kết thúc lượt theo projection dictionary, không đổi schema hoặc tự hoàn thành project. Guard dùng chung kiểm tra PTCM active hiện hành, project/task/lượt giao/latest submission và tự review đóng góp cũ; chặn quyết định lặp/cũ. Snapshot và nội dung lần nộp giữ nguyên, không ép log giả. Component SubmissionHistory dùng chung cá nhân/PTCM; PM-only xem kết quả/quyết định, không có nút chuyên môn và không mở raw log snapshot từ tư cách PM; Giám đốc không được mở nhật ký chỉ vì thấy project.
-- Kanban: năm cột dùng cùng tasks/tìm/nhóm/trạng thái với bảng; thẻ có người thực hiện/nhóm/ước tính, PAUSED có nhãn/lý do. PTCM chọn task chờ phân công từ board để đi vào luồng phân công hiện có; PM không có checkbox. Task CLOSED/CANCELLED có hướng dẫn sang bảng; không kéo thả. Chi tiết mở kết quả trực tiếp khi task chờ nghiệm thu; hàng chờ không hiện checkbox phân công hoặc nút tạo task. Bản mẫu PENDING_REVIEW cũ không có submission được báo rõ và không có nút quyết định giả.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 75 file, typecheck, 31 test model và build; `git diff --check` qua. Năm test mới kiểm tra vòng trả sửa/nộp lại/chấp nhận, thiếu log vẫn được nghiệm thu, snapshot cũ/bất biến dữ liệu đầu vào, quyền PM/Director/PTCM cũ/tự review, khóa project/task/lượt giao, quyết định cũ/lặp và mapping Kanban.
-- Browser: Dũng/KHO-T006 Start → nộp không log → Khoa trả sửa (thiếu lý do bị chặn) → Dũng thấy phản hồi, thêm 30 phút và nộp lại → Thanh PM-only xem Kanban/kết quả không có nút review/raw log → Khoa hủy xác nhận không lưu rồi chấp nhận không cần nhận xét. Hai lần nộp giữ đúng snapshot rỗng/30 phút, task DONE, hàng chờ giảm, Kanban cột DONE và tiến độ 2/7 =29%, project vẫn IN_PROGRESS. Tìm “báo cáo” chuyển bảng/Kanban giữ đúng task; T007 mẫu cũ thiếu submission không được quyết định. 390px: page 375/viewport390, board341/cuộn1340, không tràn trang; đã reset viewport. Console không có error/warn trong phiên. Ảnh minh họa local: `/tmp/taskassign-project-kanban-review.png`.
-- Review/bàn giao: không đổi DB/schema/backend/dependency/lockfile/Make; review diff gồm tệp mới, giữ toàn bộ thay đổi cũ, chưa stage/commit/push. Mô phỏng trong bộ nhớ, reload mất dữ liệu; chưa API/auth/transaction/concurrency server, React/E2E tự động hoặc mọi thiết bị. Tình huống task đóng/hủy và PTCM đổi được kiểm tra model, chưa thử đầy đủ bằng browser; UI chưa có toàn bộ vòng đời/hiệu chỉnh log sau khóa, không tạo thêm nút chưa xây. Skill frontend-patterns giúp tái dùng phần lần nộp và state chung, không nhân bản nghiệp vụ trong màn hình.
-- Tự kiểm tra: 127.0.0.1:5174/my-work → Điều khiển prototype/Dũng → KHO-T006/Bắt đầu → Kết quả/nộp → đổi Khoa → dự án Kho/Nghiệm thu → mở T006/Yêu cầu chỉnh sửa → đổi Dũng/nộp lại → đổi Khoa/chấp nhận → Công việc/Xem Kanban và Thông tin để đối chiếu tiến độ. Đổi Thanh để kiểm tra góc nhìn PM; reload để khôi phục mẫu. Bước tiếp theo chờ duyệt: hoàn thiện UX workspace phân công theo hướng đã thống nhất, không tự triển khai.
-
-### Bắt đầu trước khi ghi nhật ký — 21/10/2026 — hoàn tất phạm vi, chờ duyệt
-
-- Mục tiêu/nguồn: quyết định tiếp nối được người dùng xác nhận 21/10, thay R01 cũ; cập nhật work_effort_workflow mục 2–3, UC004, domain/security/testing và contract UI-14/UI-15. Chỉ tạo/sửa/xóa trực tiếp khi task IN_PROGRESS, project IN_PROGRESS; ASSIGNED cần Bắt đầu, PAUSED cần Tiếp tục. Không thêm xác nhận nhận việc hoặc timer.
-- Phạm vi: tài liệu hiện hành, demo effort và test; dùng chung guard cho UI/thao tác lưu. Giữ các thay đổi chưa commit trên nhánh `feature/work-log-start-gate`; không schema/DB/backend/dependency/nghiệm thu mới.
-- Tiêu chí: chưa bắt đầu/tạm dừng vẫn đọc log nhưng không ghi/sửa/xóa; Start/Resume mở lại thao tác; nộp vẫn khóa log và không bắt buộc có log; giữ kiểm tra ngày/phút/lý do/history. Kiểm tra model, pnpm check, một luồng UI và review đồng bộ tài liệu.
-- Kết quả: guard chung cho UI và create/update/delete kiểm tra trạng thái khi lưu, ASSIGNED/PAUSED hiển thị hướng dẫn Bắt đầu/Tiếp tục trong Chi tiết; log cũ vẫn đọc được. Đồng bộ quyết định tiếp nối, workflow/quyền/security/architecture, test đích, brief/contract; đánh dấu R01 baseline cũ đã thay thế. Skill frontend-patterns giữ quyền dùng chung, không thêm state/UI hoặc dependency trùng lặp.
-- Đã kiểm tra/review: `pnpm check` qua 6 test harness, kiểm kê 70 file, typecheck, 26 test model và build. Test R01 đổi theo quyết định mới, kiểm tra cả create/update/delete bị từ chối khi ASSIGNED/PAUSED và được phép lại sau Resume, đọc không mất log, không tự sinh giờ/đổi estimate; các kiểm tra ngày/tổng/history/snapshot/nộp không log vẫn qua. Browser desktop: Dũng/KHO-T006 trước Start không có Ghi nhật ký; Start → thêm 1 giờ → Pause có lý do → còn đọc log nhưng không thêm/sửa/xóa → Resume mở lại cả ba nút và tổng vẫn 1 giờ. `git diff --check` qua; rà nguồn hiện hành không còn chỉ dẫn cho ghi trực tiếp khi ASSIGNED/PAUSED.
-- Tự kiểm tra: 127.0.0.1:5174/my-work → danh tính Dũng → KHO-T006 → Nhật ký (chưa có nút ghi) → Chi tiết/Bắt đầu công việc → Nhật ký/ghi → Chi tiết/Tạm dừng → Nhật ký chỉ đọc → Chi tiết/Tiếp tục công việc → Nhật ký thêm/sửa/xóa trở lại. Reload để khôi phục mẫu.
-- Bàn giao: mục đợt nhật ký bên dưới là bằng chứng phiên bản trước thay đổi này, không áp dụng quyền ghi khi ASSIGNED/PAUSED nữa. Không đổi layout nên không chạy lại viewport nhỏ; chưa React/E2E/API/server/DB và không cam kết kiểm tra quyền client là bảo mật production. Giữ toàn bộ thay đổi trước, chưa stage/commit/push; nghiệm thu PTCM vẫn là đợt tiếp theo chưa triển khai.
-
-### Nhật ký và nộp kết quả cá nhân — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: Nhật ký/Kết quả trong chi tiết task; ghi/sửa/xóa mềm có lý do theo quyền, nộp tóm tắt/link tùy chọn, snapshot các lần nộp và đồng bộ PENDING_REVIEW trên bảng/Kanban/dự án.
-- Nguồn: work_effort_workflow mục 1–4/R01/R02; project_task_assignment_workflow UC004; screen-contracts UI-14/UI-15, mục 2–5; dictionary 5A mục 6–10 và sổ quyết định hiện hành/Bàn giao. Không thay nghiệp vụ/schema/công thức; chưa nghiệm thu PTCM, hiệu chỉnh khi khóa, giao lại, API/auth/DB/upload/persistence.
-- File dự kiến: demo model/projection effort và test; App giữ state chung, PersonalWork và component Nhật ký/Kết quả. Không dependency/tầng mới; dùng primitives hiện có theo skill frontend-patterns. Nhánh `feature/work-logs-submissions`, giữ toàn bộ thay đổi chưa commit trước đó.
-- Tiêu chí: quyền người hiện được giao, không PTCM cùng dự án; ngày theo Việt Nam và khoảng phân công/triển khai thực tế, phút nguyên dương, >480 cần lý do, >1440 chặn tổng cá nhân/ngày xuyên dự án; hủy không lưu; nộp chỉ IN_PROGRESS, thiếu log không chặn; snapshot bất biến, khóa trực tiếp khi pending review, URL chỉ http/https, không tự fetch. Check model + harness/build và luồng chính desktop/390px; không gọi mock là transaction/audit server.
-- Đã code: Chi tiết/Nhật ký/Kết quả tại task cá nhân; thêm/sửa/xóa mềm và history before/after có lý do, tổng phút xuyên task/project và lỗi theo trường. Bổ sung projection lượt giao hiện hành và thời điểm triển khai thực tế trong demo, không thêm cột DB; không dùng ngày kế hoạch hay mốc Start task thay ngày triển khai. Nộp có bước xác nhận, link http/https, snapshot log hiệu lực đúng lượt; thiếu log vẫn nộp. PENDING_REVIEW dùng state chung ở bảng/Kanban/dự án, khóa thao tác log/nộp lặp. Xem lần nộp/snapshot chỉ đọc; fixture cũ chưa có submission hiện thông báo rõ, không bịa nội dung/kết luận. Khôi phục mẫu cũng xóa dữ liệu effort/kết quả trong phiên.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 70 file, typecheck, 26 test model và build; `git diff --check` qua. Các test mới kiểm tra R01, ngày Việt Nam/không tương lai/trước giao/trước triển khai, ngày sau hạn kế hoạch hợp lệ, tổng xuyên dự án và ngưỡng 480/1440, sửa/xóa có lý do/giá trị nền/xóa mềm/history, sai người/PTCM/khóa, nộp không log/URL không hợp lệ/nộp lặp và snapshot độc lập. Browser: Dũng thêm khi ASSIGNED → sửa thiếu lý do bị chặn → sửa có lý do → hủy xóa → thêm/xóa mục ghi nhầm → Start → nộp kèm log; snapshot/tổng đúng, nút sửa/thêm bị khóa, Kanban và bảng dự án PENDING_REVIEW. Bình nộp không log/link thành công; An ở project PLANNING/task DONE không thêm nhật ký. Escape đóng hộp nộp không đóng task; form 390px rộng 358px, trang không tràn (390px), đã khôi phục viewport; console không có error/warn trong phiên.
-- Review/bàn giao: giữ nguyên thay đổi các đợt trước, không backend/DB/migration/dependency/lockfile; test script mở rộng để chạy mọi `src/demo/*.test.ts`. Chỉ mock trong bộ nhớ; không transaction/audit/chống cạnh tranh server hay persistence. Chưa React/E2E tự động, chưa tích hợp API, chưa thử mọi thiết bị; nộp lại và quyết định PTCM chờ đợt nghiệm thu. Chưa stage/commit/push.
-- Tự kiểm tra nhanh: mở 127.0.0.1:5174/my-work → danh tính Dũng → KHO-T006 → Nhật ký (hôm nay, 1 giờ 30 phút, nội dung) → thử icon sửa/xóa và hủy → Chi tiết/Bắt đầu → Kết quả/Nộp → xác nhận → xem snapshot và khóa Nhật ký → Kanban/Chờ nghiệm thu. Đổi Khoa xem cùng task trong dự án; muốn thử lại thì reload (mọi dữ liệu mô phỏng được khôi phục).
-
-### Bố cục nền workspace và chi tiết task — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: đầu trang dự án gọn hơn, PM/PTCM luôn nhìn thấy kể cả khi phân công; quản lý mở khi cần và giữ quyền hiện có; chi tiết task dùng phần đặc tả chung, thao tác dễ tiếp cận.
-- Nguồn: người dùng duyệt thứ tự bố cục nền → nhật ký/nộp → nghiệm thu; screen-contracts UI-10/UI-11/UI-14 và mục 5; chuẩn thiết kế ở sổ này. Không thêm tab rỗng, nhật ký/nộp/nghiệm thu, mục sidebar, thuật toán, tầng/package hoặc nghiệp vụ/schema mới.
-- Phạm vi: ProjectWorkspace, ProjectResponsibilities, PersonalWork và component đặc tả dùng chung; sổ này. Nhánh `feature/workspace-layout-foundation`, giữ thay đổi chưa commit các đợt trước.
-- Tiêu chí: giảm chiều cao phần đầu, thông tin dự án đóng/mở được; PM mở chỉ định/bắt đầu và hủy không lưu, người chỉ xem không có quyền quản lý; chi tiết dự án/cá nhân nhất quán, trạng thái/thao tác không đổi; desktop và 390px không tràn trang.
-- Đã code: đầu trang gọn với trạng thái cùng dòng tiêu đề, PM/PTCM luôn thấy kể cả trong phân công; PM mở Quản lý dự án để chỉ định/bắt đầu bằng các dialog hiện có. Thông tin dự án mặc định thu gọn, vẫn bật/tắt được. Bỏ tab Nghiệm thu đang disabled, sẽ dựng khi triển khai chức năng thật; không xóa dữ liệu PENDING_REVIEW. Hai góc nhìn task dùng chung TaskDetailHeader/TaskSpecification theo skill frontend-patterns; đặc tả có phần mở/thu gọn, kỹ năng mặc định thu gọn, pane desktop cuộn riêng; thao tác cá nhân đặt trước đặc tả. Không tab rỗng Nhật ký/Kết quả.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 66 file, typecheck, 19 test model và build; `git diff --check` qua. Browser: PM mở quản lý, mở/hủy chỉ định và bắt đầu không ghi thay đổi; PTCM-only không có quản lý vòng đời, PM-only không có tạo task. Bật/tắt thông tin dự án, mở/đóng chi tiết task; mở kỹ năng, Start và hủy Pause ở cá nhân, focus trả về task. Workspace quản lý và chi tiết cá nhân ở 390px không tràn trang (page 375px/viewport 390px); khôi phục viewport. Không có error/warn trong phiên kiểm tra. Không thay model đợt này; chưa có React/E2E tự động, chưa thử mọi quyền/thiết bị hoặc dữ liệu dài cực hạn.
-- Review/bàn giao: giữ model/quyền/validation và toàn bộ thay đổi chưa commit từ trước; chỉ tổ chức lại presentation, không sửa DB/backend/dependency/Make. Dữ liệu vẫn mock trong bộ nhớ; chưa stage/commit/push. Bước tiếp theo chờ giao: nhật ký và nộp kết quả, sau đó nghiệm thu; chưa tối ưu sâu workspace phân công/sidebar.
-
-### Gộp cột Đang xử lý trên Kanban — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu/nguồn: chốt tiếp nối của người dùng sau nghiên cứu Kanban: bốn cột Đã phân công / Đang xử lý / Chờ nghiệm thu / Đã nghiệm thu. Cột Đang xử lý chứa IN_PROGRESS và PAUSED, thẻ PAUSED có nhãn Tạm dừng và lý do nếu có. Quyết định này thay bố cục năm cột của đợt ngay dưới, không thay trạng thái nghiệp vụ ở screen-contracts UI-14/mục 3 và project_task_assignment_workflow UC004.
-- Phạm vi: PersonalKanban và sổ này; không đổi model/quyền/schema/dependency, nút Pause/Resume hay kéo thả. Giữ thay đổi chưa commit trên nhánh `feature/personal-work-kanban`.
-- Tiêu chí: số lượng Đang xử lý cộng cả hai trạng thái; Pause/Resume giữ cùng cột nhưng đổi nhãn đúng; bảng/chi tiết vẫn hiện trạng thái thật; không tràn trang nhỏ.
-- Kết quả: PersonalKanban khai báo mapping cột → tập trạng thái, dùng chung badge hiện có theo skill frontend-patterns; không nhân bản hay sửa logic thực hiện. Thẻ PAUSED có nhãn và lý do tạm dừng gần nhất khi có dữ liệu; Resume bỏ nhãn nhưng giữ thẻ trong Đang xử lý. Số lượng cột tính cả IN_PROGRESS/PAUSED.
-- Đã kiểm tra: typecheck, build, kiểm kê harness 65 file và `git diff --check` qua. Browser: bốn cột, Start → Pause có lý do → Resume; Pause/Resume giữ cùng cột và số lượng 1, nhãn/lý do xuất hiện rồi bỏ đúng lúc; bảng và chi tiết vẫn hiện trạng thái thật. Xem desktop và 390px không tràn trang; khôi phục viewport sau xem. Không chạy lại test model vì không đổi logic model, chưa có React/E2E tự động; chưa thử ca nhiều thẻ đồng thời bằng browser.
-- Bàn giao: giữ toàn bộ thay đổi có sẵn, không stage/commit/push; không đổi model/DB/dependency. Nhật ký/nộp/nghiệm thu và kéo thả vẫn ngoài phạm vi. Quyền và dữ liệu vẫn là mock trong bộ nhớ.
-
-### Kanban công việc cá nhân — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: chuyển Danh sách/Kanban dùng chung tìm/lọc, chi tiết và state hiện tại; năm cột trạng thái đã duyệt, thẻ có mã/tên/dự án/nhóm/ước tính. Không kéo thả, không đổi nghiệp vụ/quyền/schema/dependency, không dựng Kanban toàn dự án hoặc nhật ký/nộp/nghiệm thu.
-- Nguồn: người dùng duyệt đợt Kanban cá nhân; screen-contracts UI-14, mục 3 (Kanban không tự chuyển trạng thái); project_task_assignment_workflow UC004; chuẩn thiết kế ở sổ này.
-- Phạm vi dự kiến: PersonalWork, component board cùng feature, sổ này. Giữ thay đổi chưa commit của đợt trước; nhánh `feature/personal-work-kanban`.
-- Tiêu chí: chuyển view không mất bộ lọc/lựa chọn, đổi trạng thái chuyển đúng cột và đồng bộ bảng; cột rỗng có nhãn; task CLOSED/CANCELLED vẫn truy cập từ bảng; board cuộn riêng ở màn hình nhỏ; thao tác bàn phím rõ.
-- Đã code: component PersonalKanban chỉ trình bày cùng dữ liệu đã lọc từ PersonalWork; chuyển view giữ tìm/lọc và chi tiết, không nhân bản logic chuyển trạng thái. Thẻ có focus/đánh dấu lựa chọn; board nhận focus để cuộn bàn phím. Task đóng/hủy có thông báo và nút về bảng, không âm thầm biến mất. Không thêm dependency hay model nghiệp vụ.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 65 file, typecheck, 19 test model và build. Browser: năm cột và số lượng/cột rỗng; Start → Pause có lý do → Resume chuyển thẻ đúng cột; đổi Danh sách/Kanban giữ từ khóa, bộ lọc và chi tiết; bảng phản ánh cùng trạng thái. Desktop và 390px: page/viewport 390px, vùng board rộng 354px/cuộn nội dung 1340px, không tràn cả trang; board focus được bằng bàn phím. Chưa có React/E2E tự động; nhánh hiển thị CLOSED/CANCELLED đã review code nhưng chưa có fixture tương ứng để thử browser.
-- Bàn giao: giữ thay đổi chưa commit của đợt trước; không stage/commit/push. Chỉ mock trong bộ nhớ, reload khôi phục fixture; không API/DB, kéo thả, Kanban toàn dự án hay nghiệm thu mới. Chờ người dùng duyệt trước đợt nhật ký/nộp kết quả.
-
-### Công việc của tôi và thực hiện công việc — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: danh sách cá nhân, tìm/lọc, chi tiết bên cạnh, Bắt đầu/Tạm dừng có lý do/Tiếp tục; cập nhật chung state với phân công và workspace dự án.
-- Nguồn: project_task_assignment_workflow UC004; work_effort_workflow mục 3/R01; screen-contracts UI-14 và bảng trạng thái project/task. Không tự sinh giờ từ trạng thái.
-- Ngoài phạm vi: nhật ký/hiệu chỉnh, nộp/nghiệm thu, thay/thu hồi, vòng đời terminal dự án, API/auth/DB/persistence và dependency mới.
-- File dự kiến: App, demo/model và test, màn hình personal-work; tái dùng Button/Dialog/StatusBadge/token hiện hành.
-- Tiêu chí: chỉ người hiện được giao hợp lệ được thực hiện ở project IN_PROGRESS; PTCM không thực hiện cùng dự án nhưng được làm ở dự án khác; hủy pause không lưu; trạng thái đồng bộ; danh sách rỗng có hướng dẫn; desktop/màn hình nhỏ không tràn trang.
-- Đã code: route `/my-work`, điều hướng desktop/màn hình nhỏ; danh sách đúng người nhận, tìm tên/mã, lọc dự án/trạng thái, chi tiết bên cạnh; Start/Pause/Resume có kiểm tra người/trạng thái/dự án, pause bắt buộc lý do. Lịch sử trạng thái trong phiên giữ actor/thời điểm/lý do, không phải log effort hoặc audit server. Cùng state với phân công và màn hình dự án; không giữ chi tiết của task bị loại khỏi bộ lọc. Tái dùng primitives/pattern hiện có theo skill frontend-patterns; không thêm tầng hay dependency.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 64 file, typecheck, 19 test model và build; `git diff --check` qua. Browser: PTCM phân công thủ công → đổi danh tính người nhận → thấy task mới → Start; Pause trống bị chặn, Hủy không đổi trạng thái, Pause có lý do → Resume; PTCM nhìn thấy trạng thái cập nhật trong dự án. Task ở project PLANNING chỉ đọc; tìm không có kết quả ẩn chi tiết cũ. Xem desktop và 390px (page/viewport cùng 390px, bảng cuộn riêng); console không ghi nhận error/warn trong phiên kiểm tra. Đã khôi phục fixture sau thử.
-- Bàn giao: nhánh `feature/personal-work-execution`; chưa stage/commit/push. Không API/auth/DB/persistence/React-E2E tự động; quyền client chỉ mô phỏng. Không sinh log/giờ hoặc kết luận nghiệm thu từ thao tác trạng thái. Bước tiếp theo: người dùng duyệt UI trước khi giao đợt nhật ký/nộp kết quả.
-
-### Sửa điều hướng bản nháp và tạo nhóm trước task — 21/10/2026 — hoàn tất
-
-- Mục tiêu/nguồn: sửa hai điểm review được người dùng duyệt; giữ vòng nháp → xác nhận của UC003/UI-12 và nhóm bắt buộc cùng dự án ở UC002/UI-11.
-- Phạm vi: ProjectWorkspace, AssignmentWorkspace và sổ này. Không đổi nghiệp vụ/schema/dependency; chưa xử lý chặn điều hướng toàn app, browser back/reload hoặc lưu nháp bền vững.
-- Tiêu chí: hai tab và nút quay lại dùng chung cảnh báo bỏ nháp; tiếp tục chọn giữ nguyên dữ liệu, xác nhận bỏ mới chuyển tab; không có lựa chọn thì đi thẳng. Tạo task khi chưa có nhóm dẫn sang Cấu trúc kèm hướng dẫn, có nhóm vẫn mở form bình thường.
-- Đã sửa: draft được giữ tại ProjectWorkspace và truyền có kiểm soát vào AssignmentWorkspace; hai tab/nút quay lại đi qua cùng hộp bỏ nháp. Chưa có nhóm thì nút Tạo công việc mở Cấu trúc với hướng dẫn tạo nhóm, không mở form không thể lưu.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 63 file, typecheck, 16 test model và build; `git diff --check` qua. Browser kiểm tra cảnh báo ở cả hai tab và nút quay lại; tiếp tục giữ người đã chọn, bỏ nháp mới chuyển đúng tab; nháp rỗng không hỏi. Tạo dự án mẫu chưa có nhóm → hướng dẫn → tạo nhóm → form task có nhóm để chọn. Không xác nhận phân công thử; đã khôi phục fixture sau kiểm tra.
-- Giới hạn/bàn giao: tương tác trên được kiểm tra browser thủ công, chưa có test React/E2E tự động hoặc cổng mới; không thêm dependency. Chưa chặn sidebar/browser back/reload, không lưu nháp bền vững. Nhánh `bug/project-workspace-navigation`; giữ thay đổi các đợt trước/ngoài phạm vi, không stage/commit/push.
-
-### Khởi tạo dự án và thiết lập trách nhiệm — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI
-
-- Mục tiêu: Giám đốc tạo dự án kèm PM; PM chỉ định PTCM và bắt đầu khi có task ASSIGNED; state dự án dùng chung. Giữ visual đã duyệt.
-- Nguồn: project_task_assignment_workflow UC001; screen-contracts UI-10 và trạng thái PLANNING; dictionary 5A mục 2. Không tự đổi nghiệp vụ/schema.
-- Ngoài phạm vi: đổi PM, hoàn thành/đóng/hủy dự án, thực hiện task/nhật ký/nghiệm thu, API/auth/DB/persistence, dependency mới.
-- File dự kiến: App, demo/model và test, ProjectList/ProjectWorkspace, form tạo dự án và khu vực trách nhiệm.
-- Tiêu chí: tạo có validation/hủy, không tự gán creator; PM-only/PTCM-only/kiêm nhiệm tách quyền; chặn PTCM còn việc mở hoặc xung đột đầu ra cũ, không thu hồi ngầm; bắt đầu cập nhật danh sách/workspace cùng state.
-- Đã code: form tạo dự án có PM bắt buộc, lỗi theo trường và hủy không lưu; dự án mới PLANNING chưa có PTCM/nhóm/task. Dự án dùng chung state ở shell/danh sách/workspace; danh tính mô phỏng khai báo quyền hệ thống riêng với trách nhiệm dự án, đổi danh tính về danh sách đúng phạm vi. PM chỉ định PTCM/kiêm nhiệm, có kiểm tra việc mở và đầu ra cũ; bắt đầu bằng xác nhận khi có ASSIGNED. Lịch sử trước/sau/actor trong bộ nhớ chỉ minh họa, không audit server.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 63 file, typecheck, 16 test model và build; `git diff --check` qua. Browser: tạo dự án/lỗi bắt buộc, Giám đốc không tự có quyền chuyên môn; chặn PTCM còn việc mở hoặc đầu ra cũ; PM kiêm PTCM hợp lệ ở dự án khác; bắt đầu cập nhật danh sách; hủy form không tạo. Xem workspace desktop 1440px và form 390px, không tràn ngang trang/modal.
-- Giới hạn: bộ nhớ mất khi reload; không API/auth/DB/persistence/audit thật hoặc E2E tự động. Projection xung đột đầu ra là fixture từ đóng góp cũ (Thanh/T007), không thêm bảng/cột DB hoặc tự xây luồng đóng góp/nghiệm thu. Trạng thái terminal chỉ được chặn theo model, chưa dựng UI hoàn thành/đóng/hủy. Giữ nguyên task và lịch sử khi thay PTCM, không cấp quyền cá nhân thực hiện task trong đợt này.
-- Bàn giao: nhánh `feature/project-setup-ui`, giữ thay đổi có sẵn của đợt cấu trúc và ngoài `web/`; không stage/commit/push. Không dependency/lockfile mới. Chờ duyệt UI đợt này trước khi mở phạm vi tiếp theo.
-
-### Cấu trúc nhóm và công việc — 21/10/2026 — hoàn tất phạm vi, UI được người dùng duyệt
-
-- Mục tiêu: PTCM tạo/sửa nhóm và đặc tả task trước lần giao đầu; dữ liệu dùng chung với danh sách/phân công. Giữ visual pilot; không API/DB, xóa task/nhóm, gia hạn/làm rõ đặc tả sau giao hoặc vòng đời dự án.
-- Nguồn: screen-contracts UI-11, bảng trạng thái dự án; project_task_assignment_workflow UC002; dictionary 5A mục 3–5. Miền weight chưa chốt: giá trị nhập chỉ minh họa, không ràng buộc 1–5 hoặc đưa vào công thức.
-- File dự kiến: demo/model và test; App; ProjectWorkspace; component form/cấu trúc dự án; Dialog dùng chung nếu cần mở rộng kích thước.
-- Tiêu chí: nhóm trống vẫn hiển thị, tên nhóm/mã task/kỹ năng không trùng trong phạm vi; form có hủy/lỗi; ngày đủ cặp trong dự án; task tạo mới chờ phân công; PM-only chỉ xem; task từng giao không mở lại form sửa spec.
-- Đã code: tab Cấu trúc với nhóm độc lập (kể cả nhóm trống); tạo/sửa tên/mô tả nhóm; form task có yêu cầu kỹ năng động, bốn mức, trọng số minh họa; task mới vào cùng state với danh sách/phân công. Lưu mốc giao đầu trong mock để thu hồi không mở lại spec. Fixture gợi ý không phụ thuộc tên nhóm, vẫn chỉ là mẫu chứ không engine.
-- Đã kiểm tra: `pnpm check` qua 6 test harness, kiểm kê 61 file, typecheck, 11 test model và build; `git diff --check` qua. Browser: tạo nhóm/trùng tên, tạo task/lỗi bắt buộc, sửa và hủy sửa, chọn task mới sang manual, PM-only không có nút chuyên môn. Đã xem desktop 1440px, form/trang cấu trúc 390px; sửa tràn ngang từ nhãn ẩn của cột thao tác, bảng/tab cuộn trong vùng riêng.
-- Giới hạn: chưa API/auth/persistence/audit server; chưa E2E tự động hoặc kiểm thử mọi thiết bị. Kỹ năng trong danh mục demo chỉ có bốn mục; gợi ý có thể rỗng với task mới, không giả engine. Không dựng xóa nhóm/task, gia hạn có lý do/lịch sử hoặc sửa làm rõ sau giao. Cặp ngày đã lưu giữ nguyên trong form này; task chưa có ngày được khai báo lần đầu, không ghi đè kế hoạch cũ bằng thao tác sửa spec.
-- Bàn giao: giữ palette/font/components đã duyệt, không thêm dependency dự án hoặc đổi lockfile. Prettier chỉ chạy tạm để định dạng file của đợt, chưa tạo cổng formatter mới. Chưa stage/commit/push; các thay đổi có sẵn ngoài `web/` giữ nguyên. Bước kế tiếp là người dùng duyệt tab/form trước khi giao đợt mới.
-
-### Pilot thiết kế — hoàn tất phạm vi, visual được duyệt
-
-- Phạm vi/bằng chứng chi tiết tại DESIGN-PILOT; không gọi chức năng ngoài pilot là hoàn thiện.
-- Đã xác minh trong đợt pilot: typecheck, 5 test model, build, xem desktop/mobile chính. Không E2E/API/auth/server transaction.
-
-### Harness tối thiểu — 20/10/2026
-
-- Mục tiêu: thống nhất điểm vào, nguồn chuẩn, thiết kế đã duyệt, lệnh kiểm tra và bàn giao; không mở rộng UI/nghiệp vụ/DB.
-- Hợp nhất instruction Codex/Claude; bảo toàn bản dài cũ trong archive. Phân loại tài liệu thay vì xóa lịch sử hay nhân bản nghiệp vụ.
-- Đã kiểm tra: `node scripts/check-harness.mjs` qua 40 file trực tiếp; 5 phép thử parser/link/path qua; `git diff --check` qua. `pnpm check` qua typecheck, 5 test model và build. Metadata runtime pin Node 24.x/pnpm 11.19.0, không đổi dependency hoặc lockfile.
-- Không xem lại browser vì không sửa UI/logic; không chạy Go/DB/Make. Bộ check tài liệu không kiểm chứng ngữ nghĩa workflow/anchor, không tự stage/commit; nhiều file nguồn vẫn đang untracked và cần được commit cùng mã khi người dùng yêu cầu.
-- Bước tiếp theo chưa tự triển khai: chọn đợt UI kế tiếp có phạm vi/contract, đề xuất cấu trúc nhóm/task/yêu cầu kỹ năng trước khi mở rộng phân công. Miền weight/công thức vẫn chờ chốt nếu chạm logic liên quan.
-
-### Khép review harness — 20/10/2026
-
-- Phạm vi: lưu 5 phép thử thành test lặp lại, thêm ca Git staging và cổng bàn giao; không đổi UI/nghiệp vụ/DB/dependency. Nguồn: nghiên cứu harness mục 6.3–6.6, 8–9 và review hai điểm còn thiếu.
-- File: scripts/check-harness*, web/package.json, chỉ dẫn/mục lục/README; chuẩn bị staging đúng nguồn hiện hành và pilot, không gom toàn bộ worktree.
-- Tiêu chí: test qua; cổng thường qua; `--staged` phải phát hiện thiếu/stale trước khi chuẩn bị Git và qua sau đó; nội dung hiện có của người dùng được giữ nguyên; không tự commit.
-- Đã xác minh: 6 test harness qua (5 phép thử được lưu lại + ca Git có cả từ chối/cho qua); cổng thường qua 59 file. `--staged` từ chối lúc thiếu nguồn, qua sau khi staging đúng danh sách; test repo tạm cũng phát hiện sửa tiếp chưa stage. `pnpm check` qua harness, typecheck, 5 test model và build.
-- Review cuối: staging khớp đúng 59 file cần bàn giao; `git diff --cached --check` qua; 127 link file trong 16 nguồn nghiệp vụ/UI tồn tại. Không sửa UI/logic, không backend/DB/dependency hoặc export; không kiểm toán lại toàn bộ nghiệp vụ, anchor hay nội dung bí mật bằng công cụ này.
-- Bàn giao: người dùng đã cho phép lưu 59 file nguồn hiện hành/pilot/harness thành ba commit local, thông điệp hoàn toàn bằng tiếng Anh: tài liệu nghiệp vụ → pilot frontend → harness. Các file dùng chung được tách theo phần thay đổi để pilot không gọi script harness chưa tồn tại; thay đổi ngoài danh sách giữ nguyên ngoài commit. Chưa push, chưa xác minh clone/cài mới trên máy sạch. Hiệu quả thời gian/chi phí cần quan sát qua vài đợt, không cam kết số liệu chưa đo. Không có lỗi chặn phát triển UI trên máy hiện tại.
-
-### Luồng đổi mật khẩu FE — DATN-20 / AUTH-T19
-
-Form thay màn hạn chế tạm, chỉ xuất hiện khi principal từ login/me có `must_change_password=true`. Reload/deep link đọc lại server; cờ false tới `/change-password` về màn tiếp nối tạm, không mở đổi tự nguyện. Server vẫn là cổng quyền chính, FE không nâng quyền bằng cờ/role client.
-
-`PasswordChangeForm` giữ current/new/xác nhận cục bộ và xóa cả ba ô khi gửi input hợp lệ; unmount khi kiểm lại/hết phiên/rời màn cũng bỏ form. `password-validation.ts` đếm code point bằng Array.from và byte bằng TextEncoder, từ chối surrogate lẻ trước mã hóa; không trim/chuẩn hóa/cấm paste/khoảng trắng. Chỉ current/new được adapter gửi; không lưu input trong session state/storage hoặc log.
-
-Controller lấy CSRF trong bộ nhớ trước POST. 204 xóa principal/token và yêu cầu login thủ công; không gọi login, không giữ credential để thử tự động. 400 current sai/policy được phân biệt, 401 về login, 403 cờ không cần đổi đọc lại me thay vì sửa principal cục bộ. 429 giữ deadline qua check/focus; thao tác bị khóa trước hạn. 500/503/network sau POST vào trạng thái chưa xác nhận, dừng check tự động để cảnh báo không mất; nút về login hướng dẫn thử mật khẩu mới rồi cũ, không gửi lại mutation. Lỗi lấy CSRF trước POST dùng đường lỗi phiên/dịch vụ thông thường. Sau một lần login lỗi mạng vẫn có thể GET kiểm lại phiên.
-
-Bằng chứng và giới hạn của đợt được ghi tại mục DATN-20 trong sổ công việc; HTTP giả không chứng minh transaction/cookie/browser. Không áp dụng migration Neon hoặc chạy email/reset từ FE.
-
-### DATN-34 / OAP-T12 — UI Admin cấp và tra cứu tài khoản
-
-- Brief đã chốt: `/accounts` chỉ Admin phiên thường; tạo qua dialog, giữ đích login DATN-29. HR/Admin có menu cộng theo role server. Không dashboard/mock fallback.
-- Nguồn: proposal OAP mục 6.3/6.5/6.6, OpenAPI create/preview/users/catalog. Ngoài phạm vi: khóa/reset/đổi role cũ/gửi lại/schema/dependency.
-- Tiêu chí: adapter tests + pnpm check; browser với backend PostgreSQL test cho preview/create/list/reload/quyền/lỗi, ghi đúng giới hạn mail fake/thật. Kết quả mail chỉ giữ trong màn hiện tại; POST không replay.
-
-#### Cách chạy và demo F2
-
-- Local thường: cấu hình OAuth theo [runbook Gmail](../cmd/gmail-setup/README.md), đặt `GMAIL_OAUTH_CREDENTIALS_FILE` trỏ tới file private ngoài repo trong terminal chạy `pnpm dev`. Không đưa nội dung file vào FE/Git. Admin local mới: `quan1652005+admin@gmail.com`, mật khẩu tổng hợp ban đầu `12345678`. Tạo từ UI này dùng Gmail thật; chỉ nhập hộp thư nhận được phép.
-- Admin login vẫn về `/profile`; menu Tài khoản mở `/accounts`. HR giữ đích danh mục; HR+Admin có cả hai mục. Phiên limited luôn về đổi mật khẩu. URL ngoài phạm vi không mở prototype.
-- Tạo: tải đủ trang danh mục (100/trang), vị trí bắt buộc; phòng ban/cấp bậc/điện thoại/địa chỉ optional. Email là thông tin đăng nhập, không username; mã preview readonly không giữ chỗ. Roles [] là nhân viên thường. POST chỉ gửi fullname/company_email/position_id/department_id/job_level_id/phone/address/system_roles.
-- Kết quả201 hiển thị mã thực và tài khoản đã tạo riêng với mail accepted/failed/unknown. Không thông báo delivered/gửi lại/tạo lại khi mail lỗi. Reload chỉ đọc account; kết quả mail không có storage/recovery. Không có nút khóa/reset/đổi quyền cũ/đọc full profile người khác.
-- Lỗi mạng/5xx hoặc response malformed sau POST khóa lần gửi đó và cho đối soát bằng GET users theo email. Lỗi lấy CSRF trước POST không giả đã gửi. Không tự retry mutation. Create timeout FE35s, GET15s; cookie do browser quản lý, CSRF chỉ memory. Kết quả muộn bị bỏ khi rời màn/đổi phiên.
-
-Harness browser riêng, **fake mail, không gửi Gmail**, không thay localdev thường:
-
-```sh
-# Terminal 1, tại root; check trước, chỉ DB test PG18 sở hữu
-python3 scripts/authdb/manage.py check
-python3 scripts/authdb/manage.py run -- go test -tags=integration,accountuidemo -p 1 ./cmd/server -run '^TestAccountUIDemoServer$' -count=1 -v -timeout=50m
-
-# Terminal 2, tại web/; dừng phiên dev khác ở5174 trước
-VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
-```
-
-- Fixture browser: `admin@example.invalid`, `hr@example.invalid`, `employee@example.invalid`, `limited@example.invalid`; mật khẩu tổng hợp `12345678`. Không dùng cho vận hành.
-- Email tạo bắt đầu `failed`/`unknown` chọn fault tại fake MailSender; mặc định accepted giả. Bắt đầu `lost` mô phỏng đóng socket sau handler commit và gọi mail port. Chỉ trong test có build tag, không endpoint/cấu hình runtime production. Dùng domain `ui.example.invalid`, không hộp thư thật.
-- Dừng harness bằng SIGUSR1 tới PID được in hoặc hết45phút; runner dọn đúng DB case. Ctrl+C terminal Vite dừng FE. Không chạy suite DB khác song song harness.
-
-#### Bằng chứng thực chạy — 18/11/2026
-
-- Guard: PG18, DB/user/owner test đúng, public0 bảng, system ID7705732357505970219. Browser dùng FE5174 → proxy18080 → composition root/adapter PostgreSQL thật; MailSender fake. Không đọc credential thật/Neon/gửi thư trong lượt kiểm này.
-- Browser: Admin-only login về profile, menu tới accounts; tạo accepted EMP000001, list/reload còn row và banner mail mất sau reload. Validation trống hiện tại họ tên/email/vị trí; email conflict409 hiện ở trường email, không tự tạo lại.
-- Hai tab cùng previewEMP000002: tab thứ hai tạo failed nhậnEMP000002; tab đầu tạo unknown nhận mã thựcEMP000003. Các response vẫn báo tài khoản đã tạo, phân biệt trạng thái mail. Đây là xen kẽ thao tác browser, không thay bằng chứng race DB/barrier của DATN-31/33.
-- Ca lost đóng socket sau commit: FE cảnh báo chưa xác nhận, không có nút gửi lại, GET đối soát thấyEMP000004. Harness shutdown đối soát4 row account mới/4 lần gọi fake mail; validation/conflict không thêm row/call. PASS harness388.699s chỉ xác nhận vòng đời/đối soát, không tự đánh giá mọi bước browser.
-- HR/employee deep link accounts bị từ chối, không menu/dữ liệu mock. Limited ADMIN+HR vào accounts vẫn về change-password; không đổi password trong lượt này. Logout/login sang user khác không giữ danh sách/kết quả Admin trước.
-- Chrome390px: page390, dialog358, dialog scroll341; bảng cuộn trong vùng riêng; đóng dialog trả focus nút tạo. Ảnh tổng hợp `/tmp/datn34-account-result.jpg` và `/tmp/datn34-account-mobile.jpg` chỉ dữ liệu test. Viewport đã reset. Chrome lúc đầu có lỗi extension M_ID và click không tác dụng; luồng chính kiểm ở browser độc lập, Chrome sau đó kiểm form390px thành công.
-- Đạt `pnpm check`: harness14 tests, 174 tests FE/model, lint/format/typecheck/build. Đạt `go vet ./...`, `go test ./... -count=1`, `go build ./...`. Sau dừng/dọn harness, integration qua runner `go test -tags=integration -p 1 ./cmd/localdev ./cmd/server -count=1 -timeout=5m` đạt0.927s/8.944s; gồm fixture Admin local và regression HTTP/auth/catalog/profile/accounts.
-- Chưa nhận: Gmail thật của luồng UI, browser DB outage/revoke role ngay giữa thao tác, mất mạng vật lý, HTTPS vận hành. Adapter HTTP giả kiểm401/403/500/503/network; không thay kiểm browser/DB. DATN-32 giữ bằng chứng Gmail riêng; OAP-T13 kiểm xuyên luồng nhận mail → đổi → hồ sơ.
-
-### DATN-44 — PCA-T08 — hàng chờ và quyết định hồ sơ HR
-
-Brief đã được Quân xác nhận ngày24/11/2026: nối `/personnel/profile-requests` và `/{id}` qua API PCA thật; menu HR từ principal server, giữ đích login hiện hành và cổng limited. Dùng proposal PCA mục6.5, OpenAPI canonical và primitives hiện có. Ngoài phạm vi: direct edit/CV/kỹ năng/dashboard/schema. Tiêu chí: adapter/state tests, pnpm check, browser+PG approve/reject/stale/terminal/guard, responsive/focus và review diff. DATN-43 triển khai riêng; worktree44 không sửa checkout đó. Bằng chứng thực chạy/giới hạn được cập nhật sau kiểm, không ghi trước pass.
-
-**Mapping bàn giao:** phiên thường có HR (kể cả HR+Admin) thấy menu “Đề nghị hồ sơ”; list `/personnel/profile-requests`, chi tiết `/{id}`. List mặc định PENDING, query UI chỉ `status=PENDING|APPROVED|REJECTED|all`, `page`, `page_size` (20/max100); adapter luôn gửi `scope=review`. Không có tìm kiếm vì API chưa hỗ trợ. Giữ HR về danh mục, người không HR về `/profile` sau login; limited luôn `/change-password`. ID/query sai báo rõ, không mở fixture. Admin-only không có menu/quyền review. Nội dung danh sách là projection tối thiểu; chi tiết chỉ các trường patch với before/proposed/current. Không chuyển user_id thành tên bằng fixture hoặc gọi full profile khác người.
-
-**Nguồn triển khai:** `src/features/profiles/ServerProfileReviews.tsx` tái sử dụng bố cục bảng/so sánh của màn đã duyệt và Button/Dialog hiện hành; không import demo. `hr-review-api.ts` giữ DTO allowlist/list/detail/approve/reject; `hr-review-resource.ts` giữ generation/abort/clear PII/khóa mutation. `server-navigation.ts` và `ServerWorkspace.tsx` bổ sung route/menu HR. Adapter HR riêng để không sửa adapter self của DATN-43 đang triển khai song song; khi ghép phải giữ cả xử lý query `/profile?request_id=…` của DATN-43 lẫn route/menu HR này. Không đổi auth session/schema/API/dependency.
-
-**Hành vi lỗi:** approve `{}`, reject chỉ `{reason}` qua CSRF bộ nhớ; lý do1–2000 code point sau trim Unicode White_Space tương thích Go (gồm U+0085, không loại U+FEFF). Không gửi version/actor/proposed. Không optimistic success/retry mutation. Stale/already-resolved buộc GET đối soát trước thao tác tiếp; inactive chặn approve nhưng giữ reject; terminal không có action. Mất phản hồi/5xx sau POST báo chưa xác định, không tự POST lại. Lỗi lấy CSRF trước POST không gọi là đã gửi quyết định. 401/403 xóa chi tiết/lý do và kiểm me; 404 không lộ request khác, 503 không giả hết phiên. Đổi route/actor rời màn hủy GET/không nhận response cũ; refresh me nền không remount form cùng actor. Hủy/Escape xóa nháp và focus heading; đóng dialog sau quyết định cũng focus heading còn tồn tại.
-
-**Kiểm thực ngày24/11/2026:** Node24.15.0/pnpm11.19.0, Go1.27.4 phục vụ backend local, Chrome; runner hiện hữu được tái dùng từ checkout gốc, trỏ ROOT code sang worktree DATN-44 để giữ state sở hữu ở đúng chỗ (không sao chép state/secret). PostgreSQL18 test xác minh owner/system-ID, DB gốc0 bảng; backend tạo DB `auth_dev_*` dùng một lần, migrate head6/fixture tổng hợp. OAuth loader dùng đường dẫn file local hiện hữu theo runbook, không gửi thư trong lượt này. Lần đầu backend thiếu đường dẫn OAuth đã dừng/cleanup đúng; không coi lần đó pass. Không truy cập Neon/.env.
-
-| Ca browser/PG thật | Kết quả quan sát |
-|---|---|
-| Ba request tổng hợp được gửi qua HTTP thật bởi fixture Admin cho chính mình; HR list/chi tiết | List đúng scope review, NULL before/current và proposed hiển thị riêng; người gửi user_id và employee_id dùng đúng DTO |
-| HR approve request1, reload | APPROVED, current bằng proposed, không còn action; đích login HR vẫn danh mục |
-| Tab2 đã đọc PENDING request1 rồi approve sau tab1 | 409 đã xử lý, không success giả; nút quyết định khóa tới GET; tải lại terminal |
-| Request2 cùng trường before cũ sau approve request1 | Stale, vẫn PENDING; GET rồi reject có lý do thành công, reload giữ kết luận/lý do; official không bị ghi đè |
-| Target fixture đặt inactive trên DB hy sinh, request3 | Approve409 EMPLOYEE_INACTIVE; reject vẫn thành công |
-| Đối chiếu SQL chỉ xuất metadata tổng hợp | Ba trạng thái APPROVED/REJECTED/REJECTED; official_matches_approved=true; đúng3 notification quyết định cho owner, không nhân tác động tab2/stale |
-| Thu hồi HR fixture trong DB hy sinh | Read404 xóa chi tiết; list403 kiểm me rồi gỡ menu/PII và hiện không có quyền. Fixture được trả quyền/trạng thái ban đầu sau ca kiểm |
-| Admin-only deep link; limited deep link; ID2147483647 | Admin bị chặn; limited luôn về đổi mật khẩu; HR mở ID chưa tồn tại nhận thông báo không tìm thấy/không được phép |
-| Timeout DB bằng khóa bảng request30s có rollback, GET giới hạn10s | UI hiện dịch vụ chưa sẵn sàng, không login giả/không fallback demo; fault được nhả, không đổi dữ liệu |
-| Phân trang status=all/page_size=1, next; PENDING sau xử lý | Trang1→2 đúng dữ liệu/tổng3; bộ lọc pending rỗng đúng |
-| Mobile375×812 list/detail/dialog; bàn phím | Trang không tràn ngang (scrollWidth360, innerWidth375); bảng cuộn bên trong. Tab tới Hủy; Escape/Hủy xóa lý do, mở lại rỗng; focus heading sau đóng và sau quyết định |
-| Logout rồi Back | Vẫn login, phiên cũ không khôi phục dữ liệu |
-
-Cách tự kiểm lại sau khi có đủ UI DATN-43: chạy `pnpm dev` như mục local (Docker mở và cấu hình Gmail path theo runbook hiện hành); dùng fixture thường/Admin gửi nhiều đề nghị địa chỉ khi official còn cùng before, chuyển HR vào menu → mở cùng một đề nghị ở hai tab → approve tab1/approve tab2 → tải lại; mở đề nghị còn pending cùng trường → stale → tải lại → reject có lý do → reload. Có thể dùng chính HR gửi đề nghị của mình theo policy, không thêm cấm self-review. Lượt kiểm trên chuẩn bị request bằng HTTP thật vì UI self DATN-43 chưa nằm trong worktree này; không gọi đó là E2E gửi form self→HR hoặc mail thật. Ca inactive/mất HR/timeout phải dùng DB test riêng có guard và trả trạng thái/nhả khóa sau kiểm, không áp Neon. Ctrl+C runner dọn đúng DB của lượt chạy, giữ container/volume test.
-
-**Review và giới hạn:** tự review cùng sub-agent đọc nguồn/8 adapter-resource tests đã tìm và xử lý parity trim Unicode/focus Dialog; lượt review lại không còn blocker P1/P2 trong phạm vi đã xem. Review không thay bằng chứng browser/PG. HTTP giả chứng minh DTO/error/no replay/late response/Unicode, không thay transaction. Mất phản hồi sau POST/commit ambiguity được kiểm qua adapter/resource fake có kiểm soát và tái sử dụng bằng chứng backend DATN-40/41; chưa cắt mạng vật lý đúng thời điểm commit trong browser. Chưa ghép/retest toàn DATN-43/45, HR+Admin browser, mọi trình đọc màn hình/trình duyệt, HTTPS/Neon/deploy hoặc toàn FR hồ sơ. F4/direct edit vẫn ngoài phạm vi. Chưa commit/push/PR hoặc chuyển Jira Done.
-
-**Lệnh/kết quả cuối:** tại `web/`, `pnpm check` đạt toàn chuỗi harness/lint/format/typecheck/184 tests/build (không skip); tại gốc `node --test scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs` đạt42/42; `node scripts/check-harness.mjs` và `git diff --check` đạt. Không sửa Go nên không chạy lại Go suite; backend thực dùng nguồn main đã merge DATN-41/42. `python3 scripts/authdb/manage.py check` trước/sau xác nhận PG18/owner/system-ID và DB gốc0 bảng. Runner đã dừng, cổng5174/8080 trống và DB riêng của lượt được dọn; đã báo chat DATN-43 nhận lượt. Không cần state/secret hoặc ảnh để tái hiện contract; ảnh local chỉ dữ liệu tổng hợp, không đưa vào Git/Jira.
-
-**Điều phối tiếp nối DATN-43:** đã đối chiếu read-only adapter self `profile-requests-api.ts` (RequestSummary/RequestDetail/RequestPage) và `profile-request-input.ts` (ProfileValues/trimProfileText) trong checkout của chat `ui-figma-new`; shape DTO và Unicode White_Space tương thích adapter HR. Hai adapter giữ scope khác nhau, không thay parser self vốn buộc employee_id chính chủ bằng parser review. Khi ghép `ServerWorkspace.tsx`, giữ allowlist query `request_id` của43 (không trả về điều kiện cũ xóa mọi query `/profile`) cùng import/menu/route HR của44. Có thể hợp nhất pure types/helper sau khi cả hai nguồn được bàn giao; không lấy file43 chưa commit làm dependency ẩn của44. Không sửa nguồn43. Chat43 nhận lượt harness18080/FE5174 sau khi44 dọn, không được coi kiểm43 là bằng chứng ghép44.
-
-**Kiểm sau merge DATN-43 — 24/11/2026:** đã fetch/đối chiếu main `2be3297` (PR56), lưu bản sao thay đổi DATN-44 rồi fast-forward nền nhánh và ghép ba chiều; không có conflict. Giữ nguyên toàn bộ allowlist query `request_id` của43 trong ServerWorkspace đồng thời có route/menu HR44. `pnpm check` trên bản ghép đạt199 tests, lint/format/typecheck/build; contract42/42, harness457 nguồn và `git diff --check` đạt. Các file mới của43 đến từ main, không nằm trong diff riêng44. Backend local bản ghép đã khởi động trên PG18/owner/DB gốc0bảng đúng guard rồi dừng/dọn. Công cụ browser của chat báo không khả dụng, nên **chưa retest browser xuyên form self43→HR44 trên bản ghép**; không thay bằng build/unit hoặc gọi bằng chứng browser hai lượt trước là combined E2E. Bước còn lại khi browser khả dụng: gửi form self, giữ deep link request_id qua reload, chuyển HR approve/reject rồi quay self tải lại official/history. DATN45 thông báo vẫn chưa nối. Chưa commit/push.
-
-**Tiếp nối kiểm ghép có Quân thao tác browser — 24/11/2026:** browser automation của chat vẫn không khả dụng. Runner bản ghép đã mở lại trên PG18 test sở hữu (DB gốc0bảng). Quân xác nhận gửi form self và reload deep link; ảnh cung cấp cho thấy request#1 PENDING, chỉ địa chỉ proposed, before/current chưa cập nhật. Đối soát SQL chỉ đọc xác nhận đúng1 request, employee liên kết fixture chính chủ, chỉ patch address (bỏ metadata schema_version khi so), official address vẫn NULL và chưa có notification quyết định cho owner. Lượt truy vấn so JSON đầu chưa loại schema_version trả false; đã sửa phép đối soát và kiểm lại true, không sửa dữ liệu. Đây là bước submit/deep link được người dùng xác nhận kèm đối soát DB, chưa phải toàn luồng approve/reject/self reload. Không đưa ảnh/email/credential vào Git.
-
-**Tiếp nối approve trên bản ghép:** Quân thao tác HR và cung cấp ảnh request#1 APPROVED: current khớp proposed, terminal không còn action. SQL chỉ đọc xác nhận status APPROVED/resolved_by đúng HR fixture/resolved_at có giá trị, official khớp proposed và đúng1 notification APPROVED cho owner (0 REJECTED). Chưa nhận bước self reload/history sau quyết định hoặc nhánh reject của lượt ghép là đã kiểm.
-
-**Khép ca approve xuyên self43→HR44→self trên bản ghép — 24/11/2026:** sau khi tiến trình local cũ ngừng, đã khởi động lại đúng bản ghép trên DB tạm mới; không xem dữ liệu lượt cũ còn tồn tại. Quân thực hiện lại form self → HR chấp thuận → đăng nhập lại self/reload hồ sơ và deep link `/profile?request_id=1`, rồi xác nhận “Đã ok”. SQL chỉ đọc của lượt mới xác nhận đúng1 request, request#1 APPROVED với HR xử lý/thời điểm hợp lệ, official khớp proposed và đúng1 notification APPROVED cho owner. Ca này có xác nhận browser thủ công của Quân và đối soát PostgreSQL thật; không mô tả thành browser automation của agent. Nhánh reject/stale/terminal/guard có bằng chứng browser HR ở lượt trước; chưa chạy lại nhánh reject xuyên self trên bản ghép. Chưa kiểm UI thông báo DATN-45/HTTPS/Neon/deploy. Các ghi nhận “chưa khép ca approve ghép” phía trên là trạng thái trước lượt xác nhận này. Chưa commit/push/PR.
+Brief và kết quả các đợt đã bàn giao nằm tại [lịch sử frontend](HISTORY.md). Tra theo ticket hoặc ngày; hướng dẫn sử dụng hiện hành nằm ở các mục phía trên.
+
+<details>
+<summary>Liên kết tương thích tới các mục cũ</summary>
+
+<a id="brief-datn-70--pst-t08--kiểm-xuyên-luồng-và-demo-1012"></a>
+- [Brief DATN-70 / PST-T08 — Kiểm xuyên luồng và demo 10/12](HISTORY.md#brief-datn-70--pst-t08--kiểm-xuyên-luồng-và-demo-1012)
+<a id="brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012"></a>
+- [Brief PST — thiết lập dự án và đặc tả công việc 10/12](HISTORY.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012)
+<a id="datn-6869--ui-dự-án-và-cấu-trúc-server"></a>
+- [DATN-68/69 — UI dự án và cấu trúc server](HISTORY.md#datn-6869--ui-dự-án-và-cấu-trúc-server)
+<a id="brief-datn-61--msk-t12--bàn-giao-demo-kỹ-năng-0312"></a>
+- [Brief DATN-61 / MSK-T12 — Bàn giao demo kỹ năng 03/12](HISTORY.md#brief-datn-61--msk-t12--bàn-giao-demo-kỹ-năng-0312)
+<a id="brief-datn-60--msk-t11--thông-báo-kỹ-năng"></a>
+- [Brief DATN-60 / MSK-T11 — Thông báo kỹ năng](HISTORY.md#brief-datn-60--msk-t11--thông-báo-kỹ-năng)
+<a id="brief-datn-58--msk-t09--năng-lực-và-đề-nghị-kỹ-năng-cá-nhân"></a>
+- [Brief DATN-58 / MSK-T09 — Năng lực và đề nghị kỹ năng cá nhân](HISTORY.md#brief-datn-58--msk-t09--năng-lực-và-đề-nghị-kỹ-năng-cá-nhân)
+<a id="brief-datn-59--msk-t10--giám-đốc-xét-duyệt-kỹ-năng"></a>
+- [Brief DATN-59 / MSK-T10 — Giám đốc xét duyệt kỹ năng](HISTORY.md#brief-datn-59--msk-t10--giám-đốc-xét-duyệt-kỹ-năng)
+<a id="phần-dùng-chung-và-cách-kiểm-hai-ticket"></a>
+- [Phần dùng chung và cách kiểm hai ticket](HISTORY.md#phần-dùng-chung-và-cách-kiểm-hai-ticket)
+<a id="brief-datn-53--msk-t04--ui-danh-mục-kỹ-năng-server"></a>
+- [Brief DATN-53 / MSK-T04 — UI danh mục kỹ năng server](HISTORY.md#brief-datn-53--msk-t04--ui-danh-mục-kỹ-năng-server)
+<a id="chạy-hằng-ngày-bằng-một-lệnh"></a>
+- [Chạy hằng ngày bằng một lệnh](HISTORY.md#chạy-hằng-ngày-bằng-một-lệnh)
+<a id="chạy-lại-browser-với-postgresql-test-và-fault-có-kiểm-soát"></a>
+- [Chạy lại browser với PostgreSQL test và fault có kiểm soát](HISTORY.md#chạy-lại-browser-với-postgresql-test-và-fault-có-kiểm-soát)
+<a id="kết-quả-browser-thực-chạy--28112026"></a>
+- [Kết quả browser thực chạy — 28/11/2026](HISTORY.md#kết-quả-browser-thực-chạy--28112026)
+<a id="request-bị-hủy-khi-chuyển-màn-hoặc-tải-lại--29112026"></a>
+- [Request bị hủy khi chuyển màn hoặc tải lại — 29/11/2026](HISTORY.md#request-bị-hủy-khi-chuyển-màn-hoặc-tải-lại--29112026)
+<a id="brief-msk--kỹ-năng-thủ-công-cho-0312"></a>
+- [Brief MSK — kỹ năng thủ công cho 03/12](HISTORY.md#brief-msk--kỹ-năng-thủ-công-cho-0312)
+<a id="brief-sửa-lỗi-sau-review--27112026"></a>
+- [Brief sửa lỗi sau review — 27/11/2026](HISTORY.md#brief-sửa-lỗi-sau-review--27112026)
+<a id="đơn-giản-hóa-frontend-hồ-sơ--27112026"></a>
+- [Đơn giản hóa frontend hồ sơ — 27/11/2026](HISTORY.md#đơn-giản-hóa-frontend-hồ-sơ--27112026)
+<a id="kiểm-trước-bàn-giao-github--27112026"></a>
+- [Kiểm trước bàn giao GitHub — 27/11/2026](HISTORY.md#kiểm-trước-bàn-giao-github--27112026)
+<a id="brief-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính"></a>
+- [Brief DATN-48 / PCA-T12 — UI HR hồ sơ hành chính](HISTORY.md#brief-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính)
+<a id="nguồn-triển-khai-và-kiểm-thực"></a>
+- [Nguồn triển khai và kiểm thực](HISTORY.md#nguồn-triển-khai-và-kiểm-thực)
+<a id="datn-46--pca-t10--kiểm-xuyên-f1f3"></a>
+- [DATN-46 / PCA-T10 — kiểm xuyên F1–F3](HISTORY.md#datn-46--pca-t10--kiểm-xuyên-f1f3)
+<a id="datn-45--pca-t09--khung-thông-báo-server"></a>
+- [DATN-45 / PCA-T09 — khung thông báo server](HISTORY.md#datn-45--pca-t09--khung-thông-báo-server)
+<a id="nguồn-và-cách-chạy-lại-datn-45"></a>
+- [Nguồn và cách chạy lại DATN-45](HISTORY.md#nguồn-và-cách-chạy-lại-datn-45)
+<a id="bằng-chứng-thực-chạy-ngày25112026"></a>
+- [Bằng chứng thực chạy ngày25/11/2026](HISTORY.md#bằng-chứng-thực-chạy-ngày25112026)
+<a id="brief-datn-43--pca-t07--đang-triển-khai"></a>
+- [Brief DATN-43 / PCA-T07 — đang triển khai](HISTORY.md#brief-datn-43--pca-t07--đang-triển-khai)
+<a id="chạy-lại-browser-datn-43"></a>
+- [Chạy lại browser DATN-43](HISTORY.md#chạy-lại-browser-datn-43)
+<a id="bằng-chứng-và-giới-hạn-datn-43--24112026"></a>
+- [Bằng chứng và giới hạn DATN-43 — 24/11/2026](HISTORY.md#bằng-chứng-và-giới-hạn-datn-43--24112026)
+<a id="datn-35--oap-t13--kiểm-xuyên-luồng-và-bàn-giao-demo-đã-kiểm-chờ-bàn-giao-git"></a>
+- [DATN-35 / OAP-T13 — kiểm xuyên luồng và bàn giao demo (đã kiểm, chờ bàn giao Git)](HISTORY.md#datn-35--oap-t13--kiểm-xuyên-luồng-và-bàn-giao-demo-đã-kiểm-chờ-bàn-giao-git)
+<a id="datn-29--oap-t07--hồ-sơ-chính-chủ-và-đích-sau-login"></a>
+- [DATN-29 / OAP-T07 — Hồ sơ chính chủ và đích sau login](HISTORY.md#datn-29--oap-t07--hồ-sơ-chính-chủ-và-đích-sau-login)
+<a id="datn-27--oap-t05--ui-danh-mục-server"></a>
+- [DATN-27 / OAP-T05 — UI danh mục server](HISTORY.md#datn-27--oap-t05--ui-danh-mục-server)
+<a id="kịch-bản-f1--danh-mục-tổ-chức-server"></a>
+- [Kịch bản F1 — danh mục tổ chức server](HISTORY.md#kịch-bản-f1--danh-mục-tổ-chức-server)
+<a id="datn-21--auth-t20--kiểm-xuyên-luồng-và-runbook-đang-thực-hiện"></a>
+- [DATN-21 / AUTH-T20 — kiểm xuyên luồng và runbook (đang thực hiện)](HISTORY.md#datn-21--auth-t20--kiểm-xuyên-luồng-và-runbook-đang-thực-hiện)
+<a id="datn-20--auth-t19--đổi-mật-khẩu-lần-đầu-đã-triển-khai-chờ-bàn-giao-git"></a>
+- [DATN-20 / AUTH-T19 — đổi mật khẩu lần đầu (đã triển khai, chờ bàn giao Git)](HISTORY.md#datn-20--auth-t19--đổi-mật-khẩu-lần-đầu-đã-triển-khai-chờ-bàn-giao-git)
+<a id="swagger-cùng-backend-local--14112026"></a>
+- [Swagger cùng backend local — 14/11/2026](HISTORY.md#swagger-cùng-backend-local--14112026)
+<a id="datn-19--auth-t18--nối-fe-auth-server--hoàn-tất-phạm-vi-chờ-người-dùng-duyệt"></a>
+- [DATN-19 / AUTH-T18 — Nối FE auth server — hoàn tất phạm vi, chờ người dùng duyệt](HISTORY.md#datn-19--auth-t18--nối-fe-auth-server--hoàn-tất-phạm-vi-chờ-người-dùng-duyệt)
+<a id="sửa-các-điểm-sau-review-fe--29102026--hoàn-tất-phạm-vi"></a>
+- [Sửa các điểm sau review FE — 29/10/2026 — hoàn tất phạm vi](HISTORY.md#sửa-các-điểm-sau-review-fe--29102026--hoàn-tất-phạm-vi)
+<a id="đăng-nhập-và-phiên-mô-phỏng--29102026--đã-duyệt-lưu-commit-ecb7e6f"></a>
+- [Đăng nhập và phiên mô phỏng — 29/10/2026 — đã duyệt, lưu commit ecb7e6f](HISTORY.md#đăng-nhập-và-phiên-mô-phỏng--29102026--đã-duyệt-lưu-commit-ecb7e6f)
+<a id="review-và-bàn-giao-git-thông-báo--29102026"></a>
+- [Review và bàn giao Git thông báo — 29/10/2026](HISTORY.md#review-và-bàn-giao-git-thông-báo--29102026)
+<a id="thu-gọn-khung-thông-báo--29102026--đã-triển-khai-chờ-duyệt"></a>
+- [Thu gọn khung thông báo — 29/10/2026 — đã triển khai, chờ duyệt](HISTORY.md#thu-gọn-khung-thông-báo--29102026--đã-triển-khai-chờ-duyệt)
+<a id="thông-báo-dùng-chung--29102026--đã-triển-khai-chờ-người-dùng-duyệt"></a>
+- [Thông báo dùng chung — 29/10/2026 — đã triển khai, chờ người dùng duyệt](HISTORY.md#thông-báo-dùng-chung--29102026--đã-triển-khai-chờ-người-dùng-duyệt)
+<a id="bàn-giao-git-đợt-cộng-tác-task--29102026"></a>
+- [Bàn giao Git đợt cộng tác task — 29/10/2026](HISTORY.md#bàn-giao-git-đợt-cộng-tác-task--29102026)
+<a id="ghi-nhận-ux-chi-tiết-task--29102026--hoãn-tới-đợt-hoàn-thiện-fe"></a>
+- [Ghi nhận UX chi tiết task — 29/10/2026 — hoãn tới đợt hoàn thiện FE](HISTORY.md#ghi-nhận-ux-chi-tiết-task--29102026--hoãn-tới-đợt-hoàn-thiện-fe)
+<a id="thay-pm-hạn-task-và-trao-đổi--28102026--đã-triển-khai-chờ-kiểm-tra-ui"></a>
+- [Thay PM, hạn task và trao đổi — 28/10/2026 — đã triển khai, chờ kiểm tra UI](HISTORY.md#thay-pm-hạn-task-và-trao-đổi--28102026--đã-triển-khai-chờ-kiểm-tra-ui)
+<a id="bàn-giao-git-quản-trị-tài-khoản--28102026"></a>
+- [Bàn giao Git quản trị tài khoản — 28/10/2026](HISTORY.md#bàn-giao-git-quản-trị-tài-khoản--28102026)
+<a id="review-quản-trị-tài-khoản-và-chốt-tên-đăng-nhập--28102026--hoàn-tất-trong-phạm-vi-demo"></a>
+- [Review quản trị tài khoản và chốt tên đăng nhập — 28/10/2026 — hoàn tất trong phạm vi demo](HISTORY.md#review-quản-trị-tài-khoản-và-chốt-tên-đăng-nhập--28102026--hoàn-tất-trong-phạm-vi-demo)
+<a id="tự-cấp-mã-và-làm-rõ-quyền-tài-khoản--28102026--đã-triển-khai-chờ-duyệt-ui"></a>
+- [Tự cấp mã và làm rõ quyền tài khoản — 28/10/2026 — đã triển khai, chờ duyệt UI](HISTORY.md#tự-cấp-mã-và-làm-rõ-quyền-tài-khoản--28102026--đã-triển-khai-chờ-duyệt-ui)
+<a id="quản-trị-tài-khoản--28102026--đã-triển-khai-chờ-duyệt-ui"></a>
+- [Quản trị tài khoản — 28/10/2026 — đã triển khai, chờ duyệt UI](HISTORY.md#quản-trị-tài-khoản--28102026--đã-triển-khai-chờ-duyệt-ui)
+<a id="bàn-giao-git-đợt-cv--28102026"></a>
+- [Bàn giao Git đợt CV — 28/10/2026](HISTORY.md#bàn-giao-git-đợt-cv--28102026)
+<a id="review-cv-cá-nhânhr--28102026--hoàn-tất-trong-phạm-vi-mvp"></a>
+- [Review CV cá nhân/HR — 28/10/2026 — hoàn tất trong phạm vi MVP](HISTORY.md#review-cv-cá-nhânhr--28102026--hoàn-tất-trong-phạm-vi-mvp)
+<a id="cv-cá-nhân-và-cv-nhân-sự--28102026--đã-triển-khai-chờ-duyệt-ui"></a>
+- [CV cá nhân và CV nhân sự — 28/10/2026 — đã triển khai, chờ duyệt UI](HISTORY.md#cv-cá-nhân-và-cv-nhân-sự--28102026--đã-triển-khai-chờ-duyệt-ui)
+<a id="bàn-giao-git-luồng-kỹ-năng--28102026"></a>
+- [Bàn giao Git luồng kỹ năng — 28/10/2026](HISTORY.md#bàn-giao-git-luồng-kỹ-năng--28102026)
+<a id="review-đồng-bộ-luồng-kỹ-năng--27102026--hoàn-tất-rà-soát-phạm-vi"></a>
+- [Review đồng bộ luồng kỹ năng — 27/10/2026 — hoàn tất rà soát phạm vi](HISTORY.md#review-đồng-bộ-luồng-kỹ-năng--27102026--hoàn-tất-rà-soát-phạm-vi)
+<a id="hoàn-thiện-căn-cứ-xét-duyệt-kỹ-năng--27102026--đã-kiểm-tra-chờ-duyệt-ui"></a>
+- [Hoàn thiện căn cứ xét duyệt kỹ năng — 27/10/2026 — đã kiểm tra, chờ duyệt UI](HISTORY.md#hoàn-thiện-căn-cứ-xét-duyệt-kỹ-năng--27102026--đã-kiểm-tra-chờ-duyệt-ui)
+<a id="kỹ-năng-cá-nhân-và-xét-duyệt-thủ-công--27102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Kỹ năng cá nhân và xét duyệt thủ công — 27/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#kỹ-năng-cá-nhân-và-xét-duyệt-thủ-công--27102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="cân-bố-cục-danh-mục-kỹ-năng--27102026--đã-duyệt-ui"></a>
+- [Cân bố cục danh mục kỹ năng — 27/10/2026 — đã duyệt UI](HISTORY.md#cân-bố-cục-danh-mục-kỹ-năng--27102026--đã-duyệt-ui)
+<a id="danh-mục-kỹ-năng--27102026--đã-duyệt-ui-bàn-giao-git"></a>
+- [Danh mục kỹ năng — 27/10/2026 — đã duyệt UI, bàn giao Git](HISTORY.md#danh-mục-kỹ-năng--27102026--đã-duyệt-ui-bàn-giao-git)
+<a id="vô-hiệu-hóa-hồ-sơ-hr--27102026--đã-duyệt-ui-bàn-giao-git"></a>
+- [Vô hiệu hóa hồ sơ HR — 27/10/2026 — đã duyệt UI, bàn giao Git](HISTORY.md#vô-hiệu-hóa-hồ-sơ-hr--27102026--đã-duyệt-ui-bàn-giao-git)
+<a id="rà-đồng-bộ-nghiệp-vụ-và-harness-sau-chốt-cấp-bậc--26102026--hoàn-tất"></a>
+- [Rà đồng bộ nghiệp vụ và harness sau chốt cấp bậc — 26/10/2026 — hoàn tất](HISTORY.md#rà-đồng-bộ-nghiệp-vụ-và-harness-sau-chốt-cấp-bậc--26102026--hoàn-tất)
+<a id="cấp-bậc-theo-danh-mục-công-ty--26102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Cấp bậc theo danh mục công ty — 26/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#cấp-bậc-theo-danh-mục-công-ty--26102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="hồ-sơ-nhân-sự-hr--26102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Hồ sơ nhân sự HR — 26/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#hồ-sơ-nhân-sự-hr--26102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="phòng-ban-và-vị-trí-công-việc--26102026--hoàn-tất-phạm-vi-ui-được-người-dùng-duyệt"></a>
+- [Phòng ban và vị trí công việc — 26/10/2026 — hoàn tất phạm vi, UI được người dùng duyệt](HISTORY.md#phòng-ban-và-vị-trí-công-việc--26102026--hoàn-tất-phạm-vi-ui-được-người-dùng-duyệt)
+<a id="đóng-gói-hồ-sơ-cá-nhân-và-hr-duyệt-cập-nhật--26102026"></a>
+- [Đóng gói hồ sơ cá nhân và HR duyệt cập nhật — 26/10/2026](HISTORY.md#đóng-gói-hồ-sơ-cá-nhân-và-hr-duyệt-cập-nhật--26102026)
+<a id="làm-gọn-hồ-sơ-cá-nhân--26102026--hoàn-tất-chờ-duyệt-ui"></a>
+- [Làm gọn hồ sơ cá nhân — 26/10/2026 — hoàn tất, chờ duyệt UI](HISTORY.md#làm-gọn-hồ-sơ-cá-nhân--26102026--hoàn-tất-chờ-duyệt-ui)
+<a id="hồ-sơ-cá-nhân-và-hr-duyệt-cập-nhật--26102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Hồ sơ cá nhân và HR duyệt cập nhật — 26/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#hồ-sơ-cá-nhân-và-hr-duyệt-cập-nhật--26102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="đổi-người-trước-khi-bắt-đầu--25102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Đổi người trước khi bắt đầu — 25/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#đổi-người-trước-khi-bắt-đầu--25102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="đóng-gói-vòng-đời-dự-án--25102026"></a>
+- [Đóng gói vòng đời dự án — 25/10/2026](HISTORY.md#đóng-gói-vòng-đời-dự-án--25102026)
+<a id="bố-cục-quản-lý-dự-án--25102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Bố cục quản lý dự án — 25/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#bố-cục-quản-lý-dự-án--25102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="vòng-đời-dự-án--25102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Vòng đời dự án — 25/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#vòng-đời-dự-án--25102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="đóng-gói-frontend-sau-bốn-đợt-refactor--25102026--hoàn-tất-kiểm-tra-snapshot"></a>
+- [Đóng gói frontend sau bốn đợt refactor — 25/10/2026 — hoàn tất kiểm tra snapshot](HISTORY.md#đóng-gói-frontend-sau-bốn-đợt-refactor--25102026--hoàn-tất-kiểm-tra-snapshot)
+<a id="đợt-4--component-workspace-theo-trách-nhiệm--25102026--hoàn-tất-phạm-vi"></a>
+- [Đợt 4 — component workspace theo trách nhiệm — 25/10/2026 — hoàn tất phạm vi](HISTORY.md#đợt-4--component-workspace-theo-trách-nhiệm--25102026--hoàn-tất-phạm-vi)
+<a id="đợt-3--app-shell-và-state-demo--2425102026--hoàn-tất-phạm-vi"></a>
+- [Đợt 3 — App, shell và state demo — 24–25/10/2026 — hoàn tất phạm vi](HISTORY.md#đợt-3--app-shell-và-state-demo--2425102026--hoàn-tất-phạm-vi)
+<a id="đợt-2--ranh-giới-module-fe--24102026--hoàn-tất-phạm-vi"></a>
+- [Đợt 2 — ranh giới module FE — 24/10/2026 — hoàn tất phạm vi](HISTORY.md#đợt-2--ranh-giới-module-fe--24102026--hoàn-tất-phạm-vi)
+<a id="đợt-1--convention-và-cổng-chất-lượng-fe--24102026--hoàn-tất-phạm-vi"></a>
+- [Đợt 1 — convention và cổng chất lượng FE — 24/10/2026 — hoàn tất phạm vi](HISTORY.md#đợt-1--convention-và-cổng-chất-lượng-fe--24102026--hoàn-tất-phạm-vi)
+<a id="sửa-truy-cập-đóng-góp-lịch-sử-sau-review--24102026--hoàn-tất-phạm-vi-chờ-duyệt"></a>
+- [Sửa truy cập đóng góp lịch sử sau review — 24/10/2026 — hoàn tất phạm vi, chờ duyệt](HISTORY.md#sửa-truy-cập-đóng-góp-lịch-sử-sau-review--24102026--hoàn-tất-phạm-vi-chờ-duyệt)
+<a id="hiệu-chỉnh-nhật-ký-bị-khóa--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Hiệu chỉnh nhật ký bị khóa — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#hiệu-chỉnh-nhật-ký-bị-khóa--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="tra-cứu-nhân-sự-độc-lập--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Tra cứu nhân sự độc lập — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#tra-cứu-nhân-sự-độc-lập--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="đồng-bộ-typography-các-phần-còn-lại--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Đồng bộ typography các phần còn lại — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#đồng-bộ-typography-các-phần-còn-lại--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="đóng-gói-typography--24102026"></a>
+- [Đóng gói typography — 24/10/2026](HISTORY.md#đóng-gói-typography--24102026)
+<a id="phân-cấp-chữ-màn-phân-công--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Phân cấp chữ màn phân công — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#phân-cấp-chữ-màn-phân-công--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="phân-cấp-chữ-hai-workspace--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Phân cấp chữ hai workspace — 24/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#phân-cấp-chữ-hai-workspace--24102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="đóng-gói-git-cho-bản-demo--22102026"></a>
+- [Đóng gói Git cho bản demo — 22/10/2026](HISTORY.md#đóng-gói-git-cho-bản-demo--22102026)
+<a id="danh-tính-trình-diễn--22102026--hoàn-tất"></a>
+- [Danh tính trình diễn — 22/10/2026 — hoàn tất](HISTORY.md#danh-tính-trình-diễn--22102026--hoàn-tất)
+<a id="hoàn-thiện-ux-phân-công--22102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Hoàn thiện UX phân công — 22/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#hoàn-thiện-ux-phân-công--22102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="nghiệm-thu-và-kanban-dự-án--2122102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Nghiệm thu và Kanban dự án — 21–22/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#nghiệm-thu-và-kanban-dự-án--2122102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="bắt-đầu-trước-khi-ghi-nhật-ký--21102026--hoàn-tất-phạm-vi-chờ-duyệt"></a>
+- [Bắt đầu trước khi ghi nhật ký — 21/10/2026 — hoàn tất phạm vi, chờ duyệt](HISTORY.md#bắt-đầu-trước-khi-ghi-nhật-ký--21102026--hoàn-tất-phạm-vi-chờ-duyệt)
+<a id="nhật-ký-và-nộp-kết-quả-cá-nhân--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Nhật ký và nộp kết quả cá nhân — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#nhật-ký-và-nộp-kết-quả-cá-nhân--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="bố-cục-nền-workspace-và-chi-tiết-task--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Bố cục nền workspace và chi tiết task — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#bố-cục-nền-workspace-và-chi-tiết-task--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="gộp-cột-đang-xử-lý-trên-kanban--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Gộp cột Đang xử lý trên Kanban — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#gộp-cột-đang-xử-lý-trên-kanban--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="kanban-công-việc-cá-nhân--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Kanban công việc cá nhân — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#kanban-công-việc-cá-nhân--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="công-việc-của-tôi-và-thực-hiện-công-việc--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Công việc của tôi và thực hiện công việc — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#công-việc-của-tôi-và-thực-hiện-công-việc--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="sửa-điều-hướng-bản-nháp-và-tạo-nhóm-trước-task--21102026--hoàn-tất"></a>
+- [Sửa điều hướng bản nháp và tạo nhóm trước task — 21/10/2026 — hoàn tất](HISTORY.md#sửa-điều-hướng-bản-nháp-và-tạo-nhóm-trước-task--21102026--hoàn-tất)
+<a id="khởi-tạo-dự-án-và-thiết-lập-trách-nhiệm--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui"></a>
+- [Khởi tạo dự án và thiết lập trách nhiệm — 21/10/2026 — hoàn tất phạm vi, chờ duyệt UI](HISTORY.md#khởi-tạo-dự-án-và-thiết-lập-trách-nhiệm--21102026--hoàn-tất-phạm-vi-chờ-duyệt-ui)
+<a id="cấu-trúc-nhóm-và-công-việc--21102026--hoàn-tất-phạm-vi-ui-được-người-dùng-duyệt"></a>
+- [Cấu trúc nhóm và công việc — 21/10/2026 — hoàn tất phạm vi, UI được người dùng duyệt](HISTORY.md#cấu-trúc-nhóm-và-công-việc--21102026--hoàn-tất-phạm-vi-ui-được-người-dùng-duyệt)
+<a id="pilot-thiết-kế--hoàn-tất-phạm-vi-visual-được-duyệt"></a>
+- [Pilot thiết kế — hoàn tất phạm vi, visual được duyệt](HISTORY.md#pilot-thiết-kế--hoàn-tất-phạm-vi-visual-được-duyệt)
+<a id="harness-tối-thiểu--20102026"></a>
+- [Harness tối thiểu — 20/10/2026](HISTORY.md#harness-tối-thiểu--20102026)
+<a id="khép-review-harness--20102026"></a>
+- [Khép review harness — 20/10/2026](HISTORY.md#khép-review-harness--20102026)
+<a id="luồng-đổi-mật-khẩu-fe--datn-20--auth-t19"></a>
+- [Luồng đổi mật khẩu FE — DATN-20 / AUTH-T19](HISTORY.md#luồng-đổi-mật-khẩu-fe--datn-20--auth-t19)
+<a id="datn-34--oap-t12--ui-admin-cấp-và-tra-cứu-tài-khoản"></a>
+- [DATN-34 / OAP-T12 — UI Admin cấp và tra cứu tài khoản](HISTORY.md#datn-34--oap-t12--ui-admin-cấp-và-tra-cứu-tài-khoản)
+<a id="cách-chạy-và-demo-f2"></a>
+- [Cách chạy và demo F2](HISTORY.md#cách-chạy-và-demo-f2)
+<a id="bằng-chứng-thực-chạy--18112026"></a>
+- [Bằng chứng thực chạy — 18/11/2026](HISTORY.md#bằng-chứng-thực-chạy--18112026)
+<a id="datn-44--pca-t08--hàng-chờ-và-quyết-định-hồ-sơ-hr"></a>
+- [DATN-44 — PCA-T08 — hàng chờ và quyết định hồ sơ HR](HISTORY.md#datn-44--pca-t08--hàng-chờ-và-quyết-định-hồ-sơ-hr)
+
+</details>

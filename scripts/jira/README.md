@@ -12,6 +12,8 @@ Nguồn nội dung: [bộ ticket đã review](../../docs/proposals/backend-auth-
 
 Đích hiện hành là `https://datn-mingquanjp.atlassian.net`, project `DATN`, board `1`. Người dùng đã đối chiếu 21 work item trên site mới. Để xác nhận kết nối hoặc đọc metadata, chạy `--mode diagnose` ở mục 2. Các lệnh `plan`, `apply` và `check` phục vụ đối soát đợt import ban đầu. Giữ journal site cũ làm lịch sử và dừng nếu cần thao tác import lại trên project đã chuyển. Dùng Python **3.9+** và thư viện chuẩn.
 
+Các bộ đã nhập gắn với snapshot nguồn, không phải bản tài liệu đang cập nhật hằng ngày. Rút gọn README/proposal hoặc đổi liên kết có thể làm fingerprint khác journal dù nghiệp vụ không đổi. Đối soát từ đúng snapshot theo hướng dẫn từng đợt; nếu chưa xác định được snapshot thì dừng để tra nguồn nhập. Không sửa fingerprint, xóa journal hoặc chạy lại `apply` để đồng bộ tài liệu hay tiến độ.
+
 ## 1. Kiểm tra offline trước
 
 Từ thư mục gốc repo:

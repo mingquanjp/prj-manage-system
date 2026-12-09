@@ -1,6 +1,8 @@
 # Proposal — Danh mục tổ chức, cấp tài khoản và hồ sơ cá nhân
 
-Ngày lập: **14/11/2026**. Cập nhật: **15/11/2026**. Trạng thái: **đã duyệt phạm vi và các lựa chọn OAP-A01–A08; chuẩn bị contract API và kế hoạch SQL**. Gmail API + OAuth 2.0 đã được chọn, cấp lại/gửi lại mật khẩu tạm được hoãn. Đã soạn OpenAPI và SQL plan để review; chưa có Jira key mới, code hoặc migration cho ba feature này. Phê duyệt proposal không thay review contract/SQL cụ thể, cấu hình Google hoặc quyền thực thi DB/gửi thư thật.
+> **Vai trò tài liệu:** thiết kế OAP, gồm snapshot chuẩn bị ngày 14–15/11/2026 và các mục bàn giao tiếp nối. Kết quả UI/DB/mail, FR coverage và giới hạn xem [bàn giao DATN-35](../api/auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail); không lấy trạng thái chuẩn bị ban đầu làm hiện trạng ứng dụng.
+
+Ngày lập: **14/11/2026**. Cập nhật: **15/11/2026**. Trạng thái tại mốc thiết kế: **đã duyệt phạm vi và các lựa chọn OAP-A01–A08; chuẩn bị contract API và kế hoạch SQL**. Gmail API + OAuth 2.0 đã được chọn, cấp lại/gửi lại mật khẩu tạm được hoãn. Đã soạn OpenAPI và SQL plan để review; chưa có Jira key mới, code hoặc migration cho ba feature này. Phê duyệt proposal không thay review contract/SQL cụ thể, cấu hình Google hoặc quyền thực thi DB/gửi thư thật.
 
 **Luồng demo:** HR chuẩn bị danh mục → Admin tạo tài khoản kèm hồ sơ → nhân viên nhận mật khẩu tạm → đăng nhập/đổi mật khẩu → xem hồ sơ từ DB. Tận dụng năm API auth đã có, không viết lại chúng.
 
@@ -336,7 +338,7 @@ Quân đã chọn agent hỗ trợ triển khai và bản thân đọc hiểu ph
 
 ## 10. Trạng thái đợt soạn proposal
 
-**Tiếp nối hiện hành19/11/2026:** các đoạn bên dưới giữ lịch sử thiết kế15/11, không mô tả runtime hiện tại. M1/M2,12 API danh mục, API self và3 API tài khoản đã có cùng UI server; DATN-35/OAP-T13 đã kiểm luồng tạo trên UI → Gmail thật → người dùng tự đổi/login mới → hồ sơ/reload/logout/Back, xử lý lỗi FE focus phát hiện khi kiểm. [Runbook OAP](../api/auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail) và [ma trận DB](../../scripts/authdb/README.md#datn-35--ma-trận-bàn-giao-postgresql-oap) giữ kết quả/giới hạn; chưa kiểm không gắn pass. Bộ ticket đã nhập Jira; Done sau merge/bàn giao theo workflow, không từ trạng thái proposal. Không áp Neon/deploy hoặc chốt công thức phân công.
+**Tiếp nối hiện hành19/11/2026:** các đoạn bên dưới giữ lịch sử thiết kế15/11, không mô tả runtime hiện tại. M1/M2,12 API danh mục, API self và3 API tài khoản đã có cùng UI server; DATN-35/OAP-T13 đã kiểm luồng tạo trên UI → Gmail thật → người dùng tự đổi/login mới → hồ sơ/reload/logout/Back, xử lý lỗi FE focus phát hiện khi kiểm. [Runbook OAP](../api/auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail) và [ma trận DB](../../scripts/authdb/evidence/oap.md#datn-35--ma-trận-bàn-giao-postgresql-oap) giữ kết quả/giới hạn; chưa kiểm không gắn pass. Bộ ticket đã nhập Jira; Done sau merge/bàn giao theo workflow, không từ trạng thái proposal. Không áp Neon/deploy hoặc chốt công thức phân công.
 
 Đã đối chiếu nguồn/code hiện có; chưa chạy test nghiệp vụ, browser/DB/mail, không dùng bảng test dự kiến làm pass. Đã soạn OpenAPI và SQL plan dự thảo; chưa có file migration mới hoặc Jira key. Mục 4/6.5 đã duyệt hướng triển khai ngày 15/11; contract/SQL plan đã review và bộ ticket đã soạn để duyệt trước nhập Jira. Mapping legacy cụ thể và brief cấu hình OAuth là đầu ra của task tương ứng trước thực thi. SQL bỏ username/phụ thuộc/rollback và các chi tiết chưa có phương án vẫn cần review trước code; không tự áp DB hoặc gửi thư. Công thức gợi ý nằm ngoài đợt này và vẫn chờ thảo luận riêng.
 

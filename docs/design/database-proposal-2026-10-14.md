@@ -1,5 +1,7 @@
 # Thiết kế database hợp nhất — bản đề xuất trình bày
 
+> Tài liệu thiết kế/quyết định có mốc lịch sử; không phải inventory schema đang chạy. Nguồn dùng tiếp và bằng chứng theo feature xem [bản đồ tài liệu](../README.md).
+
 **Chốt tiếp nối 06/11/2026:** thêm `users.must_change_password BOOLEAN NOT NULL DEFAULT false`, bắt buộc đổi mật khẩu tạm trước nghiệp vụ. Bản hiện tại không hết hạn mật khẩu tạm, không thêm cột hạn; hạn phiên vẫn riêng. Tài khoản cũ giữ nguyên. Cột/ý nghĩa tại dictionary 5B và DBML; contract API còn cần hoàn thiện, chưa đồng nghĩa đã cập nhật Neon.
 
 **Tiếp nối 27/10/2026:** đề nghị kỹ năng nhân viên chỉ tạo ADD/UPDATE; REMOVE giữ tương thích thiết kế/lịch sử, không thêm quyền gỡ. Không đổi bảng/cột/ràng buộc. Xem [chốt hiện hành](database-review-decisions-2026-10-14.md) và [workflow kỹ năng](../../.claude/docs/skill_approval_workflow.md); không suy việc giữ giá trị operation thành quyền tạo đề nghị gỡ.
@@ -158,4 +160,4 @@ Không khẳng định toàn schema “3NF tuyệt đối”: projection và sna
 
 Hủy khi review được diễn giải bằng trạng thái task/project hiện có, giữ submission chưa có kết luận; không giả không đạt hoặc tự đổi Q/T. ADD không bị buộc có history; truy vết result_log_id. Bộ kết thúc assignment và đối chiếu snapshot/before_values đọc dictionary 5A/5B.
 
-Kiểm tra đợt đồng bộ được ghi tại [review 15/10](../reviews/database-sync-review-2026-10-15.md). Đây là thiết kế tài liệu, không chứng minh DDL, migration, race test hoặc engine đã chạy. Không chạy DROP/ALTER DB thật.
+Kiểm tra đợt đồng bộ được ghi tại review 15/10 (`database-sync-review-2026-10-15.md`, nguồn lịch sử không có trong bộ Git). Đây là thiết kế tài liệu, không chứng minh DDL, migration, race test hoặc engine đã chạy. Không chạy DROP/ALTER DB thật.

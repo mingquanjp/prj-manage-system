@@ -1,6 +1,8 @@
 # Proposal — Đề nghị cập nhật hồ sơ và HR xét duyệt
 
-Ngày lập: **21/11/2026**. Trạng thái: **đã được người dùng đồng ý sau review21/11; đang bàn giao contract/SQL/ticket**. PCA-A01–A09 và cách áp dụng quyền HR ở mục4 là phương án triển khai đã chốt cho đợt này, không phải chức năng đã chạy. Chưa có mã Jira cho đợt này; không dùng lại DATN-35.
+> **Vai trò tài liệu:** thiết kế PCA và lịch sử bàn giao theo từng ticket. Trạng thái chuẩn bị ngày 21–22/11 không mô tả toàn bộ phần đã triển khai sau đó. Xem [bàn giao F1–F3 DATN-46](../api/auth-runbook.md#8-datn-46--pca-t10--demo-hồ-sơ-ngày26112026) và [F4 DATN-48](../api/auth-runbook.md#9-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính) để tra kết quả, nguồn bằng chứng và giới hạn.
+
+Ngày lập: **21/11/2026**. Trạng thái tại mốc thiết kế: **đã được người dùng đồng ý sau review21/11; đang bàn giao contract/SQL/ticket**. PCA-A01–A09 và cách áp dụng quyền HR ở mục4 là phương án triển khai đã chốt cho đợt này, không phải chức năng đã chạy. Chưa có mã Jira cho đợt này; không dùng lại DATN-35.
 
 **Luồng báo cáo 26/11:** nhân viên xem hồ sơ → gửi đề nghị → HR so sánh và duyệt/từ chối → nhân viên xem kết quả, thông báo và hồ sơ chính thức sau reload.
 
@@ -74,7 +76,7 @@ Request lưu patch JSONB có schema_version, cùng tập khóa before/proposed, 
 
 ### 6.2. API và projection
 
-[OpenAPI PCA](../api/profile-change-approval.openapi.json) là nguồn HTTP canonical cho10 thao tác; bảng dưới chỉ kiểm kê quyền/phạm vi, schema/query/lỗi chi tiết đọc spec. DATN-41 đã wire/test năm API đề nghị hồ sơ và publish đúng phần đó trên Swagger dev; DATN-42 bổ sung hai API thông báo. DATN-47 nối ba API F4, nguồn/lệnh/bằng chứng/giới hạn tại [bàn giao PostgreSQL](../../scripts/authdb/README.md#datn-47--pca-t11--api-hr-sửa-trực-tiếp-hồ-sơ); UI thuộc DATN-48. Không chép contract vào từng ticket; task HTTP chỉ publish operation đã wire/test.
+[OpenAPI PCA](../api/profile-change-approval.openapi.json) là nguồn HTTP canonical cho10 thao tác; bảng dưới chỉ kiểm kê quyền/phạm vi, schema/query/lỗi chi tiết đọc spec. DATN-41 đã wire/test năm API đề nghị hồ sơ và publish đúng phần đó trên Swagger dev; DATN-42 bổ sung hai API thông báo. DATN-47 nối ba API F4, nguồn/lệnh/bằng chứng/giới hạn tại [bàn giao PostgreSQL](../../scripts/authdb/evidence/pca.md#datn-47--pca-t11--api-hr-sửa-trực-tiếp-hồ-sơ); UI thuộc DATN-48. Không chép contract vào từng ticket; task HTTP chỉ publish operation đã wire/test.
 
 | Method/path | Quyền | Kết quả |
 |---|---|---|
@@ -259,7 +261,7 @@ PCA-11/12 là phần tiếp nối có thể xếp sau buổi báo cáo; không c
 
 ## 10. Trạng thái và phần bàn giao tiếp
 
-**Hiện hành — bàn giao DATN-37 ngày22/11/2026:** thiết kế PCA-A01–A09 đã chốt, contract/SQL/brief và tickets có sẵn để triển khai. Người dùng đã chạy importer và gửi kết quả CHECK đủ13 issue/17 Blocks, mapping tại mục10.1. Chưa có endpoint/migration hoặc bằng chứng runtime PCA. Nguồn local chưa commit/push; task này chỉ hoàn thiện bàn giao, không chạy DB hoặc thay Jira.
+**Snapshot bàn giao DATN-37 ngày22/11/2026:** thiết kế PCA-A01–A09 đã chốt, contract/SQL/brief và tickets có sẵn để triển khai. Người dùng đã chạy importer và gửi kết quả CHECK đủ13 issue/17 Blocks, mapping tại mục10.1. Chưa có endpoint/migration hoặc bằng chứng runtime PCA. Nguồn local chưa commit/push; task này chỉ hoàn thiện bàn giao, không chạy DB hoặc thay Jira.
 
 **Lịch sử chuẩn bị 21/11:** đợt đầu chỉ soạn thiết kế/SQL test plan và nối mục lục/kế hoạch; tại thời điểm đó chưa thêm endpoint, migration, dependency, DB/browser test hoặc Jira. Đã bổ sung OpenAPI canonical, SQL cụ thể tại SQL plan mục9 và bộ ticket12 Task; chưa có bằng chứng runtime mới. SQL là thiết kế trong tài liệu, chưa tạo/chạy migration.
 
@@ -335,13 +337,13 @@ Kết quả22/11:42/42 tests contract/harness đạt, không skip; harness đạ
 
 ### 10.2. Bàn giao schema DATN-38 — 22/11/2026
 
-Đã thêm migration000006 tiến từ M2, preflight trước dirty và guard DDL dưới khóa, fixture head cùng kiểm PCA-DB01–03 trên PostgreSQL18 test sở hữu. Nguồn/lệnh/kết quả thực chạy, review và giới hạn tại [runbook PCA](../../scripts/authdb/README.md#datn-38--pca-t02--schema-đề-nghị-hồ-sơ-và-thông-báo). Không sửa migrations000001–000005; không áp Neon hoặc chuyển notification legacy có dữ liệu.
+Đã thêm migration000006 tiến từ M2, preflight trước dirty và guard DDL dưới khóa, fixture head cùng kiểm PCA-DB01–03 trên PostgreSQL18 test sở hữu. Nguồn/lệnh/kết quả thực chạy, review và giới hạn tại [runbook PCA](../../scripts/authdb/evidence/pca.md#datn-38--pca-t02--schema-đề-nghị-hồ-sơ-và-thông-báo). Không sửa migrations000001–000005; không áp Neon hoặc chuyển notification legacy có dữ liệu.
 
 Đầu ra cho DATN-39/42/47 là schema/fixture/guard; chưa có use case/HTTP/UI PCA và chưa publish Swagger. Các quy tắc application tại SQL plan vẫn do ticket consumer tiếp nhận, không nhận PCA-DB04–12 pass. Nhánh `feature/DATN-38-profile-schema`; chưa commit/push/PR hoặc tự chuyển Jira Done trong lượt triển khai này.
 
 ### 10.3. Bàn giao use case DATN-39 — 22/11/2026
 
-Đã triển khai service/port và PostgreSQL adapter submit/list/detail trên schema000006; idempotency24h, request/notification/result cùng transaction, quyền self/HR và projection theo mục6.2–6.3. Lệnh/bằng chứng PCA-DB04/05/09 phần submit/read, snapshot và fault cùng giới hạn tại [runbook DATN-39](../../scripts/authdb/README.md#datn-39--pca-t03--gửi-và-đọc-đề-nghị-hồ-sơ).
+Đã triển khai service/port và PostgreSQL adapter submit/list/detail trên schema000006; idempotency24h, request/notification/result cùng transaction, quyền self/HR và projection theo mục6.2–6.3. Lệnh/bằng chứng PCA-DB04/05/09 phần submit/read, snapshot và fault cùng giới hạn tại [runbook DATN-39](../../scripts/authdb/evidence/pca.md#datn-39--pca-t03--gửi-và-đọc-đề-nghị-hồ-sơ).
 
 Tự review và sub-agent review nguồn/unit đã hoàn tất; kiểm PG thật do agent chính chạy tuần tự qua runner. Đầu ra cho DATN-40/41 là ports/use cases/projections, chưa approve/reject, HTTP/UI hoặc publish Swagger; terminal/role mutation trong fixture không thay bằng chứng API tương ứng. Nhánh `feature/DATN-39-profile-request-use-cases`, chưa commit/push/PR/merge/Jira Done trong lượt triển khai này.
 
@@ -349,32 +351,32 @@ Tự review và sub-agent review nguồn/unit đã hoàn tất; kiểm PG thật
 
 Đã bổ sung service/port và PostgreSQL transaction approve/reject trên schema000006 theo giao thức khóa mục5 SQL plan, giữ PCA-A09 và quyền HR xử lý chính mình. Approve so before theo từng trường; reject không sửa official; kết luận và thông báo owner cùng transaction. Request terminal không được xử lý lại qua ports; commit chưa rõ không tự retry hoặc trả success.
 
-Nguồn/lệnh/kết quả và giới hạn tại [runbook DATN-40](../../scripts/authdb/README.md#datn-40--pca-t04--hr-duyệt-và-từ-chối-đề-nghị-hồ-sơ). Đầu ra cho DATN-41 là decision ports/outcomes và fixtures/races; HTTP/session/CSRF/body/DTO/Swagger vẫn thuộc consumer. Không migration/dependency mới, email, UI hoặc F4; chưa commit/push/PR/merge hoặc chuyển Jira Done trong lượt triển khai này.
+Nguồn/lệnh/kết quả và giới hạn tại [runbook DATN-40](../../scripts/authdb/evidence/pca.md#datn-40--pca-t04--hr-duyệt-và-từ-chối-đề-nghị-hồ-sơ). Đầu ra cho DATN-41 là decision ports/outcomes và fixtures/races; HTTP/session/CSRF/body/DTO/Swagger vẫn thuộc consumer. Không migration/dependency mới, email, UI hoặc F4; chưa commit/push/PR/merge hoặc chuyển Jira Done trong lượt triển khai này.
 
 ### 10.5. Bàn giao HTTP DATN-41 — 23/11/2026
 
 Đã nối năm operation đề nghị hồ sơ ở mục6.2 qua handler/DTO allowlist, auth phiên thường, Origin/CSRF và service/PostgreSQL từ DATN-39/40. JSON PCA strict64KiB thực đọc, phát hiện duplicate/unknown keys và Unicode lỗi; không đổi giới hạn8KiB auth/OAP. Quyền cuối được recheck trong adapter; không Admin bypass, không auto retry mutation hoặc báo success khi commit chưa rõ.
 
-Swagger dev lọc năm operation từ canonical, giữ năm auth/16 OAP; không publish notification/F4. Kiểm Go/HTTP+PG, route inventory, contract/Swagger và tự review/sub-agent review đã thực hiện; nguồn/lệnh/kết quả/giới hạn tại [runbook DATN-41](../../scripts/authdb/README.md#datn-41--pca-t05--năm-api-đề-nghị-hồ-sơ). Đầu ra cho DATN-43/44 là API input/DTO/lỗi; chưa nối UI hoặc kiểm browser PCA, chưa áp Neon/deploy. Chưa commit/push/PR/merge hoặc chuyển Jira Done trong lượt này.
+Swagger dev lọc năm operation từ canonical, giữ năm auth/16 OAP; không publish notification/F4. Kiểm Go/HTTP+PG, route inventory, contract/Swagger và tự review/sub-agent review đã thực hiện; nguồn/lệnh/kết quả/giới hạn tại [runbook DATN-41](../../scripts/authdb/evidence/pca.md#datn-41--pca-t05--năm-api-đề-nghị-hồ-sơ). Đầu ra cho DATN-43/44 là API input/DTO/lỗi; chưa nối UI hoặc kiểm browser PCA, chưa áp Neon/deploy. Chưa commit/push/PR/merge hoặc chuyển Jira Done trong lượt này.
 
 ### 10.6. Bàn giao thông báo DATN-42 — 23/11/2026
 
 Đã bổ sung service/port, PostgreSQL adapter và hai API thông báo own theo mục6.2/6.5 và SQL plan9.3. List giữ actor/count/unread/items cùng snapshot; mark-read kiểm lại actor dưới khóa, giữ read_at đầu, không phụ thuộc quyền mở resource. Composition root lắp dependency; nhóm Swagger dev `/docs/notifications.openapi.json` chọn đúng hai operation từ canonical. Bản đầu23/11 triển khai độc lập DATN-41; bàn giao24/11 đã cập nhật từ main có DATN-41, giữ đủ hai nhóm API và kiểm lại HTTP/PG.
 
-Nguồn/lệnh/kết quả/giới hạn xem [runbook DATN-42](../../scripts/authdb/README.md#datn-42--pca-t06--thông-báo-chính-chủ). Đầu ra cho DATN-45 là DTO/list/read và lỗi; chưa khung thông báo UI, polling, mail/push hoặc sự kiện ngoài hồ sơ. Không schema/dependency mới, Neon hoặc quyền đọc tài nguyên từ link cũ; chưa commit/push/PR hoặc tự chuyển Jira Done trong lượt triển khai.
+Nguồn/lệnh/kết quả/giới hạn xem [runbook DATN-42](../../scripts/authdb/evidence/pca.md#datn-42--pca-t06--thông-báo-chính-chủ). Đầu ra cho DATN-45 là DTO/list/read và lỗi; chưa khung thông báo UI, polling, mail/push hoặc sự kiện ngoài hồ sơ. Không schema/dependency mới, Neon hoặc quyền đọc tài nguyên từ link cũ; chưa commit/push/PR hoặc tự chuyển Jira Done trong lượt triển khai.
 
 ### 10.7. Bàn giao UI HR — DATN-44 / PCA-T08, ngày24/11/2026
 
-Đã nối hàng chờ `/personnel/profile-requests` và chi tiết `/{id}` với API DATN-41; HR menu từ principal server, giữ đích login/cổng limited theo6.5. Có list/filter/page, đối chiếu before/proposed/current, approve/reject qua CSRF, terminal và xử lý stale/target inactive/quyền/kết quả chưa rõ; không mở direct edit hoặc demo. Mapping/file/lệnh/kết quả browser+PG thực và giới hạn tại [sổ frontend](../../web/README.md#datn-44--pca-t08--hàng-chờ-và-quyết-định-hồ-sơ-hr).
+Đã nối hàng chờ `/personnel/profile-requests` và chi tiết `/{id}` với API DATN-41; HR menu từ principal server, giữ đích login/cổng limited theo6.5. Có list/filter/page, đối chiếu before/proposed/current, approve/reject qua CSRF, terminal và xử lý stale/target inactive/quyền/kết quả chưa rõ; không mở direct edit hoặc demo. Mapping/file/lệnh/kết quả browser+PG thực và giới hạn tại [sổ frontend](../../web/HISTORY.md#datn-44--pca-t08--hàng-chờ-và-quyết-định-hồ-sơ-hr).
 
 Tự review và sub-agent đã sửa trim Unicode khớp Go và focus Dialog; lượt kiểm lại không còn blocker P1/P2 trong phạm vi nguồn đã xem. Browser PG xác nhận approve/reject/reload/tab cũ/stale/inactive/guard/timeout DB/mobile/focus; không nhận review/HTTP giả là bằng chứng transaction. DATN-43 đang làm ở chat/worktree khác: chưa nhận đã kiểm toàn F1 self→F2 HR hoặc ghép UI thông báo DATN-45. Bộ API/SQL và quyết định PCA-A01–A09 giữ nguyên. Chưa commit/push/PR/merge hoặc chuyển Jira Done.
 
 ### 10.8. Kiểm xuyên F1–F3 — DATN-46 / PCA-T10, ngày25/11/2026
 
-Đối chiếu bản ghép main2278de8 sau merge DATN-43/44/45. [Runbook demo26/11](../api/auth-runbook.md#8-datn-46--pca-t10--demo-hồ-sơ-ngày26112026) giữ bước tái hiện, bằng chứng browser/FR và giới hạn; [ma trận PG/regression](../../scripts/authdb/README.md#datn-46--pca-t10--ma-trận-pg-và-regression) nối PCA-DB01–10/12 tới test thực. Giữ thiết kế/URL/quyền/contract hiện hành, không mở F4 hoặc nhận toàn notifications/app.
+Đối chiếu bản ghép main2278de8 sau merge DATN-43/44/45. [Runbook demo26/11](../api/auth-runbook.md#8-datn-46--pca-t10--demo-hồ-sơ-ngày26112026) giữ bước tái hiện, bằng chứng browser/FR và giới hạn; [ma trận PG/regression](../../scripts/authdb/evidence/pca.md#datn-46--pca-t10--ma-trận-pg-và-regression) nối PCA-DB01–10/12 tới test thực. Giữ thiết kế/URL/quyền/contract hiện hành, không mở F4 hoặc nhận toàn notifications/app.
 
 Lượt browser tìm lỗi tích hợp DATN-43/45: lịch sử owner cùng phiên chưa đồng bộ kết luận mới; đã sửa tải lại official/lịch sử sau GET detail hợp lệ và retest hai tab trên PG thật. Inventory ghép đủ5auth+16OAP+7PCA+health, Swagger runtime đối chiếu canonical5+16+5+2. Go/FE/PG/contract/harness có kết quả thực; DB case bỏ lại được dọn đúng tên sau người dùng cho phép, lượt regression thất bại ban đầu và lượt chạy lại đạt được ghi riêng. Chưa bàn giao Git hoặc tự chuyển Jira Done; HTTPS/Neon/deploy/DB vật lý outage và read204 mất phản hồi browser chưa kiểm.
 
 ### 10.9. UI F4 — DATN-48 / PCA-T12, tiếp nối25–26/11/2026
 
-Đã nối UI HR list/detail/edit vào ba API DATN-47 theo URL/brief hiện hành; không thay thiết kế, schema hoặc mở workflow khác. [Runbook F4](../api/auth-runbook.md#9-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính) giữ lệnh/bằng chứng/FR/giới hạn; [sổ frontend](../../web/README.md#brief-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính) chỉ nguồn và phần review. Full PG regression có hai adapter direct edit–Approve thật; browser quan sát save/reload/stale và audit đúng HR. Lượt agent ban đầu thiếu các ca email/session/quyền/fault/responsive/đề nghị do browser mất khả dụng; Quân đã tự kiểm theo hướng dẫn và xác nhận các nhóm còn chặn đều PASS, cleanup PASS ngày26/11, rồi giao bàn giao Git. Runbook phân biệt kiểm thủ công do Quân báo với browser agent/PG tự động; **FR-012 đủ phạm vi bàn giao/merge**, không tự Done hoặc nhận FR-013. Không lấy unit/review thay browser.
+Đã nối UI HR list/detail/edit vào ba API DATN-47 theo URL/brief hiện hành; không thay thiết kế, schema hoặc mở workflow khác. [Runbook F4](../api/auth-runbook.md#9-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính) giữ lệnh/bằng chứng/FR/giới hạn; [sổ frontend](../../web/HISTORY.md#brief-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính) chỉ nguồn và phần review. Full PG regression có hai adapter direct edit–Approve thật; browser quan sát save/reload/stale và audit đúng HR. Lượt agent ban đầu thiếu các ca email/session/quyền/fault/responsive/đề nghị do browser mất khả dụng; Quân đã tự kiểm theo hướng dẫn và xác nhận các nhóm còn chặn đều PASS, cleanup PASS ngày26/11, rồi giao bàn giao Git. Runbook phân biệt kiểm thủ công do Quân báo với browser agent/PG tự động; **FR-012 đủ phạm vi bàn giao/merge**, không tự Done hoặc nhận FR-013. Không lấy unit/review thay browser.

@@ -1,5 +1,7 @@
 # Danh mục kỹ năng, đề nghị thủ công và Giám đốc xét duyệt
 
+> **Vai trò tài liệu:** thiết kế MSK và snapshot đầu vào ngày 27/11/2026, cùng các quyết định bổ sung được ghi ngày cụ thể. Cách chạy/demo xem [bàn giao DATN-61](../api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026); [ma trận MSK](../../scripts/authdb/evidence/msk.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng) giữ bằng chứng và giới hạn sau triển khai. Các thao tác planned trong snapshot không thay trạng thái canonical hiện hành.
+
 Ngày 27/11/2026. Đợt D03 cho báo cáo 03/12; mã thiết kế **MSK**, Epic **DATN-49**, task **DATN-50–61**. Đây là bộ thiết kế trước triển khai. Base đối chiếu `main 8fc3ebd` sau merge PR63–65.
 
 ## 1. Nguồn và hiện trạng
@@ -152,7 +154,7 @@ Nguồn bàn giao DATN-50 là [commit merge `1d84eefde6519b27559ed00974383eeb9f4
 | [OpenAPI MSK](../api/manual-skills.openapi.json) | 14 thao tác planned: 8 danh mục và 6 năng lực/đề nghị | T03/T06–T10 |
 | [OpenAPI PCA](../api/profile-change-approval.openapi.json) | Hai API thông báo hiện có và các giá trị mở rộng kỹ năng planned | T05/T11 |
 | [SQL/test plan](backend-manual-skills-sql-plan.md) | Mục 1–6: nâng cấp/transaction; mục 7–8: ma trận và lệnh kiểm | T02/T03/T05–T08/T12 |
-| [Brief MSK tại web README](../../web/README.md#brief-msk--kỹ-năng-thủ-công-cho-0312) | Tái sử dụng UI, URL, phân tách server/demo và kiểm theo phiên; chi tiết tại mục 7 proposal | T04/T09–T12 |
+| [Brief MSK tại web README](../../web/HISTORY.md#brief-msk--kỹ-năng-thủ-công-cho-0312) | Tái sử dụng UI, URL, phân tách server/demo và kiểm theo phiên; chi tiết tại mục 7 proposal | T04/T09–T12 |
 | [Tickets](backend-manual-skills-tickets.md) | 12 task, phạm vi/AC và 19 phụ thuộc | T01–T12 |
 
 Snapshot dùng khi nhập Jira: commit `496054cef48c6f446a86b1789680c6a0a73e36ca`. Ticket giữ nguyên nội dung nhập; proposal hiện hành rút gọn phần bàn giao. [Hướng dẫn importer](../../scripts/jira/README-msk.md) ghi cách đối soát snapshot mà không đổi journal hoặc ghi đè Jira.
@@ -205,8 +207,8 @@ T02 phải kiểm lại guard dưới khóa, bảo toàn dữ liệu và down/di
 - T09/T10 dùng URL/semantics input/version tại mục 6–7, giữ dữ liệu theo phiên và dọn ngay khi mất quyền.
 - T12 thu bằng chứng DB/browser, race hai adapter thật, cập nhật runbook/FR coverage và kịch bản báo cáo.
 
-DATN-51 / MSK-T02 triển khai migration `000007_manual_skills`, guard dùng chung trước dirty/trong DDL và fixture legacy với actor import tường minh. [Runbook PostgreSQL MSK](../../scripts/authdb/README.md#datn-51--msk-t02--migration-kỹ-năng) giữ lệnh, ma trận MSK-DB01–03, kết quả thực chạy và giới hạn cho DATN-52/DATN-54. Không thay snapshot thiết kế hoặc coi fixture là mapping dữ liệu đích.
+DATN-51 / MSK-T02 triển khai migration `000007_manual_skills`, guard dùng chung trước dirty/trong DDL và fixture legacy với actor import tường minh. [Runbook PostgreSQL MSK](../../scripts/authdb/evidence/msk.md#datn-51--msk-t02--migration-kỹ-năng) giữ lệnh, ma trận MSK-DB01–03, kết quả thực chạy và giới hạn cho DATN-52/DATN-54. Không thay snapshot thiết kế hoặc coi fixture là mapping dữ liệu đích.
 
 CV/tệp/task, bổ sung/rút pending và công thức phân công tiếp tục ở đợt riêng.
 
-DATN-52 / MSK-T03 cung cấp tám API danh mục cho MSK-T04/T06. [Runbook danh mục](../../scripts/authdb/README.md#datn-52--msk-t03--api-danh-mục-kỹ-năng) giữ DTO, giao thức khóa, fixture và kết quả HTTP/PostgreSQL; race xóa kỹ năng–submit được kiểm tiếp bằng adapter submit thật tại MSK-T06.
+DATN-52 / MSK-T03 cung cấp tám API danh mục cho MSK-T04/T06. [Runbook danh mục](../../scripts/authdb/evidence/msk.md#datn-52--msk-t03--api-danh-mục-kỹ-năng) giữ DTO, giao thức khóa, fixture và kết quả HTTP/PostgreSQL; race xóa kỹ năng–submit được kiểm tiếp bằng adapter submit thật tại MSK-T06.

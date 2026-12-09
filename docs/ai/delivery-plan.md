@@ -8,7 +8,7 @@ Nguồn: [mục lục](../README.md), [62 FR/AC và các điểm mở](../produc
 
 ## Tiếp nối 07/12/2026 — bàn giao thiết lập dự án 10/12
 
-Main `76cee74` đã merge backend/schema và UI dự án/cấu trúc qua PR81/90–96. DATN-70 kiểm bản ghép và bổ sung [flow demo10/12](../api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026), [tài khoản local](../api/demo-accounts.md#6-demo-dự-án-ngày-1012) và [ma trận PST-DB01–12](../../scripts/authdb/README.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). Go/PG/FE/contract/harness và browser trên cùng một dự án mới có kết quả; từng tầng, ca dùng lại và giới hạn ghi tại ma trận. Nguồn Git và kết quả CI theo PR có mã DATN-70; không tự chuyển Jira Done hoặc tính tỷ lệ toàn ứng dụng.
+Main `76cee74` đã merge backend/schema và UI dự án/cấu trúc qua PR81/90–96. DATN-70 kiểm bản ghép và bổ sung [flow demo10/12](../api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026), [tài khoản local](../api/demo-accounts.md#6-demo-dự-án-ngày-1012) và [ma trận PST-DB01–12](../../scripts/authdb/evidence/pst.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). Go/PG/FE/contract/harness và browser trên cùng một dự án mới có kết quả; từng tầng, ca dùng lại và giới hạn ghi tại ma trận. Nguồn Git và kết quả CI theo PR có mã DATN-70; không tự chuyển Jira Done hoặc tính tỷ lệ toàn ứng dụng.
 
 Đầu ra10/12: Giám đốc tạo với PM → PM chỉ định PTCM → nhóm/task/requirements → sửa/reload, dừng **PENDING_ASSIGNMENT**. FR-029/038 đủ bằng chứng AC trong môi trường đã kiểm; FR-031/032/037/039 vẫn Partial. Không nhận lifecycle, phân công, execution hoặc toàn notifications từ đợt setup.
 
@@ -18,7 +18,7 @@ Main `76cee74` đã merge backend/schema và UI dự án/cấu trúc qua PR81/90
 
 Main `64d4bb6` đã merge đến PR #80, gồm bàn giao kỹ năng PR #79 và hướng dẫn agent-desktop. Quân xác nhận đợt 10/12 theo [proposal PST](../proposals/backend-project-setup.md): Giám đốc tạo project kèm PM → PM chỉ định PTCM → PTCM nhóm/task/requirements → sửa trước lần giao đầu → reload/đổi vai. Task dừng **PENDING_ASSIGNMENT**. Phân công thủ công và PM Start có task ASSIGNED chuyển cùng mốc 17/12; không nhận phân công giả là bằng chứng Start.
 
-URL `/projects`, `/projects/{id}`; giữ login home/limited gate. Weight nguyên 1–5 đã chốt cho nhập requirements, công thức/chuẩn hóa/PerfScore vẫn mở. Giám đốc xem list/info, cấu trúc chỉ PM/PTCM đúng project. [Canonical](../api/project-setup.openapi.json), [SQL plan](../proposals/backend-project-setup-sql-plan.md), [tickets](../proposals/backend-project-setup-tickets.md), [brief UI](../../web/README.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012) là thiết kế, không runtime.
+URL `/projects`, `/projects/{id}`; giữ login home/limited gate. Weight nguyên 1–5 đã chốt cho nhập requirements, công thức/chuẩn hóa/PerfScore vẫn mở. Giám đốc xem list/info, cấu trúc chỉ PM/PTCM đúng project. [Canonical](../api/project-setup.openapi.json), [SQL plan](../proposals/backend-project-setup-sql-plan.md), [tickets](../proposals/backend-project-setup-tickets.md), [brief UI](../../web/HISTORY.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012) là thiết kế, không runtime.
 
 Tối đa hai task độc lập: sau PST-T02 có T03/T04; sau T05 có T06/T07. Không chạy DB/browser song song trên cùng môi trường. Giữ khoảng 25% thời gian đọc/thử/review/demo; chưa có estimate/actual xác minh, không nhận8task là cam kết15–20 giờ. Ưu tiên flow hẹp đã kiểm thay vì mở Start/assignment sớm. FR031/032/037/039 còn Partial đúng phần tiếp nối; không nhận trọn D04. Phần lịch/snapshot cũ bên dưới giữ truy vết, quyết định05/12 ưu tiên khi có khác biệt.
 
@@ -26,7 +26,7 @@ Tối đa hai task độc lập: sau PST-T02 có T03/T04; sau T05 có T06/T07. K
 
 ### Đối chiếu 03/12/2026 — bàn giao kỹ năng MANUAL
 
-`main 6ee263b` đã ghép MSK F1–F3 đến DATN-60/PR78. DATN-61 kiểm browser từ tạo danh mục mới qua ADD approve → UPDATE approve → UPDATE reject → thông báo/official/lịch sử, reload/logout/Back, cùng regression Go/PG/FE/contract. [Kịch bản báo cáo và tài khoản tổng hợp](../api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026) và [ma trận MSK-DB/FR/bằng chứng/giới hạn](../../scripts/authdb/README.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng) là đầu ra bàn giao; chưa tự commit/merge hoặc chuyển Jira Done.
+`main 6ee263b` đã ghép MSK F1–F3 đến DATN-60/PR78. DATN-61 kiểm browser từ tạo danh mục mới qua ADD approve → UPDATE approve → UPDATE reject → thông báo/official/lịch sử, reload/logout/Back, cùng regression Go/PG/FE/contract. [Kịch bản báo cáo và tài khoản tổng hợp](../api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026) và [ma trận MSK-DB/FR/bằng chứng/giới hạn](../../scripts/authdb/evidence/msk.md#datn-61--msk-t12--ma-trận-bàn-giao-kỹ-năng) là đầu ra bàn giao; chưa tự commit/merge hoặc chuyển Jira Done.
 
 FR-016 đạt phạm vi danh mục, FR-027 đạt quyết định MANUAL; FR-023 ghi đạt luồng MANUAL và chờ liên thông CV. FR-017 giữ Partial toàn FR vì phần task/tra cứu/giao việc chưa kiểm; FR-024/026 và FR-059/060 vẫn Partial theo căn cứ văn bản và sự kiện hồ sơ/kỹ năng. Không tăng phần trăm toàn app từ số test hoặc nhận trọn D03.
 
@@ -52,7 +52,8 @@ T07 → T08 vẫn có thứ tự; T11 chờ T05/T09/T10, T12 chờ các đầu r
 
 Unit/FE/kiểm tĩnh chạy riêng theo worktree. Suite PostgreSQL và browser dùng DB/cổng chung chạy luân phiên; không chạy hai suite DB cùng lúc. Mỗi task giữ đủ review, kiểm chứng và phần Quân cần đọc hiểu.
 
-## 1. Kết quả đối chiếu hiện trạng
+<a id="1-kết-quả-đối-chiếu-hiện-trạng"></a>
+## 1. Snapshot đối chiếu 19/11/2026 — lịch sử
 
 **Tiếp nối 19/11/2026 — DATN-35 đã kiểm, chờ bàn giao Git:** OAP đã chạy luồng UI danh mục → tạo → Gmail thật → người dùng tự đổi/login mới → hồ sơ/reload/logout/Back. Bảng dưới cập nhật phần đã nối sau mốc lập kế hoạch14/11. [Runbook xuyên luồng](../api/auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail) giữ kết quả thực/FR/giới hạn; kế hoạch không tự là bằng chứng runtime hoặc trạng thái Done.
 
@@ -75,7 +76,7 @@ Repo hiện có migration 000001–000005 (head M2); đây chưa là schema đí
 
 Khoảng 8,7 tuần đến 14/01 tương ứng **130–175 giờ của Quân**. Đề xuất giữ **25% cho review, sửa lỗi, kiểm xuyên luồng, học/đọc code và chuẩn bị báo cáo**; còn khoảng **98–131 giờ cho đầu ra mới**. Đây là ngân sách kế hoạch, không phải estimate đã đo. Quân xác nhận dùng Codex hằng ngày để triển khai và đọc hiểu phần quan trọng: 15–20 giờ là thời gian Quân trực tiếp tham gia, không phải tổng thời gian tự viết mọi dòng code. Agent có thể xử lý triển khai/test/tài liệu trong phạm vi đã duyệt; năng lực phải hiệu chỉnh bằng tốc độ thực của hai tuần đầu. Thời gian agent hỗ trợ không thay thời gian Quân cần đọc hiểu, kiểm tra và chốt thiết kế. Review và kiểm chứng phần quan trọng là yêu cầu xuyên suốt đã được thống nhất.
 
-**80–85% toàn app là mục tiêu có rủi ro cao với ngân sách này**, vì ngoài auth/OAP các miền nghiệp vụ lớn vẫn chưa có backend. Không cam kết chỉ từ số màn prototype. Sau hai báo cáo 19/11 và 26/11 phải so công việc hoàn thành/giờ thực với estimate để xác nhận hoặc cắt đợt tiếp theo; không hạ yêu cầu bảo mật để giữ ngày.
+**Đánh giá tại mốc19/11:** mục tiêu80–85% có rủi ro cao với ngân sách này; phần backend các miền tiếp theo tại thời điểm đó chưa có. Không cam kết chỉ từ số màn prototype. Sau hai báo cáo 19/11 và 26/11 phải so công việc hoàn thành/giờ thực với estimate để xác nhận hoặc cắt đợt tiếp theo; không hạ yêu cầu bảo mật để giữ ngày.
 
 Cách báo tiến độ đề xuất:
 
@@ -145,9 +146,8 @@ Ví dụ một tuần 18 giờ: khoảng 2 giờ chốt brief/đối chiếu, 9 
 
 ## 7. Bước tiếp theo được đề xuất
 
-1. Hướng triển khai theo FR/bản đồ miền đã được đồng ý; tiếp tục hiệu chỉnh lịch/phạm vi theo tiến độ thực. Mục tiêu 80–85% chưa là con số đã đạt; công thức gợi ý chờ thảo luận riêng.
-2. Người dùng đã đồng ý mở mục tiêu thành ba feature nối tiếp: danh mục tổ chức → Admin tạo tài khoản kèm hồ sơ → nhân viên login/đổi mật khẩu và xem hồ sơ thật. [Proposal đang review](../proposals/backend-organization-accounts-profile.md) giữ quyền HR/Admin riêng, không tạo tài khoản mồ côi hoặc tự cấp quyền từ vị trí; Gmail API/OAuth gmail.send đã chốt, cấp lại/gửi lại đã hoãn theo 15/11; cấu hình thực tế hoàn thiện ở task mail. Bộ [ticket OAP](../proposals/backend-organization-accounts-profile-tickets.md) đã soạn để review/nhập Jira, không là backlog cả chín tuần.
-3. Từ proposal đã duyệt mới chốt task/Jira và phần triển khai; không tạo toàn bộ backlog 9 tuần từ bảng lịch này.
-4. Khép DATN-35 và các ca auth browser còn mở bằng đúng kết quả mới; không dùng bảng lịch để đánh dấu E2E hoàn tất. Sau đó ưu tiên chốt proposal phần đề nghị hồ sơ/HR duyệt (FR-009–013 liên quan) hoặc kỹ năng thủ công (D03) theo nhu cầu báo cáo; chưa tự mở ticket/code miền mới. Công thức phân công tiếp tục chờ thảo luận riêng.
+Sau bàn giao PST ngày10/12, tiếp tục mốc17/12 tại bảng lịch: tra cứu/thủ công, tải dự kiến, nháp và xác nhận phân công; PM Start chỉ sau ASSIGNED thật. Chuẩn bị bộ thiết kế được duyệt trước triển khai. Dữ liệu đầu vào và giới hạn giữ tại [bàn giao PST](../../scripts/authdb/evidence/pst.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012).
 
-Đợt này chỉ đối chiếu repo và lập kế hoạch. Không chạy DB, đổi schema/nghiệp vụ, cấp credential, gửi email, tạo Jira, commit/push hoặc deploy.
+Công thức gợi ý, chuẩn hóa và PerfScore còn chờ chốt; không dùng điểm demo làm contract. Storage/CV, bổ sung/rút đề nghị và các FR Partial theo lịch/đầu vào riêng. Không tự tính lại tỷ lệ hoàn thành từ số task hoặc test.
+
+Kế hoạch không tự cấp quyền tạo Jira, chạy DB thật, gửi mail, commit/push hoặc deploy. Các snapshot19/11–07/12 phía trên giữ để tra lịch sử, không yêu cầu làm lại các task đã bàn giao.

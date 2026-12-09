@@ -1,11 +1,11 @@
 # Vai trò và phân quyền — nghiệp vụ hiện hành
 
-**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là thiết kế DB, chưa triển khai DDL/migration hoặc backend nghiệp vụ; tiến độ frontend mô phỏng xem [sổ công việc](../../web/README.md#sổ-công-việc).
+**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là đặc tả và thiết kế đích, không phải bảng tiến độ. Phạm vi đã triển khai và bằng chứng kiểm thử xem [bản đồ tài liệu](../../docs/README.md); contract từng đợt ưu tiên mô tả API/schema tương ứng.
 
 
 > Baseline nghiệp vụ hiện hành: [2026-10-12](../../docs/business-baseline-2026-10-12.md), PTCM phân công và nghiệm thu, không nhận task trong dự án phụ trách; tra cứu giới hạn dữ liệu nghề nghiệp. Phần kỹ thuật V2 chưa đồng bộ không được ghi đè quyết định mới; công thức và quy tắc không bị thay thế giữ nguyên.
 
-Thiết kế đích theo quyết định hiện hành; bổ sung quyền tạo tài khoản kèm hồ sơ ban đầu ngày 20/10/2026. Mốc 2026-09-06 là lịch sử tài liệu; chưa implement auth.
+Thiết kế đích theo quyết định hiện hành; bổ sung quyền tạo tài khoản kèm hồ sơ ban đầu ngày 20/10/2026. Mốc 2026-09-06 là lịch sử hình thành tài liệu, không mô tả tiến độ auth hiện tại.
 Nguồn quyết định: [baseline hiện hành](../../docs/business-baseline-2026-10-12.md); V2 là bối cảnh thiết kế kỹ thuật cũ.
 
 ## 1. Vai trò và trách nhiệm hiện hành

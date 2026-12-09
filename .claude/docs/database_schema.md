@@ -8,7 +8,7 @@
 
 Đích không roster/assignment_events/refresh_tokens. Session phía server; nhật ký suy người/task từ assignment, xóa mềm deleted_at; history UPDATE/DELETE; yêu cầu ADD đã duyệt truy result_log_id. PTCM duyệt hiệu chỉnh. Official chỉ năng lực hiện tại, request giữ lịch sử/source; request.version kỹ năng vẫn còn. Upload minh chứng dùng metadata JSON trên request.
 
-Hiện trạng migration 000001 vẫn 22 bảng; chưa thay code/migration/DB thật. Không sửa migration đã áp dụng. Baseline V2 và ghi chép dưới đây chỉ là lịch sử, không dùng khôi phục cột/quyền/luồng đã bỏ. Các tài liệu gốc docs/thesis-context chỉ đọc.
+Migration 000001 là mốc schema legacy 22 bảng; không dùng mốc này làm head đang chạy. Schema theo từng đợt và bằng chứng PostgreSQL xem [bản đồ tài liệu](../../docs/README.md). Không sửa migration đã áp dụng. Baseline V2 và ghi chép dưới đây chỉ là lịch sử, không dùng khôi phục cột/quyền/luồng đã bỏ. Các tài liệu gốc docs/thesis-context chỉ đọc.
 
 <details>
 <summary>Thiết kế V2 và các mốc trước rà soát 15/10 — lịch sử, không phải hợp đồng hiện hành</summary>
@@ -19,7 +19,7 @@ Hiện trạng migration 000001 vẫn 22 bảng; chưa thay code/migration/DB th
 
 **Tiếp nối thiết kế 14/10/2026:** [dictionary 5A](../../docs/design/database-step5a-core-dictionary-2026-10-14.md) có 12 bảng lõi; [dictionary 5B](../../docs/design/database-step5b-supporting-dictionary-2026-10-14.md) có 22 bảng còn lại; [pitching](../../docs/design/database-pitch-2026-10-14.md) giải thích nhóm bảng và ví dụ. Đã sửa lỗi đếm 13/21, tổng vẫn 34. Đây là đề xuất chưa migration, còn cần ERD hợp nhất và chốt các điểm mở; không dùng các trường proxy/quality/R05 trong V2 dưới đây để khôi phục nghiệp vụ đã bỏ.
 
-**Quyết định mới về membership:** [4C](../../docs/design/database-step4c-shared-pool-2026-10-13.md) bỏ lưu project_members riêng ở thiết kế đích, suy từ assignments/tasks; không bảng số dự án/tải. Mô tả 000001 phía dưới vẫn là hiện trạng migration cũ; yêu cầu V2 ghi FROM_ASSIGNMENT đã bị thay thế. Chưa DROP/chuyển dữ liệu; cần kiểm kê dữ liệu/dependency thật trước migration mới. Phương án hiện tại 34 bảng, dictionary còn mở.
+**Quyết định mới về membership:** [baseline nguồn nhân lực chung](../../docs/business-baseline-2026-10-13.md) bỏ lưu project_members riêng ở thiết kế đích, suy từ assignments/tasks; không bảng số dự án/tải. Mô tả 000001 phía dưới vẫn là hiện trạng migration cũ; yêu cầu V2 ghi FROM_ASSIGNMENT đã bị thay thế. Chưa DROP/chuyển dữ liệu; cần kiểm kê dữ liệu/dependency thật trước migration mới. Phương án hiện tại 34 bảng, dictionary còn mở.
 
 > **Chưa đồng bộ baseline [2026-10-12](../../docs/business-baseline-2026-10-12.md).** Enum vai trò, quyền nhân sự/duyệt, trạng thái công bố CV và R01–R05 cũ dưới đây không quyết định nghiệp vụ hiện hành. Bổ sung HR chưa có migration; không dùng allowlist hồ sơ cũ như danh sách trường cần duyệt đã chốt. Đợt này không sửa schema hoặc dữ liệu.
 
@@ -36,8 +36,8 @@ Hiện trạng migration 000001 vẫn 22 bảng; chưa thay code/migration/DB th
 
 - Hiện trạng mã migration: migrations/000001_init.up.sql, 22 bảng nghiệp vụ/15 enum.
 - Lượt kiểm tra DB trước ghi nhận version 1, dirty=false; không chứng minh mọi cột/constraint đúng chỉ từ version.
-- Thiết kế đích đã đồng ý: [baseline V2](../../docs/reviews/system-design-baseline-v2.md) và các tài liệu miền hiện hành.
-- Thiết kế dữ liệu chi tiết đồng bộ đồ án ngày 2026-09-13: [database-design-v2.md](../../docs/design/database-design-v2.md). Đây là thiết kế đích, không chứng minh migration đã được triển khai.
+- Thiết kế đích đã đồng ý: `baseline V2` (nguồn lịch sử không có trong bộ nguồn Git) và các tài liệu miền hiện hành.
+- Thiết kế dữ liệu chi tiết đồng bộ đồ án ngày 2026-09-13: `database-design-v2.md` (nguồn lịch sử không có trong bộ nguồn Git). Đây là thiết kế đích, không chứng minh migration đã được triển khai.
 - DoAn.pdf/TeX trong docs/thesis-context là tài liệu gốc chỉ đọc, chưa đồng bộ V2.
 
 Không sửa migration 000001 đã áp dụng. Các thay đổi dưới đây CHƯA được tạo migration/chạy DB.
