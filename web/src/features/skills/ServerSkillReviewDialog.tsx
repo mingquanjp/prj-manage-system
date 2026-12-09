@@ -71,16 +71,13 @@ export function ServerSkillReviewDialog({
           </Button>
         )}
         {detail && (
-          <div className="space-y-5">
-            <h2 className="section-title break-words">
-              {detail.skill.name} · Đề nghị #{detail.request_id}
-            </h2>
+          <div className="server-skill-review-detail space-y-5">
             <ServerSkillRequestDetails detail={detail} />
             <p className="text-xs leading-5 text-muted-foreground">
               Năng lực hiện hành được đọc lúc mở chi tiết. Máy chủ kiểm tra lại dữ liệu và quyền khi
               quyết định.
             </p>
-            <details className="rounded-lg border border-border p-3">
+            <details className="skills-review-history">
               <summary className="cursor-pointer text-sm font-medium">
                 Lịch sử cùng nhân viên và kỹ năng
               </summary>
@@ -210,7 +207,7 @@ export function ServerSkillReviewDialog({
                 )}
                 {!self && !state.mustReload && (
                   <form
-                    className="space-y-4 border-t border-border pt-5"
+                    className="server-skill-decision-form space-y-4"
                     onSubmit={async (event) => {
                       event.preventDefault()
                       if (disabled || !state.draft.decision) return
@@ -230,52 +227,59 @@ export function ServerSkillReviewDialog({
                       if (await resource.decide(state.draft.decision)) onDecided()
                     }}
                   >
-                    <label className="block" htmlFor="skill-review-opinion">
-                      <span className="field-label">Ý kiến chuyên môn ngoài hệ thống (nếu có)</span>
-                    </label>
-                    <textarea
-                      id="skill-review-opinion"
-                      className="field min-h-20 w-full"
-                      value={state.draft.opinion}
-                      disabled={disabled}
-                      aria-describedby="skill-review-opinion-help"
-                      onChange={(event) => {
-                        resource.editDraft({ opinion: event.target.value })
-                        setValidation("")
-                      }}
-                    />
-                    <p
-                      id="skill-review-opinion-help"
-                      className="text-xs leading-5 text-muted-foreground"
-                    >
-                      Ghi nguồn, người nhận xét và nội dung quan sát. Đây là thông tin văn bản,
-                      không phải một cấp duyệt khác.{" "}
-                      {[...trimSkillText(state.draft.opinion)].length}/2.000 ký tự.
-                    </p>
-                    <label className="block" htmlFor="skill-review-reason">
-                      <span className="field-label">Lý do quyết định *</span>
-                    </label>
-                    <textarea
-                      id="skill-review-reason"
-                      className="field min-h-24 w-full"
-                      value={state.draft.reason}
-                      disabled={disabled}
-                      aria-required="true"
-                      aria-invalid={Boolean(validation)}
-                      aria-describedby="skill-review-reason-help skill-review-validation"
-                      onChange={(event) => {
-                        resource.editDraft({ reason: event.target.value })
-                        setValidation("")
-                      }}
-                    />
-                    <p
-                      id="skill-review-reason-help"
-                      className="text-xs leading-5 text-muted-foreground"
-                    >
-                      Bắt buộc cho cả chấp thuận và từ chối.{" "}
-                      {[...trimSkillText(state.draft.reason)].length}/2.000 ký tự sau khi bỏ khoảng
-                      trắng đầu/cuối.
-                    </p>
+                    <h3 className="skills-editor-section-title">Quyết định xét duyệt</h3>
+                    <div className="skills-review-field">
+                      <label className="mb-2 block" htmlFor="skill-review-opinion">
+                        <span className="field-label">
+                          Ý kiến chuyên môn ngoài hệ thống (nếu có)
+                        </span>
+                      </label>
+                      <textarea
+                        id="skill-review-opinion"
+                        className="field min-h-20 w-full"
+                        value={state.draft.opinion}
+                        disabled={disabled}
+                        aria-describedby="skill-review-opinion-help"
+                        onChange={(event) => {
+                          resource.editDraft({ opinion: event.target.value })
+                          setValidation("")
+                        }}
+                      />
+                      <p
+                        id="skill-review-opinion-help"
+                        className="text-xs leading-5 text-muted-foreground"
+                      >
+                        Ghi nguồn, người nhận xét và nội dung quan sát. Đây là thông tin văn bản,
+                        không phải một cấp duyệt khác.{" "}
+                        {[...trimSkillText(state.draft.opinion)].length}/2.000 ký tự.
+                      </p>
+                    </div>
+                    <div className="skills-review-field">
+                      <label className="mb-2 block" htmlFor="skill-review-reason">
+                        <span className="field-label">Lý do quyết định *</span>
+                      </label>
+                      <textarea
+                        id="skill-review-reason"
+                        className="field min-h-24 w-full"
+                        value={state.draft.reason}
+                        disabled={disabled}
+                        aria-required="true"
+                        aria-invalid={Boolean(validation)}
+                        aria-describedby="skill-review-reason-help skill-review-validation"
+                        onChange={(event) => {
+                          resource.editDraft({ reason: event.target.value })
+                          setValidation("")
+                        }}
+                      />
+                      <p
+                        id="skill-review-reason-help"
+                        className="text-xs leading-5 text-muted-foreground"
+                      >
+                        Bắt buộc cho cả chấp thuận và từ chối.{" "}
+                        {[...trimSkillText(state.draft.reason)].length}/2.000 ký tự sau khi bỏ
+                        khoảng trắng đầu/cuối.
+                      </p>
+                    </div>
                     {validation && (
                       <p id="skill-review-validation" role="alert" className="text-sm text-warning">
                         {validation}
@@ -329,7 +333,7 @@ export function ServerSkillReviewDialog({
             )}
           </div>
         )}
-        <div className="mt-5 flex justify-end">
+        <div className="skills-form-actions mt-5 flex justify-end">
           <Button variant="outline" disabled={state.deciding} onClick={close}>
             Đóng chi tiết
           </Button>
@@ -340,6 +344,10 @@ export function ServerSkillReviewDialog({
         title="Bỏ nội dung xét duyệt chưa lưu?"
         description="Nội dung vừa nhập sẽ bị bỏ. Quyết định chưa được gửi tới máy chủ."
         onOpenChange={setDiscard}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          requestAnimationFrame(() => document.getElementById("skill-review-reason")?.focus())
+        }}
       >
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={() => setDiscard(false)}>

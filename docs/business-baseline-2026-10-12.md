@@ -1,6 +1,6 @@
 # Cơ sở nghiệp vụ hiện hành — 2026-10-12
 
-> **Mốc tài liệu trước rà soát 15/10/2026.** Nội dung không bị thay thế vẫn giữ; quyết định mới ưu tiên [phần hiện hành và Bàn giao](design/database-review-decisions-2026-10-14.md). Thiết kế hiện tại đọc [bản hợp nhất 32 bảng](design/database-proposal-2026-10-14.md) và dictionary 5A/5B. Các mô tả PM duyệt/ghi thay, assignment_events, JWT/refresh, version và số bảng cũ dưới đây không được dùng khôi phục quyết định đã bỏ. Giữ nội dung theo mốc lịch sử, không coi là kết quả kiểm thử schema mới.
+> **Mốc tài liệu trước rà soát 15/10/2026.** Nội dung không bị thay thế vẫn giữ; quyết định mới ưu tiên [phần hiện hành và Bàn giao](design/database-review-decisions-2026-10-14.md). Thiết kế hiện tại đọc [bản hợp nhất](design/database-proposal-2026-10-14.md) và dictionary 5A/5B. Các mô tả PM duyệt/ghi thay, assignment_events, JWT/refresh, version và số bảng cũ dưới đây không được dùng khôi phục quyết định đã bỏ. Giữ nội dung theo mốc lịch sử, không coi là kết quả kiểm thử schema mới.
 
 **Bổ sung đã chốt:** [2026-10-13 — nguồn nhân lực chung](business-baseline-2026-10-13.md). Không lập đội trước; danh sách người từng được giao suy từ lịch sử phân công. Những phần khác giữ nguyên.
 

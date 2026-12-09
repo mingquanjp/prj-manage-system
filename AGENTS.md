@@ -6,6 +6,7 @@
 - Code/migration cũ, Make/export, nghiên cứu và báo cáo gốc không ghi đè nghiệp vụ đã chốt. Xung đột chưa rõ: hỏi trước khi code.
 - Frontend: đọc [web/AGENTS.md](web/AGENTS.md), [quy trình và thiết kế đã duyệt](web/README.md), rồi contract/workflow liên quan.
 - Không tạo bản sao nghiệp vụ trong kế hoạch; dẫn đường dẫn và mục áp dụng.
+- Tài liệu dùng [bản đồ nguồn](docs/README.md): README/runbook giữ cách dùng hiện hành; evidence theo miền giữ kết quả có ngày/nguồn/giới hạn. Không chép nhật ký từng task vào nhiều điểm vào hoặc sửa kết quả cũ thành kiểm mới.
 - Khi nhận task/chuẩn bị Git: theo [workflow Jira–GitHub](docs/ai/workflow.md); dùng mã Jira thật trong branch/commit/PR, giữ checkpoint Go người dùng tự viết.
 - Description PR viết cho người review chưa đọc chat: theo [chuẩn viết PR](docs/ai/workflow.md#viết-description-pr-cho-người-review). Nêu hành vi và lý do trước; tóm tắt kiểm thử, dẫn evidence chi tiết về runbook. Trước tạo/sửa PR, tự đọc lại để bỏ thuật ngữ thừa và nhật ký làm việc.
 - Khi chuẩn bị/tiếp nối một đợt feature từ delivery-plan/FR: dùng [skill lập kế hoạch](.agents/skills/datn-feature-planning/SKILL.md); không áp toàn quy trình cho một ticket code đã có brief.

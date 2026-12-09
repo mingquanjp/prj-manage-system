@@ -1,6 +1,6 @@
 # Tài khoản demo TaskAssign
 
-Dùng với `pnpm dev` để thử UI server trên DB local tạm. Danh sách fixture được đối chiếu với `cmd/localdev/main.go`; cách chạy xem [web README](../../web/README.md#chạy-hằng-ngày-bằng-một-lệnh), luồng cấp tài khoản qua Gmail xem [runbook](auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail). Đây là tài khoản ứng dụng local, không phải mật khẩu Gmail hoặc tài khoản production/Neon.
+Dùng với `pnpm dev` để thử UI server trên DB local tạm. Danh sách fixture được đối chiếu với `cmd/localdev/main.go`; cách chạy xem [web README](../../web/README.md#chạy-fe-auth-thật--datn-19--auth-t18), luồng cấp tài khoản qua Gmail xem [runbook](auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail). Đây là tài khoản ứng dụng local, không phải mật khẩu Gmail hoặc tài khoản production/Neon.
 
 ## 1. Mở ứng dụng
 
@@ -26,7 +26,7 @@ Mật khẩu trong bảng là dữ liệu kiểm thử công khai được seed 
 
 Các fixture không tự gửi email. Địa chỉ có `+admin`/`+limited` là định danh đăng nhập fixture; không cần mở hộp thư để dùng chúng.
 
-Dữ liệu kỹ năng dựng sẵn có102 nhóm: `Nền tảng` và `Nhóm thử 001`–`Nhóm thử 101`. `Kỹ năng đang sử dụng` thuộc `Nền tảng`, được nhân viên demo có năng lực BASIC tham chiếu và Giám đốc demo duyệt. Dùng mục này để kiểm xóa bị chặn; tạo nhóm/kỹ năng khác để thử CRUD. Picker phải chọn được nhóm cuối ở trang sau. Fault DB/mất phản hồi cần [harness riêng](../../web/README.md#chạy-lại-browser-với-postgresql-test-và-fault-có-kiểm-soát), không có trong `pnpm dev`.
+Dữ liệu kỹ năng dựng sẵn có102 nhóm: `Nền tảng` và `Nhóm thử 001`–`Nhóm thử 101`. `Kỹ năng đang sử dụng` thuộc `Nền tảng`, được nhân viên demo có năng lực BASIC tham chiếu và Giám đốc demo duyệt. Dùng mục này để kiểm xóa bị chặn; tạo nhóm/kỹ năng khác để thử CRUD. Picker phải chọn được nhóm cuối ở trang sau. Fault DB/mất phản hồi cần [harness riêng](../../web/HISTORY.md#chạy-lại-browser-với-postgresql-test-và-fault-có-kiểm-soát), không có trong `pnpm dev`.
 
 ## 3. Tài khoản nhân viên đã tạo qua UI và email
 

@@ -96,6 +96,8 @@ web/dist/
 !/docs/archive/
 /docs/archive/*
 !/docs/archive/agent-context-before-harness-2026-10-20.md
+!/docs/archive/README.md
+!/docs/archive/backend-preparation-2026-11.md
 
 # Cấu hình cá nhân của Claude Code — CLAUDE.md và .claude/docs/ vẫn được commit
 .claude/settings.local.json

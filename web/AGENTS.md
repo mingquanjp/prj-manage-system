@@ -4,7 +4,7 @@
 
 - React/TypeScript/Vite/Tailwind; primitives dùng mô hình shadcn/Radix và token tùy chỉnh. Không bê cấu hình Make sang local.
 - `src/demo/` là adapter dữ liệu mô phỏng, không API/auth thật. Không coi kiểm tra quyền client là bảo mật production.
-- Giữ bảng màu ấm hiện hành, UI tiếng Việt, thao tác bàn phím/focus rõ. Không thêm KPI, roster, reviewer, sprint hay tính năng từ ảnh tham khảo.
+- Theo chuẩn visual hiện hành tại README, UI tiếng Việt, thao tác bàn phím/focus rõ. Không thêm KPI, roster, reviewer, sprint hay tính năng từ ảnh tham khảo.
 - PM/PTCM là trách nhiệm theo dự án. PM không kiêm PTCM không phân công; PTCM không tự nhận việc.
 - Đọc [web/README](README.md): chuẩn thiết kế đã duyệt, vòng làm việc, mẫu đợt và sổ bàn giao. [DESIGN-PILOT](DESIGN-PILOT.md) là báo cáo pilot đã hoàn thành phạm vi, không kế hoạch feature hiện hành.
 - Chỉ mở rộng phần người dùng đã giao; ghi mục tiêu/nguồn/ngoài phạm vi/tiêu chí đạt vào sổ trước sửa. Không suy duyệt phong cách là duyệt mọi màn hình.

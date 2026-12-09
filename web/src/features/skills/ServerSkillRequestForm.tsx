@@ -63,7 +63,7 @@ export function ServerSkillRequestForm({
         }}
       >
         <form
-          className="space-y-5"
+          className="server-skill-request-form space-y-5"
           onSubmit={async (event) => {
             event.preventDefault()
             if (busy || blocked) return
@@ -81,11 +81,12 @@ export function ServerSkillRequestForm({
             await onSubmit(input)
           }}
         >
-          <section className="rounded-lg border border-border p-3">
+          <section className="skills-current-values">
             <h3 className="field-label mb-2">Năng lực hiện tại</h3>
             <ServerSkillValues values={editor.before} />
           </section>
           <fieldset disabled={busy || blocked} className="space-y-5">
+            <h3 className="skills-editor-section-title">Thông tin đề nghị</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="field-label mb-2 block" htmlFor="self-skill-level">
@@ -140,6 +141,9 @@ export function ServerSkillRequestForm({
                 Ghi chú mới hoặc đã sửa tối đa 2000 ký tự. Ghi chú cũ không sửa được giữ nguyên.
               </p>
             </div>
+            <h3 className="skills-editor-section-title skills-editor-divider">
+              Giải trình và minh chứng
+            </h3>
             <div>
               <label className="field-label mb-2 block" htmlFor="self-skill-explanation">
                 Giải trình <span className="text-warning">*</span>
@@ -180,7 +184,7 @@ export function ServerSkillRequestForm({
           >
             {error || message}
           </p>
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="skills-form-actions flex flex-wrap justify-end gap-2">
             <Button variant="outline" disabled={busy} onClick={close}>
               Đóng
             </Button>
@@ -203,6 +207,10 @@ export function ServerSkillRequestForm({
         title="Bỏ nội dung chưa gửi?"
         description="Nội dung vừa nhập sẽ được bỏ; năng lực chính thức giữ nguyên."
         onOpenChange={setDiscard}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          requestAnimationFrame(() => document.getElementById("self-skill-level")?.focus())
+        }}
       >
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={() => setDiscard(false)}>

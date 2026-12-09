@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/shared"
+import type { ReactNode } from "react"
 import { ProfileFields } from "./ProfileFields"
 
 export type ProfileInformationValues = {
@@ -15,23 +16,31 @@ export function ProfileInformation({
   profile,
   initials,
   addressNotice,
+  action,
 }: {
   profile: ProfileInformationValues
   initials: string
   addressNotice: string
+  action?: ReactNode
 }) {
+  let headerClass = "profile-information-header mb-5 flex items-center border-b border-border pb-4"
+  if (action) headerClass += " flex-wrap justify-between gap-4"
+  else headerClass += " gap-3"
   return (
-    <div className="rounded-xl border border-border bg-white px-5 py-4 sm:px-6 sm:py-5">
-      <div className="mb-5 flex items-center gap-3 border-b border-border pb-4">
-        <Avatar initials={initials} />
-        <div className="min-w-0 break-words">
-          <h2 className="section-title">{profile.fullname}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {profile.employeeCode} · {profile.position}
-          </p>
+    <div className="profile-information rounded-xl border border-border bg-white px-5 py-4 sm:px-6 sm:py-5">
+      <div className={headerClass}>
+        <div className="profile-information-identity flex min-w-0 items-center gap-3">
+          <Avatar initials={initials} />
+          <div className="min-w-0 break-words">
+            <h2 className="section-title">{profile.fullname}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {profile.employeeCode} · {profile.position}
+            </p>
+          </div>
         </div>
+        {action && <div className="profile-information-action">{action}</div>}
       </div>
-      <div className="grid gap-5 md:grid-cols-2 md:gap-6">
+      <div className="profile-information-columns grid gap-5 md:grid-cols-2 md:gap-6">
         <section aria-labelledby="personal-information-title" className="min-w-0">
           <h3 id="personal-information-title" className="section-title mb-3">
             Thông tin cá nhân
@@ -44,7 +53,9 @@ export function ProfileInformation({
             ]}
           />
           {!profile.address && (
-            <p className="mt-2 text-xs leading-5 text-warning">{addressNotice}</p>
+            <p className="profile-address-notice mt-2 text-xs leading-5 text-warning">
+              {addressNotice}
+            </p>
           )}
         </section>
         <section

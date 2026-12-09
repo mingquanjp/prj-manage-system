@@ -2,7 +2,7 @@
 
 **Chốt kiểm thử 27/10/2026:** luồng nhân viên chỉ tạo ADD/UPDATE theo official, không bộ chọn loại/gỡ; thử gửi REMOVE mới phải bị chặn. REMOVE trong thiết kế và ca xử lý cũ bên dưới chỉ là tương thích dữ liệu/lịch sử, không là chức năng tạo yêu cầu mới. Không bổ sung ngoại lệ Giám đốc tự duyệt; kỹ năng cá nhân của Giám đốc đang hoãn xem xét theo [workflow](skill_approval_workflow.md). Đây là kỳ vọng kiểm thử, kết quả thực chạy xem web/README.
 
-**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là thiết kế DB, chưa triển khai DDL/migration hoặc backend nghiệp vụ; tiến độ frontend mô phỏng xem [sổ công việc](../../web/README.md#sổ-công-việc).
+**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là đặc tả và thiết kế đích, không phải bảng tiến độ. Phạm vi đã triển khai và bằng chứng kiểm thử xem [bản đồ tài liệu](../../docs/README.md); contract từng đợt ưu tiên mô tả API/schema tương ứng.
 
 
 ## Bổ sung 2026-10-13 — Nguồn nhân lực chung

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useLocation, useNavigate } from "react-router"
+import { PlusIcon, ReloadIcon, MagnifyingGlassIcon, ListBulletIcon } from "@radix-ui/react-icons"
 import { Button } from "@/components/ui/button"
 import type { AuthSession } from "../session/auth-session"
 import {
@@ -111,7 +112,7 @@ export function ServerProjectStructure({
   }
   return (
     <section
-      className="space-y-5"
+      className="server-project-structure space-y-5"
       aria-label="Cấu trúc dự án"
       aria-busy={state.phase === "loading"}
     >
@@ -133,11 +134,12 @@ export function ServerProjectStructure({
               refresh.current()
             }}
           >
-            Tải lại cấu trúc
+            <ReloadIcon aria-hidden="true" /> Tải lại cấu trúc
           </Button>
           {project.permissions.edit_structure && (
             <>
               <Button
+                size="sm"
                 variant="outline"
                 disabled={locked || state.mustReload}
                 onClick={(event) => {
@@ -145,7 +147,7 @@ export function ServerProjectStructure({
                   resource.openGroup()
                 }}
               >
-                Tạo nhóm
+                <PlusIcon aria-hidden="true" /> Tạo nhóm
               </Button>
               <Button
                 disabled={locked || state.mustReload}
@@ -154,7 +156,7 @@ export function ServerProjectStructure({
                   void resource.openTask(undefined, query.groupId)
                 }}
               >
-                Tạo công việc
+                <PlusIcon aria-hidden="true" /> Tạo công việc
               </Button>
             </>
           )}
@@ -191,26 +193,29 @@ export function ServerProjectStructure({
         </p>
       )}
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="project-filter-bar"
         onSubmit={(event) => {
           event.preventDefault()
           go({ ...query, q: search, page: 1 })
         }}
       >
-        <label className="w-full min-w-0 sm:flex-1 sm:max-w-sm">
+        <label className="project-filter-search">
           <span className="field-label">Tìm công việc</span>
-          <input
-            name="task_search"
-            className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Mã hoặc tên công việc"
-          />
+          <span className="relative mt-2 block">
+            <MagnifyingGlassIcon className="project-search-icon" aria-hidden="true" />
+            <input
+              name="task_search"
+              className="field w-full pl-10"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Mã hoặc tên công việc"
+            />
+          </span>
         </label>
-        <label className="w-full min-w-0 sm:w-auto sm:max-w-xs">
+        <label className="project-filter-group">
           <span className="field-label">Nhóm công việc</span>
           <select
-            className="rounded-lg border border-border bg-white px-3 py-2 text-sm mt-2 w-full"
+            className="field mt-2 w-full"
             value={query.groupId ?? ""}
             disabled={locked}
             onChange={(event) => {
@@ -232,7 +237,7 @@ export function ServerProjectStructure({
         </Button>
       </form>
       {project.permissions.edit_structure && state.groups && state.groups.length > 0 && (
-        <details className="rounded-lg border border-border bg-white p-4">
+        <details className="project-group-manager">
           <summary className="cursor-pointer text-sm font-medium">
             Quản lý nhóm công việc ({state.groups.length})
           </summary>
@@ -273,15 +278,35 @@ export function ServerProjectStructure({
         </p>
       )}
       {state.tasks && (
-        <>
-          <div className="overflow-x-auto rounded-lg border border-border bg-white">
-            <table className="w-full min-w-[640px] text-left text-sm">
+        <div className="project-results">
+          <div className="project-results-heading">
+            <h3 className="text-sm font-semibold">Danh sách công việc</h3>
+            <span className="text-xs text-muted-foreground">
+              {state.tasks.total} công việc theo bộ lọc hiện hành
+            </span>
+          </div>
+          <div
+            className="project-table-scroll"
+            role="region"
+            aria-label="Bảng công việc, cuộn ngang để xem đầy đủ"
+            tabIndex={0}
+          >
+            <table className="project-table task-table w-full min-w-[700px] text-left text-sm">
+              <caption className="sr-only">Danh sách công việc trong dự án</caption>
               <thead>
                 <tr className="table-heading">
-                  <th className="p-4">Công việc</th>
-                  <th className="p-4">Nhóm</th>
-                  <th className="p-4">Trạng thái</th>
-                  <th className="p-4">Ước lượng</th>
+                  <th scope="col" className="p-4">
+                    Công việc
+                  </th>
+                  <th scope="col" className="p-4">
+                    Nhóm
+                  </th>
+                  <th scope="col" className="p-4">
+                    Trạng thái
+                  </th>
+                  <th scope="col" className="p-4">
+                    Ước lượng
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -290,36 +315,50 @@ export function ServerProjectStructure({
                     <td className="p-4">
                       <button
                         type="button"
-                        className="text-left font-medium underline-offset-4 hover:underline focus-visible:outline-2"
+                        className="task-name-button"
+                        aria-label={`${task.task_code} · ${task.task_name}`}
                         onClick={(event) => {
                           detailTrigger.current = event.currentTarget
                           go(query, task.task_id)
                         }}
                       >
-                        {task.task_code} · {task.task_name}
+                        <span className="project-task-mark" aria-hidden="true">
+                          <ListBulletIcon />
+                        </span>
+                        <span>
+                          {task.task_name}
+                          <span className="mt-1 block font-mono text-xs font-normal text-muted-foreground">
+                            {task.task_code}
+                          </span>
+                        </span>
                       </button>
                     </td>
-                    <td className="p-4">{task.group_name}</td>
                     <td className="p-4">
-                      {taskStatuses[task.status as keyof typeof taskStatuses]}
+                      <span className="project-group-label">{task.group_name}</span>
                     </td>
-                    <td className="p-4">{task.estimate_hours} giờ</td>
+                    <td className="p-4">
+                      <span className="project-status" data-status={task.status}>
+                        {taskStatuses[task.status as keyof typeof taskStatuses]}
+                      </span>
+                    </td>
+                    <td className="p-4 tabular-nums">{task.estimate_hours} giờ</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!state.tasks.items.length && (
-              <p className="p-5 text-sm text-muted-foreground">
+              <p className="project-empty text-sm text-muted-foreground">
                 Không có công việc phù hợp. Thử thay đổi bộ lọc hoặc tạo công việc khi được phép.
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div className="project-pagination">
             <p>
               Trang {query.page} · {state.tasks.total} công việc
             </p>
             <div className="flex gap-2">
               <Button
+                size="sm"
                 variant="outline"
                 disabled={locked || query.page <= 1}
                 onClick={() => go({ ...query, page: query.page - 1 })}
@@ -327,6 +366,7 @@ export function ServerProjectStructure({
                 Trang trước
               </Button>
               <Button
+                size="sm"
                 variant="outline"
                 disabled={locked || query.page * query.pageSize >= state.tasks!.total}
                 onClick={() => go({ ...query, page: query.page + 1 })}
@@ -335,7 +375,7 @@ export function ServerProjectStructure({
               </Button>
             </div>
           </div>
-        </>
+        </div>
       )}
       {parsed.taskId !== undefined && !state.editor && (
         <ServerTaskDetail

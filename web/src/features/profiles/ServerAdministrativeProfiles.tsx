@@ -1,5 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
+import {
+  ArrowLeftIcon,
+  ReloadIcon,
+  MagnifyingGlassIcon,
+  Pencil1Icon,
+  PersonIcon,
+} from "@radix-ui/react-icons"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import type { AuthSession } from "../session/auth-session"
@@ -47,25 +54,40 @@ export function ServerAdministrativeProfiles({
   if (!parsed)
     return (
       <section>
-        <h1 className="text-2xl font-semibold">Đường dẫn hồ sơ chưa hợp lệ</h1>
+        <h1 className="w-fit text-2xl font-semibold">Đường dẫn hồ sơ chưa hợp lệ</h1>
         <Link className="underline" to={root}>
           Về danh sách hồ sơ
         </Link>
       </section>
     )
   const detail = state.detail
+  let heading = "Hồ sơ nhân sự"
+  if (parsed.id) heading = "Chi tiết hồ sơ nhân sự"
   return (
-    <section className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="personnel-heading" tabIndex={-1} className="text-2xl font-semibold">
-          {parsed.id ? "Chi tiết hồ sơ nhân sự" : "Hồ sơ nhân sự"}
-        </h1>
-        <Button variant="outline" disabled={locked || editing} onClick={reload}>
-          Tải lại dữ liệu
+    <section className="personnel-page space-y-6">
+      <p className="text-sm text-muted-foreground">
+        Quản lý nhân sự{" "}
+        <span aria-hidden="true" className="mx-2">
+          /
+        </span>{" "}
+        Hồ sơ nhân sự
+      </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 id="personnel-heading" tabIndex={-1} className="w-fit text-2xl font-semibold">
+            {heading}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Tra cứu và quản lý thông tin hồ sơ chính thức của nhân viên.
+          </p>
+        </div>
+        <Button size="sm" variant="outline" disabled={locked || editing} onClick={reload}>
+          <ReloadIcon aria-hidden="true" /> Tải lại dữ liệu
         </Button>
       </div>
       {parsed.id && (
-        <Link className="inline-block text-sm underline" to={root}>
+        <Link className="personnel-back" to={root}>
+          <ArrowLeftIcon aria-hidden="true" />
           Về danh sách hồ sơ
         </Link>
       )}
@@ -82,30 +104,45 @@ export function ServerAdministrativeProfiles({
       {state.phase === "loading" && <p role="status">Đang tải hồ sơ từ máy chủ…</p>}
       {!parsed.id && (
         <form
-          className="flex flex-wrap gap-2"
+          className="personnel-search"
+          role="search"
           onSubmit={(e) => {
             e.preventDefault()
             navigate(pageUrl(1, search))
           }}
         >
-          <label className="min-w-0 flex-1">
+          <label className="relative min-w-0 flex-1">
+            <MagnifyingGlassIcon aria-hidden="true" className="personnel-search-icon" />
             <span className="sr-only">Tìm theo mã, họ tên hoặc email</span>
             <input
-              className="field workspace-field w-full"
+              className="field workspace-field w-full pl-10"
               placeholder="Tìm mã, họ tên hoặc email"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          <Button type="submit" disabled={locked || [...search].length > 100}>
+          <Button variant="outline" type="submit" disabled={locked || [...search].length > 100}>
             Tìm kiếm
           </Button>
         </form>
       )}
       {state.page && (
-        <>
-          <div className="overflow-x-auto rounded-xl border border-border bg-white">
-            <table className="w-full min-w-[720px] text-left text-sm">
+        <div className="personnel-results">
+          <div className="personnel-results-heading">
+            <h2 className="text-sm font-semibold">
+              Danh sách nhân viên <span className="count ml-2">{state.page.total}</span>
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {state.page.items.length} hồ sơ trên trang này
+            </span>
+          </div>
+          <div
+            className="overflow-x-auto"
+            role="region"
+            aria-label="Bảng hồ sơ nhân sự, cuộn ngang để xem đầy đủ"
+            tabIndex={0}
+          >
+            <table className="personnel-table w-full min-w-[960px] text-left text-sm">
               <caption className="sr-only">Danh sách hồ sơ hành chính</caption>
               <thead className="table-heading">
                 <tr>
@@ -128,19 +165,30 @@ export function ServerAdministrativeProfiles({
                 {state.page.items.map((item) => (
                   <tr className="border-t border-border" key={item.employee_id}>
                     <th scope="row" className="px-4 py-3 font-medium">
-                      {item.fullname}
-                      <span className="block text-xs text-muted-foreground">
-                        {item.employee_code}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="personnel-avatar" aria-hidden="true">
+                          <PersonIcon />
+                        </span>
+                        <span className="whitespace-nowrap">
+                          {item.fullname}
+                          <span className="mt-1 block font-mono text-xs font-normal text-muted-foreground">
+                            {item.employee_code}
+                          </span>
+                        </span>
+                      </div>
                     </th>
-                    <td className="px-4 py-3">{item.company_email}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{item.company_email}</td>
                     <td className="px-4 py-3">{item.department?.name ?? "Chưa cập nhật"}</td>
                     <td className="px-4 py-3">{item.position.name}</td>
                     <td className="px-4 py-3">{item.job_level?.name ?? "Chưa cập nhật"}</td>
-                    <td className="px-4 py-3">{statuses[item.employment_status]}</td>
+                    <td className="px-4 py-3">
+                      <span className="personnel-status" data-status={item.employment_status}>
+                        {statuses[item.employment_status]}
+                      </span>
+                    </td>
                     <td className="px-4 py-3">
                       <Link
-                        className="underline"
+                        className="personnel-detail-link"
                         to={`${root}/${item.employee_id}`}
                         aria-label={`Xem hồ sơ ${item.fullname}`}
                       >
@@ -152,64 +200,109 @@ export function ServerAdministrativeProfiles({
               </tbody>
             </table>
           </div>
-          {!state.page.items.length && <p>Không có hồ sơ ở trang và từ khóa này.</p>}
-          <div className="flex flex-wrap items-center gap-3 text-sm">
+          {!state.page.items.length && (
+            <div className="personnel-empty">
+              <MagnifyingGlassIcon
+                aria-hidden="true"
+                className="mx-auto mb-3 size-6 text-muted-foreground"
+              />
+              <p className="font-medium">Không tìm thấy hồ sơ</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Không có hồ sơ ở trang và từ khóa này. Hãy thử mã, họ tên hoặc email khác.
+              </p>
+            </div>
+          )}
+          <div className="personnel-pagination">
             <span>
               Trang {state.page.page} · Tổng {state.page.total} hồ sơ
             </span>
-            <Button
-              variant="outline"
-              disabled={locked || parsed.query.page <= 1}
-              onClick={() => navigate(pageUrl(parsed.query.page - 1))}
-            >
-              Trang trước
-            </Button>
-            <Button
-              variant="outline"
-              disabled={
-                locked ||
-                parsed.query.page * parsed.query.pageSize >= state.page.total ||
-                parsed.query.page === 2147483647
-              }
-              onClick={() => navigate(pageUrl(parsed.query.page + 1))}
-            >
-              Trang sau
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={locked || parsed.query.page <= 1}
+                onClick={() => navigate(pageUrl(parsed.query.page - 1))}
+              >
+                Trang trước
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={
+                  locked ||
+                  parsed.query.page * parsed.query.pageSize >= state.page.total ||
+                  parsed.query.page === 2147483647
+                }
+                onClick={() => navigate(pageUrl(parsed.query.page + 1))}
+              >
+                Trang sau
+              </Button>
+            </div>
           </div>
-        </>
+        </div>
       )}
       {detail && (
-        <div className="space-y-5 rounded-xl border border-border bg-white p-5">
-          <h2 className="text-lg font-semibold">
-            {detail.fullname} · {detail.employee_code}
-          </h2>
-          <ProfileFields
-            fields={[
-              ["Email công ty", detail.company_email],
-              ["Số điện thoại", detail.phone],
-              ["Địa chỉ", detail.address],
-              ["Phòng ban", detail.department?.name ?? null],
-              ["Vị trí", detail.position.name],
-              ["Cấp bậc", detail.job_level?.name ?? null],
-              ["Trạng thái", statuses[detail.employment_status]],
-            ]}
-          />
-          {detail.address === null && (
-            <p className="rounded-lg bg-warning-soft p-3 text-sm">
-              Địa chỉ chưa cập nhật. HR có thể bổ sung khi có thông tin; không cản trở đăng nhập
-              hoặc sửa trường khác.
-            </p>
-          )}
-          <Button
-            disabled={locked || state.mustReload || !state.catalogs}
-            onClick={() => {
-              setDirty(false)
-              setEditing(true)
-            }}
-          >
-            Chỉnh sửa hồ sơ
-          </Button>
-          <p className="text-xs text-muted-foreground">
+        <div className="personnel-profile">
+          <div className="personnel-profile-heading">
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="personnel-avatar personnel-avatar-large" aria-hidden="true">
+                <PersonIcon className="size-6" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold break-words">{detail.fullname}</h2>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {detail.employee_code}
+                  </span>
+                  <span className="personnel-status" data-status={detail.employment_status}>
+                    {statuses[detail.employment_status]}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <Button
+              disabled={locked || state.mustReload || !state.catalogs}
+              onClick={() => {
+                setDirty(false)
+                setEditing(true)
+              }}
+            >
+              <Pencil1Icon aria-hidden="true" /> Chỉnh sửa hồ sơ
+            </Button>
+          </div>
+          <div className="personnel-profile-sections">
+            <section className="personnel-profile-section" aria-labelledby="personal-info-heading">
+              <h3 id="personal-info-heading" className="mb-5 text-base font-semibold">
+                Thông tin cá nhân
+              </h3>
+              <ProfileFields
+                fields={[
+                  ["Số điện thoại", detail.phone],
+                  ["Địa chỉ", detail.address],
+                ]}
+              />
+              {detail.address === null && (
+                <p className="mt-5 rounded-md border border-border bg-background p-3 text-xs leading-5 text-muted-foreground">
+                  Địa chỉ chưa cập nhật. HR có thể bổ sung khi có thông tin; không cản trở đăng nhập
+                  hoặc sửa trường khác.
+                </p>
+              )}
+            </section>
+            <section className="personnel-profile-section" aria-labelledby="work-info-heading">
+              <h3 id="work-info-heading" className="mb-5 text-base font-semibold">
+                Thông tin công tác
+              </h3>
+              <ProfileFields
+                fields={[
+                  ["Email công ty", detail.company_email],
+                  ["Phòng ban", detail.department?.name ?? null],
+                  ["Vị trí", detail.position.name],
+                  ["Cấp bậc", detail.job_level?.name ?? null],
+                ]}
+              />
+            </section>
+          </div>
+          <p className="border-t border-border px-6 py-4 text-xs leading-5 text-muted-foreground">
             Thay đổi hành chính được lưu audit phía máy chủ. Chưa kết nối giao diện đọc lịch sử
             audit.
           </p>
@@ -223,6 +316,7 @@ export function ServerAdministrativeProfiles({
             else setEditing(open)
           }
         }}
+        wide
         title="Chỉnh sửa hồ sơ hành chính"
         description="Cập nhật trực tiếp dữ liệu chính thức; không tạo đề nghị nhân viên."
         onCloseAutoFocus={(event) => {
@@ -231,7 +325,7 @@ export function ServerAdministrativeProfiles({
         }}
       >
         {detail && state.catalogs && (
-          <div onChange={() => setDirty(true)}>
+          <div className="personnel-editor" onChange={() => setDirty(true)}>
             <AdministrativeProfileForm
               key={route}
               profile={detail}

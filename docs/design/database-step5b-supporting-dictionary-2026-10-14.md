@@ -1,5 +1,7 @@
 # Bước 5B — Dictionary 22 bảng còn lại
 
+> Tài liệu thiết kế/quyết định có mốc lịch sử; không phải inventory schema đang chạy. Nguồn dùng tiếp và bằng chứng theo feature xem [bản đồ tài liệu](../README.md).
+
 **Chốt tiếp nối 27/10/2026 — đề nghị kỹ năng của nhân viên:** luồng hiện tại chỉ bổ sung hoặc điều chỉnh; suy ADD khi chưa có official, UPDATE khi đã có, không cho chọn loại hoặc gửi đề nghị gỡ. Không thêm quyền gỡ trực tiếp cho Giám đốc/HR. Giá trị REMOVE và mô tả xử lý bản ghi cũ được giữ để tương thích thiết kế/lịch sử, không là chức năng tạo đề nghị mới. Không đổi cấu trúc DB; việc thu hồi kỹ năng ngoài luồng này chưa triển khai. Chốt này ưu tiên các mô tả ADD/UPDATE/REMOVE cũ đúng phần thao tác của nhân viên.
 
 **Chốt tiếp nối 26/10/2026:** cấp bậc theo công ty: thêm job_levels (mục 5.1), employees.job_level_id nullable thay seniority_level; HR quản trị và chọn từ danh mục. Tổng hiện hành 33 bảng, chưa DDL/migration. [Quyết định hiện hành](database-review-decisions-2026-10-14.md#quyết-định-tiếp-nối-26102026--cấp-bậc-theo-công-ty-hiện-hành).
@@ -11,7 +13,7 @@
 
 Ngày 14/10/2026. **Bản thiết kế đề xuất để review, chưa DDL/migration.** Cùng [5A](database-step5a-core-dictionary-2026-10-14.md) bao phủ danh mục 33 bảng sau chốt 26/10; bao phủ danh mục không có nghĩa mọi chính sách đã chốt.
 
-Nguồn: [3B](database-step3b-effort-profile-skills-cv-2026-10-13.md), [3C](database-step3c-roles-recommendation-technical-2026-10-13.md), [4C](database-step4c-shared-pool-2026-10-13.md), [quy trình kỹ năng](../../.claude/docs/skill_approval_workflow.md), [hồ sơ](../../.claude/docs/employee_profile_workflow.md), [bảo mật](../../.claude/docs/security.md). Quyết định nghiệp vụ mới ưu tiên hơn V2 và migration hiện có.
+Nguồn: 3B (`database-step3b-effort-profile-skills-cv-2026-10-13.md`, nguồn lịch sử không có trong bộ Git), 3C (`database-step3c-roles-recommendation-technical-2026-10-13.md`, nguồn lịch sử không có trong bộ Git), 4C (`database-step4c-shared-pool-2026-10-13.md`, nguồn lịch sử không có trong bộ Git), [quy trình kỹ năng](../../.claude/docs/skill_approval_workflow.md), [hồ sơ](../../.claude/docs/employee_profile_workflow.md), [bảo mật](../../.claude/docs/security.md). Quyết định nghiệp vụ mới ưu tiên hơn V2 và migration hiện có.
 
 ## Quy ước
 

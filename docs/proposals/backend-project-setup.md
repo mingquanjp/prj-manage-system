@@ -1,6 +1,8 @@
 # Thiết lập dự án và đặc tả công việc — D04
 
-Ngày 05/12/2026. Bộ thiết kế cho mốc báo cáo **10/12/2026**, mã nguồn **PST** (Project Setup and Tasks). Nền thiết kế ban đầu là `main 64d4bb6` sau PR #80, migration head repo `000007`. Bộ nguồn đã merge tại PR #81; Jira gồm Epic DATN-62 và task DATN-63–70. [Bàn giao DATN-63](#bàn-giao-datn-63--pst-t01) ghi phiên bản đối chiếu và đầu vào triển khai. Thiết kế ban đầu giữ snapshot planned tại DATN-63; DATN-67 nối đủ 13 API vào HTTP/PostgreSQL, với [bằng chứng và đầu vào UI](../../scripts/authdb/README.md#datn-67--pst-t05--13-api-thiết-lập-dự-án). Prototype dự án không phải bằng chứng backend hoặc browser server.
+> **Vai trò tài liệu:** thiết kế PST và snapshot đầu vào ngày 05/12/2026. Kết quả triển khai tiếp nối, flow báo cáo và FR coverage xem [bàn giao DATN-70](../api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026) và [ma trận PST](../../scripts/authdb/evidence/pst.md#datn-70--pst-t08--bàn-giao-thiết-lập-dự-án-ngày-1012). Snapshot planned tại T01 không thay trạng thái canonical hiện hành.
+
+Ngày 05/12/2026. Bộ thiết kế cho mốc báo cáo **10/12/2026**, mã nguồn **PST** (Project Setup and Tasks). Nền thiết kế ban đầu là `main 64d4bb6` sau PR #80, migration head repo `000007`. Bộ nguồn đã merge tại PR #81; Jira gồm Epic DATN-62 và task DATN-63–70. [Bàn giao DATN-63](#bàn-giao-datn-63--pst-t01) ghi phiên bản đối chiếu và đầu vào triển khai. Thiết kế ban đầu giữ snapshot planned tại DATN-63; DATN-67 nối đủ 13 API vào HTTP/PostgreSQL, với [bằng chứng và đầu vào UI](../../scripts/authdb/evidence/pst.md#datn-67--pst-t05--13-api-thiết-lập-dự-án). Prototype dự án không phải bằng chứng backend hoặc browser server.
 
 ## 1. Nguồn và hiện trạng
 
@@ -212,7 +214,7 @@ Snapshot nguồn nhập được giữ tại commit `0207f6130405f59b25160b11a6c
 | DATN-65 / T03 | Proposal mục4–7; SQL mục3–5: quyền đọc, picker PM/PTCM và transaction trách nhiệm. Nhận schema/fixture đã kiểm từ T02. |
 | DATN-66 / T04 | Proposal mục5.2–7; SQL mục3–5/7: nhóm/task/requirements, frozen spec và race catalog bằng hai adapter thật. Nhận schema/fixture từ T02. |
 | DATN-67 / T05 | [Canonical 13 thao tác](../api/project-setup.openapi.json), proposal mục6 và các port/outcome T03/T04; chỉ công bố Swagger khi route đã triển khai. |
-| DATN-68 / T06, DATN-69 / T07 | [Brief PST](../../web/README.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012), proposal mục4–6 và API T05; giữ URL/quyền và ranh giới trách nhiệm giao diện đã chốt. |
+| DATN-68 / T06, DATN-69 / T07 | [Brief PST](../../web/HISTORY.md#brief-pst--thiết-lập-dự-án-và-đặc-tả-công-việc-1012), proposal mục4–6 và API T05; giữ URL/quyền và ranh giới trách nhiệm giao diện đã chốt. |
 | DATN-70 / T08 | Proposal mục8; SQL mục7–8 và đầu ra T06/T07: tổng hợp PST-DB01–12, runbook/demo và FR coverage theo kết quả thực. |
 
 **Đầu vào legacy còn phải kiểm tại DATN-64:** repo hiện có migration đến `000007`; đây không phải xác nhận head của DB. Kiểm đầy đủ các bảng/tham chiếu đa hình trong SQL mục1 và dependency thực; chỉ nâng tự động khi toàn miền D04 rỗng. Có dữ liệu, drift hoặc linkage/actor chưa rõ thì dừng trước dirty để review mapping; guard phải kiểm lại dưới khóa DDL. Không suy PTCM/ngày gốc/criteria/actor hoặc làm tròn weight từ dữ liệu cũ. Bảo toàn dữ liệu auth/OAP/PCA/MSK; down chỉ DB case hy sinh rỗng theo guard. T02 bàn giao kết quả từ chối có bảo toàn khi gặp legacy, không nhận đó là nâng cấp dữ liệu thành công.

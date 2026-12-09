@@ -21,7 +21,7 @@ File đích: [DATN trên Figma Make](https://www.figma.com/make/fOXzi51sKaRQbuSK
 - Chốt tiếp nối địa chỉ 20/10: cần bổ sung khi hoàn thiện hồ sơ, không bắt Admin nhập lúc tạo; NULL khi chưa bổ sung, không xóa trắng khi đã có. Nhân viên đề nghị để HR duyệt, HR được sửa trực tiếp. Chỉ nhắc khi thiếu, không chặn công việc hoặc thêm trạng thái; không tra cứu chuyên môn. Xem [quyết định](../../business-baseline-2026-10-20.md). Quy tắc này thay prompt polish từng cho xóa trường tùy chọn; bản Make đã chạy không tự được cập nhật từ việc sửa các file cục bộ.
 
 - Đã chốt 20/10: Admin tạo user và hồ sơ nhân viên ban đầu cùng một lần; HR quản lý hồ sơ về sau. Chi tiết ở [quyết định](../../business-baseline-2026-10-20.md).
-- Công thức cuối, miền trọng số, thang điểm thành phần chưa chốt: dữ liệu điểm hiện có chỉ dùng minh họa, ghi rõ. Không cung cấp cấu hình công thức như chức năng đã hoàn thiện.
+- Trọng số yêu cầu kỹ năng của task là số nguyên 1–5, do PTCM đặt theo [chốt PST 05/12/2026](../../proposals/backend-project-setup.md). Công thức cuối, chuẩn hóa và thang điểm thành phần vẫn chưa chốt; điểm prototype chỉ dùng minh họa, không cung cấp cấu hình công thức như chức năng đã hoàn thiện.
 - Trường tra cứu chỉ chọn trong bốn nhóm nghề nghiệp đã cho phép; chỉ số lịch sử cụ thể còn phải chốt. Chưa dựng KPI tổng hợp tự đặt.
 - Giới hạn tệp minh chứng ngoài CV, cách cấp/reset mật khẩu, thời hạn phiên và mapping CV trùng muộn còn cần đặc tả. Không điền số/quy tắc tùy ý.
 - PDF text/DOCX ≤10 MiB là giới hạn riêng của CV, không tự áp cho mọi minh chứng.

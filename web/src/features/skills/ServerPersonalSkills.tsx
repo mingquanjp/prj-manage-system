@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
-import { PlusIcon } from "@radix-ui/react-icons"
+import { PlusIcon, ReloadIcon, ReaderIcon } from "@radix-ui/react-icons"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import type { AuthSession } from "../session/auth-session"
@@ -15,6 +15,7 @@ import { createPersonalSkillsResource } from "./personal-skills-resource"
 import { parsePersonalSkillsLocation } from "./personal-skills-location"
 import { ServerSkillRequestDetails } from "./ServerSkillRequestDetails"
 import { ServerSkillRequestForm } from "./ServerSkillRequestForm"
+import "./server-skills.css"
 
 export function ServerPersonalSkills({
   session,
@@ -95,14 +96,20 @@ export function ServerPersonalSkills({
   if (detail?.request_id !== parsed.requestId) detail = undefined
   const disabled = busy || state.denied || state.saving
   return (
-    <section className="min-w-0 space-y-7">
+    <section className="server-personal-skills min-w-0 space-y-6">
+      <p className="text-sm text-muted-foreground">
+        Không gian làm việc{" "}
+        <span aria-hidden="true" className="mx-2">
+          /
+        </span>{" "}
+        Kỹ năng của tôi
+      </p>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="eyebrow">CÁ NHÂN</p>
           <h1
             id="personal-skills-heading"
             tabIndex={-1}
-            className="mt-2 text-2xl font-semibold outline-none"
+            className="text-2xl font-semibold outline-none"
           >
             Kỹ năng của tôi
           </h1>
@@ -113,7 +120,7 @@ export function ServerPersonalSkills({
         {!state.denied && (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" disabled={disabled} onClick={reload}>
-              Tải lại
+              <ReloadIcon aria-hidden="true" /> Tải lại
             </Button>
             <Button
               disabled={disabled || state.uncertain}
@@ -129,15 +136,25 @@ export function ServerPersonalSkills({
           </div>
         )}
       </div>
-      <p role="status" className="text-sm leading-6 text-warning">
+      <p role="status" className="skills-message text-sm leading-6 text-warning">
         {state.message}
       </p>
       {!state.denied && (
         <>
           <section aria-labelledby="official-skills-title">
-            <h2 id="official-skills-title" className="section-title mb-4">
-              Kỹ năng chính thức
-            </h2>
+            <div className="skills-section-heading">
+              <div>
+                <h2 id="official-skills-title" className="section-title">
+                  Kỹ năng chính thức
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Năng lực đã được công nhận, dùng để đối chiếu phân công.
+                </p>
+              </div>
+              {official && state.official.phase === "ready" && (
+                <span className="count">{official.total} kỹ năng</span>
+              )}
+            </div>
             {state.official.phase === "loading" && (
               <p className="text-sm text-muted-foreground">Đang tải năng lực chính thức…</p>
             )}
@@ -147,9 +164,15 @@ export function ServerPersonalSkills({
               </p>
             )}
             {official && state.official.phase === "ready" && (
-              <>
-                <div className="overflow-x-auto rounded-xl border border-border bg-white">
-                  <table className="w-full min-w-[640px] text-left text-sm">
+              <div className="skills-results">
+                <div
+                  className="skills-table-scroll"
+                  role="region"
+                  aria-label="Bảng kỹ năng chính thức, cuộn ngang để xem đầy đủ"
+                  tabIndex={0}
+                >
+                  <table className="skills-table official-skills-table w-full min-w-[720px] text-left text-sm">
+                    <caption className="sr-only">Kỹ năng chính thức đã được công nhận</caption>
                     <thead className="table-heading">
                       <tr>
                         <th scope="col" className="px-4 py-3">
@@ -174,10 +197,17 @@ export function ServerPersonalSkills({
                         return (
                           <tr key={entry.employee_skill_id} className="border-t border-border">
                             <th scope="row" className="max-w-xs px-4 py-3 font-medium">
-                              <span className="break-words">{entry.skill.name}</span>
-                              <p className="mt-1 text-xs font-normal text-muted-foreground">
-                                {entry.skill.category.name}
-                              </p>
+                              <div className="flex items-center gap-3">
+                                <span className="skills-identity-mark" aria-hidden="true">
+                                  <ReaderIcon />
+                                </span>
+                                <div className="min-w-0">
+                                  <span className="break-words">{entry.skill.name}</span>
+                                  <p className="mt-1 text-xs font-normal text-muted-foreground">
+                                    {entry.skill.category.name}
+                                  </p>
+                                </div>
+                              </div>
                               {entry.values.note !== null && (
                                 <p className="mt-2 whitespace-pre-wrap break-words text-xs font-normal text-muted-foreground">
                                   {entry.values.note}
@@ -185,7 +215,12 @@ export function ServerPersonalSkills({
                               )}
                             </th>
                             <td className="px-4 py-3">
-                              {skillLevels[entry.values.proficiency_level]}
+                              <span
+                                className="server-skill-level"
+                                data-level={entry.values.proficiency_level}
+                              >
+                                {skillLevels[entry.values.proficiency_level]}
+                              </span>
                             </td>
                             <td className="px-4 py-3 tabular-nums">{years}</td>
                             <td className="px-4 py-3 text-xs leading-6 text-muted-foreground">
@@ -199,17 +234,18 @@ export function ServerPersonalSkills({
                     </tbody>
                   </table>
                   {official.total === 0 && (
-                    <p className="p-5 text-sm text-muted-foreground">
+                    <p className="skills-empty text-sm text-muted-foreground">
                       Chưa có kỹ năng chính thức. Gửi đề nghị để được xét duyệt.
                     </p>
                   )}
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <div className="skills-pagination">
                   <span>
                     {official.total} kỹ năng · Trang {officialPage}
                   </span>
                   <div className="flex gap-2">
                     <Button
+                      size="sm"
                       variant="outline"
                       disabled={disabled || officialPage <= 1}
                       onClick={() => setOfficialPage(officialPage - 1)}
@@ -217,6 +253,7 @@ export function ServerPersonalSkills({
                       Trước
                     </Button>
                     <Button
+                      size="sm"
                       variant="outline"
                       disabled={disabled || officialPage * 20 >= official.total}
                       onClick={() => setOfficialPage(officialPage + 1)}
@@ -225,7 +262,7 @@ export function ServerPersonalSkills({
                     </Button>
                   </div>
                 </div>
-              </>
+              </div>
             )}
           </section>
           <section aria-labelledby="skill-history-title">
@@ -270,52 +307,85 @@ export function ServerPersonalSkills({
               </p>
             )}
             {history && state.list.phase === "ready" && (
-              <>
-                <div className="space-y-3">
-                  {history.items.map((request) => {
-                    let operation = "Thêm kỹ năng"
-                    if (request.operation === "UPDATE") operation = "Điều chỉnh"
-                    return (
-                      <article
-                        key={request.request_id}
-                        className="rounded-lg border border-border bg-white p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="min-w-0 text-sm leading-6">
-                            <h3 className="break-words font-medium">
-                              {request.skill.name} · {operation}
-                            </h3>
-                            <p>
-                              {skillStatuses[request.status]} ·{" "}
+              <div className="skills-results">
+                <div
+                  className="skills-table-scroll"
+                  role="region"
+                  aria-label="Bảng đề nghị kỹ năng, cuộn ngang để xem đầy đủ"
+                  tabIndex={0}
+                >
+                  <table className="skills-table skill-history-table w-full min-w-[760px] text-left text-sm">
+                    <caption className="sr-only">Đề nghị và lịch sử kỹ năng của tôi</caption>
+                    <thead>
+                      <tr>
+                        {["Kỹ năng", "Nội dung", "Trạng thái", "Ngày gửi", "Chi tiết"].map(
+                          (label) => (
+                            <th key={label} scope="col" className="px-4 py-3">
+                              {label}
+                            </th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.items.map((request) => {
+                        let operation = "Thêm kỹ năng"
+                        if (request.operation === "UPDATE") operation = "Điều chỉnh"
+                        return (
+                          <tr key={request.request_id}>
+                            <th scope="row" className="px-4 py-4 font-medium">
+                              <div className="flex items-center gap-3">
+                                <span className="skills-identity-mark" aria-hidden="true">
+                                  <ReaderIcon />
+                                </span>
+                                <div className="min-w-0">
+                                  <span className="break-words">{request.skill.name}</span>
+                                  <p className="mt-1 text-xs font-normal text-muted-foreground">
+                                    {request.skill.category.name}
+                                  </p>
+                                </div>
+                              </div>
+                            </th>
+                            <td className="px-4 py-4">{operation}</td>
+                            <td className="px-4 py-4">
+                              <span className="server-skill-status" data-status={request.status}>
+                                {skillStatuses[request.status]}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4 tabular-nums">
                               {new Date(request.requested_at).toLocaleString("vi-VN")}
-                            </p>
-                          </div>
-                          <Button
-                            variant="outline"
-                            disabled={disabled}
-                            onClick={() => {
-                              detailReturnFocus.current = document.activeElement as HTMLElement
-                              void navigate(url(parsed.query, request.request_id))
-                            }}
-                          >
-                            Xem đề nghị #{request.request_id}
-                          </Button>
-                        </div>
-                      </article>
-                    )
-                  })}
+                            </td>
+                            <td className="px-4 py-4">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={disabled}
+                                onClick={() => {
+                                  detailReturnFocus.current = document.activeElement as HTMLElement
+                                  void navigate(url(parsed.query, request.request_id))
+                                }}
+                              >
+                                Xem đề nghị #{request.request_id}
+                              </Button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
                   {history.total === 0 && (
-                    <p className="rounded-lg border border-border bg-white p-5 text-sm text-muted-foreground">
+                    <p className="skills-empty text-sm text-muted-foreground">
                       Chưa có đề nghị theo bộ lọc này.
                     </p>
                   )}
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <div className="skills-pagination">
                   <span>
                     {history.total} đề nghị · Trang {parsed.query.page}
                   </span>
                   <div className="flex gap-2">
                     <Button
+                      size="sm"
                       variant="outline"
                       disabled={disabled || parsed.query.page <= 1}
                       onClick={() => {
@@ -325,6 +395,7 @@ export function ServerPersonalSkills({
                       Trước
                     </Button>
                     <Button
+                      size="sm"
                       variant="outline"
                       disabled={
                         disabled || parsed.query.page * parsed.query.pageSize >= history.total
@@ -337,7 +408,7 @@ export function ServerPersonalSkills({
                     </Button>
                   </div>
                 </div>
-              </>
+              </div>
             )}
           </section>
         </>
@@ -358,7 +429,7 @@ export function ServerPersonalSkills({
           }}
         >
           <form
-            className="space-y-4"
+            className="server-skill-picker space-y-4"
             onSubmit={(event) => {
               event.preventDefault()
               if (!selectedSkill || state.loadingPicker || busy) return
@@ -394,7 +465,7 @@ export function ServerPersonalSkills({
             <p role="alert" className="text-sm text-warning">
               {state.message}
             </p>
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="skills-form-actions flex flex-wrap justify-end gap-2">
               <Button
                 variant="outline"
                 disabled={state.loadingPicker}
@@ -456,7 +527,7 @@ export function ServerPersonalSkills({
           {detail && state.detail.phase === "ready" && (
             <ServerSkillRequestDetails detail={detail} />
           )}
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <div className="skills-form-actions mt-5 flex flex-wrap justify-end gap-2">
             <Button variant="outline" disabled={disabled} onClick={reload}>
               Tải lại
             </Button>

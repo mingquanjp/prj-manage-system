@@ -1,8 +1,21 @@
-# Swagger UI dev cho auth và danh mục tổ chức
+# Swagger UI dev và các contract API
 
 Cách chạy hằng ngày, kịch bản FE và ma trận kiểm chứng: [runbook auth FE–backend](auth-runbook.md). Các harness dưới đây chỉ phục vụ kiểm riêng, không thay `pnpm dev`.
 
-Swagger đọc [contract auth](auth.openapi.json) và phần danh mục/hồ sơ đã triển khai từ [contract OAP](organization-accounts-profile.openapi.json), được nhúng bằng [embed.go](embed.go) và phục vụ bởi [HTTP transport](../../internal/transport/http/swagger.go). Chọn nhóm Xác thực/Tổ chức và hồ sơ trên trang; bản hiển thị OAP lọc 13 operation từ canonical spec, không tạo bản contract viết tay hoặc annotation trong handler. Nguồn hành vi API và bằng chứng backend ở [proposal mục 6.2.13](../proposals/backend-auth-session-implementation.md#6213-tích-hợp-năm-api-với-postgresql--datn-18--auth-t17-12112026).
+Swagger lấy contract từ các nguồn canonical dưới đây qua [embed.go](embed.go) và [HTTP transport](../../internal/transport/http/swagger.go). Router ứng dụng đầy đủ công bố các nhóm sau; router kiểm riêng chỉ công bố phần đã lắp dependency. Không tạo bản contract viết tay hoặc annotation trong handler.
+
+| Nhóm trên Swagger | Số thao tác | Nguồn canonical |
+|---|---|---|
+| Xác thực | 5 | [Auth](auth.openapi.json) |
+| Tổ chức, tài khoản và hồ sơ | 16 | [OAP](organization-accounts-profile.openapi.json) |
+| Đề nghị hồ sơ | 5 | [PCA](profile-change-approval.openapi.json) |
+| Thông báo hồ sơ và kỹ năng | 2 | [PCA](profile-change-approval.openapi.json) |
+| Hồ sơ hành chính HR | 3 | [PCA](profile-change-approval.openapi.json) |
+| Danh mục kỹ năng | 8 | [MSK](manual-skills.openapi.json) |
+| Năng lực và đề nghị kỹ năng | 6 | [MSK](manual-skills.openapi.json) |
+| Thiết lập dự án và đặc tả công việc | 13 | [PST](project-setup.openapi.json) |
+
+Các mục mang mã DATN bên dưới ghi phạm vi và bằng chứng tại thời điểm bàn giao, không phải giới hạn của router hiện tại. Bằng chứng xuyên luồng mới nhất của từng miền được dẫn tại [bản đồ tài liệu](../README.md); spec hiển thị được không chứng minh DB hoặc browser đã được kiểm.
 
 ## Mở tài liệu cùng ứng dụng local
 
@@ -11,7 +24,7 @@ Từ `web/`, chạy `pnpm dev`, rồi mở:
 - FE: `http://127.0.0.1:5174/`.
 - Swagger trên **chính backend Go**: `http://127.0.0.1:8080/docs/` (`/docs` redirect về `/docs/`).
 
-Không cần chạy Swagger harness hoặc thêm terminal backend. Localdev lắp một router/DB chung cho năm API auth, 12 API danh mục và tài liệu; limiter auth giữ policy riêng. Để FE và Swagger đều thử mutation được, chỉ command localdev nhận đúng hai Origin `http://127.0.0.1:5174` và `http://127.0.0.1:8080`; vẫn kiểm cookie/CSRF, không CORS/Origin wildcard, không nhận localhost thay127.0.0.1. Cookie theo host, không theo port: FE và Swagger local chia sẻ cùng phiên, đăng xuất ở một nơi ảnh hưởng nơi còn lại; login lại phải lấy CSRF mới.
+Không cần chạy Swagger harness hoặc thêm terminal backend. Localdev lắp router/DB chung cho các nhóm API trên và tài liệu; limiter auth giữ policy riêng. Để FE và Swagger đều thử mutation được, chỉ command localdev nhận đúng hai Origin `http://127.0.0.1:5174` và `http://127.0.0.1:8080`; vẫn kiểm cookie/CSRF, không CORS/Origin wildcard, không nhận localhost thay127.0.0.1. Cookie theo host, không theo port: FE và Swagger local chia sẻ cùng phiên, đăng xuất ở một nơi ảnh hưởng nơi còn lại; login lại phải lấy CSRF mới.
 
 `cmd/server` bình thường vẫn chỉ chấp nhận `APP_ORIGIN` cấu hình. Chỉ APP_ENV=dev mở docs, production404. Chạy backend production không tự bật ngoại lệ local hoặc Swagger. Cổng8080 bị chiếm thì runner dừng, không kill dự án khác. Cách chạy/dừng/dữ liệu giả tại [web README](../../web/README.md#chạy-fe-auth-thật--datn-19--auth-t18).
 
@@ -57,13 +70,13 @@ UI tiếng Anh là giao diện gốc của Swagger; hướng dẫn và mô tả 
 
 Swagger dev có nhóm **Danh mục kỹ năng** tại `/docs/skill-catalog.openapi.json`, lọc tám operation nhóm kỹ năng/kỹ năng từ canonical MSK khi dependency đã lắp. Mọi phiên thường được GET để chọn; chỉ Giám đốc được POST/PATCH/DELETE. Production không mở nhóm tài liệu này.
 
-Đăng nhập Giám đốc, lấy CSRF từ phiên hiện hành, tạo nhóm rồi tạo kỹ năng thuộc nhóm. Trước PATCH/DELETE, đọc tên và category_id hiện hành để gửi đúng `expected_before`. No-op không sinh audit; stale hoặc còn tham chiếu trả409. Sáu API năng lực/đề nghị kỹ năng được công bố riêng tại nhóm DATN-57 bên dưới. Lệnh, kết quả HTTP/PG và giới hạn ở [runbook DATN-52](../../scripts/authdb/README.md#datn-52--msk-t03--api-danh-mục-kỹ-năng).
+Đăng nhập Giám đốc, lấy CSRF từ phiên hiện hành, tạo nhóm rồi tạo kỹ năng thuộc nhóm. Trước PATCH/DELETE, đọc tên và category_id hiện hành để gửi đúng `expected_before`. No-op không sinh audit; stale hoặc còn tham chiếu trả409. Sáu API năng lực/đề nghị kỹ năng được công bố riêng tại nhóm DATN-57 bên dưới. Lệnh, kết quả HTTP/PG và giới hạn ở [runbook DATN-52](../../scripts/authdb/evidence/msk.md#datn-52--msk-t03--api-danh-mục-kỹ-năng).
 
 ## DATN-47 — ba API HR hồ sơ hành chính
 
 Khi composition root đã lắp dependency F4, Swagger dev có nhóm **Hồ sơ hành chính HR** từ `/docs/administrative-profile.openapi.json`. Spec được lọc từ [canonical PCA](profile-change-approval.openapi.json), chỉ gồm GET list, GET administrative-profile và PATCH employee. Giữ nguyên các nhóm auth/OAP/đề nghị/thông báo; không mở tài liệu production.
 
-Đăng nhập HR có phiên thường, lấy CSRF, đọc chi tiết trước PATCH và gửi đúng tập trường before/changes. Đổi email thực sự thu hồi mọi phiên target; HR tự đổi email có thể nhận200 rồi request tiếp theo401, cần đăng nhập bằng email mới. No-op không thu hồi phiên. Không nhập credential thật vào evidence hoặc nhận200 khi kết quả commit chưa rõ; GET đối soát trước thao tác mới. Bằng chứng HTTP/PG và giới hạn tại [runbook DATN-47](../../scripts/authdb/README.md#datn-47--pca-t11--api-hr-sửa-trực-tiếp-hồ-sơ); nhóm Swagger này chưa phải UI quản lý hồ sơ DATN-48.
+Đăng nhập HR có phiên thường, lấy CSRF, đọc chi tiết trước PATCH và gửi đúng tập trường before/changes. Đổi email thực sự thu hồi mọi phiên target; HR tự đổi email có thể nhận200 rồi request tiếp theo401, cần đăng nhập bằng email mới. No-op không thu hồi phiên. Không nhập credential thật vào evidence hoặc nhận200 khi kết quả commit chưa rõ; GET đối soát trước thao tác mới. Bằng chứng HTTP/PG và giới hạn tại [runbook DATN-47](../../scripts/authdb/evidence/pca.md#datn-47--pca-t11--api-hr-sửa-trực-tiếp-hồ-sơ); nhóm Swagger này chưa phải UI quản lý hồ sơ DATN-48.
 
 ## Tài nguyên và CSP
 
@@ -83,7 +96,7 @@ node --test scripts/check-swagger.test.mjs scripts/check-auth-contract.test.mjs 
 node scripts/check-harness.mjs
 ```
 
-Go httptest kiểm dev/prod, asset/method allowlist, MIME, security headers, HEAD và spec phục vụ khớp byte nguồn. Node kiểm checksum vendor và bootstrap request policy bằng VM; không phải rendering/browser test. Integration HTTP/DB hồi quy dùng lệnh [DATN-18](../../scripts/authdb/README.md#tích-hợp-http-và-postgresql--datn-18--auth-t17). Bằng chứng browser thực và giới hạn mỗi lượt phải ghi riêng, không suy từ static tests.
+Go httptest kiểm dev/prod, asset/method allowlist, MIME, security headers, HEAD và spec phục vụ khớp byte nguồn. Node kiểm checksum vendor và bootstrap request policy bằng VM; không phải rendering/browser test. Integration HTTP/DB hồi quy dùng lệnh [DATN-18](../../scripts/authdb/evidence/auth.md#tích-hợp-http-và-postgresql--datn-18--auth-t17). Bằng chứng browser thực và giới hạn mỗi lượt phải ghi riêng, không suy từ static tests.
 
 Lượt triển khai 12/11/2026 đã đạt Go vet/test/build; vet build tag integration/swaggerdemo; 28 kiểm thử Node Swagger/contract/harness; kiểm kê harness và git diff check. Integration HTTP transport + cmd/server với `-race -tags=integration -p 1` đạt trên PostgreSQL test sở hữu. Harness demo đã mở loopback và HEAD `/docs/` trả 200 cùng CSP/security headers; chưa tính là browser proof. Công cụ browser hiện báo local browser use bị tắt trong Work settings nên rendering/CSP, cookie tự gửi và CSRF qua Swagger trên trình duyệt vẫn chờ kiểm; mất mạng thật, proxy FE và scan dependency cũng chưa thực hiện. Review read-only của agent hỗ trợ không phát hiện lỗi actionable sau khi sửa allowlist embed và default Origin.
 
@@ -135,7 +148,7 @@ python3 scripts/authdb/manage.py run -- go test -tags=integration ./internal/rep
 ```
 
 Chạy mỗi lượt DB tuần tự qua runner đã xác minh PG18/owner. Bằng chứng, phạm vi
-fault injection và kết quả thực chạy ở [runbook PostgreSQL](../../scripts/authdb/README.md#datn-26--http-danh-mục-và-swagger-dev).
+fault injection và kết quả thực chạy ở [runbook PostgreSQL](../../scripts/authdb/evidence/oap.md#datn-26--http-danh-mục-và-swagger-dev).
 Swagger httptest/VM không thay browser rendering, cookie hoặc CSP qua browser.
 UI danh mục vẫn prototype, chưa nối API; không dùng ticket này nhận OAP-T05 đạt.
 Không thêm migration, biến môi trường, dependency hoặc truy cập Neon.
@@ -165,7 +178,7 @@ helper auth, không UPDATE email legacy. Không có credential, role, CV, lịch
 Kiểm route/DTO/canonical subset bằng Go httptest; kiểm interceptor Swagger bằng
 `scripts/check-swagger.test.mjs`. Các kiểm này không thay browser rendering hoặc
 HTTPS production. HTTP + PostgreSQL test và bàn giao OAP-T07 xem
-[runbook PostgreSQL](../../scripts/authdb/README.md#datn-28--api-hồ-sơ-chính-chủ).
+[runbook PostgreSQL](../../scripts/authdb/evidence/oap.md#datn-28--api-hồ-sơ-chính-chủ).
 Chưa nối UI hồ sơ; không tự mở thêm quyền đọc toàn bộ hồ sơ hoặc sửa hồ sơ.
 
 ## DATN-35 — inventory toàn phạm vi OAP
@@ -181,7 +194,7 @@ Trạng thái hiện hành thay các ghi nhận phạm vi cũ DATN-26/28 ở tr�
 | `/api/employees/{id}` | GET hồ sơ chính chủ |
 | `/api/users` | GET danh sách tài khoản |
 
-Ngày18/11/2026 đối chiếu JSON public từ backend local8080: từng operation OAP/auth khớp canonical, tổng16+5. Test `TestApplicationOAPRouteInventoryMatchesCanonicalSwagger` đối chiếu toàn bộ method/path của Chi router ghép và nội dung paths Swagger với canonical, không chỉ đếm operation. Test không chứng minh runtime SQL/DTO; HTTP+PG suite có bằng chứng riêng tại [runbook DB](../../scripts/authdb/README.md#datn-35--ma-trận-bàn-giao-postgresql-oap).
+Ngày18/11/2026 đối chiếu JSON public từ backend local8080: từng operation OAP/auth khớp canonical, tổng16+5. Test `TestApplicationOAPRouteInventoryMatchesCanonicalSwagger` đối chiếu toàn bộ method/path của Chi router ghép và nội dung paths Swagger với canonical, không chỉ đếm operation. Test không chứng minh runtime SQL/DTO; HTTP+PG suite có bằng chứng riêng tại [runbook DB](../../scripts/authdb/evidence/oap.md#datn-35--ma-trận-bàn-giao-postgresql-oap).
 
 UI danh mục/tài khoản/hồ sơ đã nối server mode; [runbook demo UI](auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail) là điểm vào báo cáo. Thử POST tạo bằng Swagger cũng có thể gửi Gmail thật theo cấu hình backend, chỉ dùng mailbox được phép; không lặp POST khi mất phản hồi. Swagger vẫn chỉ dev, không mở production docs hoặc CORS.
 
@@ -191,13 +204,13 @@ Backend ứng dụng công bố thêm nhóm **Đề nghị hồ sơ** tại `/do
 
 Đăng nhập phiên thường rồi lấy CSRF như hướng dẫn trên. Gửi đề nghị cần `Idempotency-Key` UUIDv4 mới, body theo canonical và đúng employee_id chính chủ; approve dùng `{}`, reject dùng `{reason}` và phải là HR hiện hành. Không lấy user_id thay employee_id. Khi mất phản hồi mutation, GET danh sách/chi tiết để đối soát, không tự gửi lại. Body PCA tối đa65536 byte thực đọc; auth/OAP vẫn8192.
 
-Go httptest/HTTP+PostgreSQL test, inventory router và test bootstrap VM đạt ngày23/11/2026; nguồn/lệnh/giới hạn tại [runbook DATN-41](../../scripts/authdb/README.md#datn-41--pca-t05--năm-api-đề-nghị-hồ-sơ). Chưa kiểm browser rendering/CSRF qua Swagger cho PCA hoặc nối UI PCA; không dùng spec render thay runtime proof.
+Go httptest/HTTP+PostgreSQL test, inventory router và test bootstrap VM đạt ngày23/11/2026; nguồn/lệnh/giới hạn tại [runbook DATN-41](../../scripts/authdb/evidence/pca.md#datn-41--pca-t05--năm-api-đề-nghị-hồ-sơ). Chưa kiểm browser rendering/CSRF qua Swagger cho PCA hoặc nối UI PCA; không dùng spec render thay runtime proof.
 
 ## DATN-54 — thông báo hồ sơ và kỹ năng
 
 Nhóm Swagger **Thông báo hồ sơ và kỹ năng** dùng hai API chính chủ hiện có: GET danh sách và POST đánh dấu đã đọc. Canonical PCA giữ sáu loại sự kiện và hai resource tương ứng; không thêm endpoint hoặc quyền xem đề nghị từ thao tác read.
 
-Dữ liệu kỹ năng cần được tạo bởi luồng gửi/duyệt khi các luồng đó được nối. Fixture trong [runbook DATN-54](../../scripts/authdb/README.md#datn-54--msk-t05--thông-báo-kỹ-năng) chỉ kiểm đọc/read trên PostgreSQL test, không nhận là luồng gửi/duyệt hoặc UI thông báo đã hoàn thành.
+Dữ liệu kỹ năng cần được tạo bởi luồng gửi/duyệt khi các luồng đó được nối. Fixture trong [runbook DATN-54](../../scripts/authdb/evidence/msk.md#datn-54--msk-t05--thông-báo-kỹ-năng) chỉ kiểm đọc/read trên PostgreSQL test, không nhận là luồng gửi/duyệt hoặc UI thông báo đã hoàn thành.
 
 ## DATN-57 — sáu API năng lực và đề nghị kỹ năng
 
@@ -205,7 +218,7 @@ Swagger dev có nhóm **Năng lực và đề nghị kỹ năng** tại `/docs/s
 
 Đăng nhập nhân viên, lấy CSRF hiện hành, đọc official theo employee_id của mình và gửi ADD/UPDATE với `Idempotency-Key` UUIDv4 chữ thường. Dùng GET list/detail `scope=self` để đối soát; pending chưa thay official. Giám đốc dùng `scope=review`, đọc version rồi approve/reject với lý do; không tự duyệt. Sau lỗi `COMMIT_OUTCOME_UNKNOWN`, GET đối soát trước thao tác mới, không tự gửi lại.
 
-Lệnh, kết quả HTTP/PostgreSQL và giới hạn tại [runbook DATN-57](../../scripts/authdb/README.md#datn-57--msk-t08--sáu-api-năng-lực-và-đề-nghị-kỹ-năng). UI gửi/xét duyệt chưa thuộc đầu ra này.
+Lệnh, kết quả HTTP/PostgreSQL và giới hạn tại [runbook DATN-57](../../scripts/authdb/evidence/msk.md#datn-57--msk-t08--sáu-api-năng-lực-và-đề-nghị-kỹ-năng). UI gửi/xét duyệt chưa thuộc đầu ra này.
 
 ## DATN-67 — 13 API thiết lập dự án
 
@@ -213,4 +226,4 @@ Swagger dev có nhóm **Thiết lập dự án và đặc tả công việc** t�
 
 Dùng phiên Giám đốc để tạo dự án/chọn PM, phiên PM để chỉ định PTCM, rồi phiên PTCM để tạo nhóm và task. PM/PTCM là trách nhiệm theo employee ID trong dự án; role Giám đốc riêng không mở cấu trúc. Cookie và CSRF theo cách thử request ở trên. Task tạo ở Chờ phân công; chưa có action Start hoặc phân công.
 
-[Lệnh kiểm, bằng chứng HTTP/PostgreSQL và giới hạn DATN-67](../../scripts/authdb/README.md#datn-67--pst-t05--13-api-thiết-lập-dự-án) tách kiểm bootstrap/contract khỏi browser. Chưa có UI dự án server hoặc bộ fixture local riêng để demo PST; hai task UI tiếp nhận phần đó. Không nhận Swagger render hoặc fixture phân công là luồng nghiệp vụ đã đạt.
+[Lệnh kiểm, bằng chứng HTTP/PostgreSQL và giới hạn DATN-67](../../scripts/authdb/evidence/pst.md#datn-67--pst-t05--13-api-thiết-lập-dự-án) tách kiểm bootstrap/contract khỏi browser. Chưa có UI dự án server hoặc bộ fixture local riêng để demo PST; hai task UI tiếp nhận phần đó. Không nhận Swagger render hoặc fixture phân công là luồng nghiệp vụ đã đạt.

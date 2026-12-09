@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
-import { PlusIcon } from "@radix-ui/react-icons"
+import { PlusIcon, ReloadIcon, MagnifyingGlassIcon, BackpackIcon } from "@radix-ui/react-icons"
 import { Button } from "@/components/ui/button"
 import type { AuthSession } from "../session/auth-session"
 import {
@@ -14,6 +14,8 @@ import {
 import { createProjectListResource } from "./project-resource"
 import { parseProjectLocation, projectListUrl } from "./project-location"
 import { ServerProjectCreateDialog } from "./ServerProjectCreateDialog"
+import { ServerProjectProgress } from "./ServerProjectProgress"
+import "./server-projects.css"
 
 export function ServerProjects({
   session,
@@ -88,36 +90,50 @@ export function ServerProjects({
   const page = state.page
   const locked = busy || state.saving || state.denied
   return (
-    <section className="space-y-5">
+    <section className="server-projects space-y-6">
+      <p className="text-sm text-muted-foreground">
+        Không gian làm việc{" "}
+        <span aria-hidden="true" className="mx-2">
+          /
+        </span>{" "}
+        Dự án
+      </p>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">DỰ ÁN</p>
-          <h1
-            id="projects-heading"
-            tabIndex={-1}
-            className="mt-2 text-2xl font-semibold outline-none"
-          >
+          <h1 id="projects-heading" tabIndex={-1} className="text-2xl font-semibold outline-none">
             Dự án
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Thông tin và trách nhiệm theo từng dự án.
           </p>
         </div>
-        {page?.can_create_project && (
+        <div className="flex flex-wrap gap-2">
           <Button
-            disabled={locked || state.mustReload || state.phase !== "ready"}
+            variant="outline"
+            disabled={busy || state.saving}
             onClick={() => {
-              returnFocus.current = document.activeElement as HTMLElement
-              void resource.openCreate()
+              void resource.load(query)
+              document.getElementById("projects-heading")?.focus()
             }}
           >
-            <PlusIcon />
-            Tạo dự án
+            <ReloadIcon aria-hidden="true" /> Tải lại danh sách
           </Button>
-        )}
+          {page?.can_create_project && (
+            <Button
+              disabled={locked || state.mustReload || state.phase !== "ready"}
+              onClick={() => {
+                returnFocus.current = document.activeElement as HTMLElement
+                void resource.openCreate()
+              }}
+            >
+              <PlusIcon />
+              Tạo dự án
+            </Button>
+          )}
+        </div>
       </header>
       <form
-        className="flex flex-wrap items-end gap-3"
+        className="project-filter-bar"
         onSubmit={(event) => {
           event.preventDefault()
           const q = trimProjectText(search)
@@ -129,16 +145,20 @@ export function ServerProjects({
           go({ ...query, q, page: 1 })
         }}
       >
-        <div className="w-full sm:w-72">
+        <div className="project-filter-search">
           <label htmlFor="projects-search" className="field-label">
             Tìm tên hoặc mã dự án
           </label>
-          <input
-            id="projects-search"
-            className="mt-2 w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+          <div className="relative mt-2">
+            <MagnifyingGlassIcon className="project-search-icon" aria-hidden="true" />
+            <input
+              id="projects-search"
+              placeholder="Tên hoặc mã dự án"
+              className="field w-full pl-10"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
           {searchError && (
             <p role="alert" className="mt-1 text-xs text-destructive">
               {searchError}
@@ -151,7 +171,7 @@ export function ServerProjects({
           </label>
           <select
             id="projects-status"
-            className="mt-2 w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
+            className="field mt-2 w-full"
             value={query.status ?? ""}
             onChange={(event) => {
               const next: ProjectQuery = { ...query, page: 1 }
@@ -188,42 +208,84 @@ export function ServerProjects({
         </p>
       )}
       {page && (
-        <>
-          <div className="overflow-x-auto rounded-lg border border-border bg-white">
-            <table className="w-full min-w-[760px] text-left text-sm">
+        <div className="project-results">
+          <div className="project-results-heading">
+            <h2 className="text-sm font-semibold">
+              Danh sách dự án <span className="count ml-2">{page.total}</span>
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {page.items.length} dự án trên trang này
+            </span>
+          </div>
+          <div
+            className="project-table-scroll"
+            role="region"
+            aria-label="Bảng dự án, cuộn ngang để xem đầy đủ"
+            tabIndex={0}
+          >
+            <table className="project-table w-full min-w-[880px] text-left text-sm">
+              <caption className="sr-only">Danh sách dự án theo bộ lọc và quyền hiện hành</caption>
               <thead>
                 <tr className="table-heading">
-                  <th className="p-4">Dự án</th>
-                  <th className="p-4">Trạng thái</th>
-                  <th className="p-4">PM / PTCM</th>
-                  <th className="p-4">Tiến độ nghiệm thu</th>
-                  <th className="p-4">Kết thúc dự kiến</th>
+                  <th scope="col" className="p-4">
+                    Dự án
+                  </th>
+                  <th scope="col" className="p-4">
+                    Trạng thái
+                  </th>
+                  <th scope="col" className="p-4">
+                    PM / PTCM
+                  </th>
+                  <th scope="col" className="p-4">
+                    Tiến độ nghiệm thu
+                  </th>
+                  <th scope="col" className="p-4">
+                    Kết thúc dự kiến
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {page.items.map((project) => {
-                  let progress = "Chưa có dữ liệu",
-                    lead = "Chưa chỉ định PTCM"
-                  if (project.progress.percent !== null)
-                    progress = `${project.progress.percent}% (${project.progress.done_or_closed}/${project.progress.total_effective})`
+                  let lead = "Chưa chỉ định PTCM"
                   if (project.technical_lead) lead = project.technical_lead.fullname
                   return (
                     <tr key={project.project_id} className="border-t border-border">
                       <td className="p-4">
-                        <Link
-                          to={`/projects/${project.project_id}`}
-                          className="font-medium underline-offset-4 hover:underline"
-                        >
-                          {project.project_name}
-                        </Link>
-                        <p className="mt-1 text-xs text-muted-foreground">{project.project_code}</p>
+                        <div className="flex items-center gap-3">
+                          <span className="project-identity-mark" aria-hidden="true">
+                            <BackpackIcon />
+                          </span>
+                          <div className="min-w-0">
+                            <Link
+                              to={`/projects/${project.project_id}`}
+                              className="project-name-link"
+                            >
+                              {project.project_name}
+                            </Link>
+                            <p className="mt-1 font-mono text-xs text-muted-foreground">
+                              {project.project_code}
+                            </p>
+                          </div>
+                        </div>
                       </td>
-                      <td className="p-4">{projectStatusLabels[project.status]}</td>
                       <td className="p-4">
-                        <p>{project.pm.fullname}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">{lead}</p>
+                        <span className="project-status" data-status={project.status}>
+                          {projectStatusLabels[project.status]}
+                        </span>
                       </td>
-                      <td className="p-4">{progress}</td>
+                      <td className="p-4">
+                        <p>
+                          <span className="project-role-label">PM</span>
+                          {project.pm.fullname}
+                        </p>
+                        <p className="mt-2 text-muted-foreground">
+                          <span className="project-role-label">PTCM</span>
+                          {lead}
+                        </p>
+                      </td>
+                      <td className="p-4">
+                        <ServerProjectProgress progress={project.progress} />
+                      </td>
                       <td className="p-4 tabular-nums">{project.planned_end_date}</td>
                     </tr>
                   )
@@ -231,17 +293,18 @@ export function ServerProjects({
               </tbody>
             </table>
             {page.items.length === 0 && (
-              <p className="p-6 text-sm text-muted-foreground">
+              <p className="project-empty text-sm text-muted-foreground">
                 Không có dự án phù hợp với bộ lọc và quyền hiện hành.
               </p>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div className="project-pagination">
             <p>
               Trang {page.page} · {page.total} dự án
             </p>
             <div className="flex gap-2">
               <Button
+                size="sm"
                 variant="outline"
                 disabled={locked || page.page <= 1}
                 onClick={() => go({ ...query, page: query.page - 1 })}
@@ -249,6 +312,7 @@ export function ServerProjects({
                 Trang trước
               </Button>
               <Button
+                size="sm"
                 variant="outline"
                 disabled={locked || page.page * page.page_size >= page.total}
                 onClick={() => go({ ...query, page: query.page + 1 })}
@@ -257,18 +321,8 @@ export function ServerProjects({
               </Button>
             </div>
           </div>
-        </>
+        </div>
       )}
-      <Button
-        variant="outline"
-        disabled={busy || state.saving}
-        onClick={() => {
-          void resource.load(query)
-          document.getElementById("projects-heading")?.focus()
-        }}
-      >
-        Tải lại danh sách
-      </Button>
       {state.editor && (
         <ServerProjectCreateDialog
           resource={resource}

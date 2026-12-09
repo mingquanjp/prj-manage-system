@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
+import { ReloadIcon, PersonIcon, MixerHorizontalIcon } from "@radix-ui/react-icons"
 import { Button } from "@/components/ui/button"
 import type { AuthSession } from "../session/auth-session"
 import { createSkillRequestsApi, skillStatuses, type SkillRequestQuery } from "./skill-requests-api"
 import { createSkillReviewResource } from "./skill-review-resource"
 import { parseSkillReviewsLocation, skillReviewId, skillReviewsUrl } from "./skill-reviews-location"
 import { ServerSkillReviewDialog } from "./ServerSkillReviewDialog"
+import "./server-skills.css"
 
 export function ServerSkillReviews({
   session,
@@ -72,14 +74,23 @@ export function ServerSkillReviews({
   const principal = session.getSnapshot().principal
   if (principal) actorId = principal.user_id
   return (
-    <section className="space-y-5" aria-busy={busy || state.phase === "loading"}>
+    <section
+      className="server-skill-reviews space-y-6"
+      aria-busy={busy || state.phase === "loading"}
+    >
+      <p className="text-sm text-muted-foreground">
+        Quản lý kỹ năng{" "}
+        <span aria-hidden="true" className="mx-2">
+          /
+        </span>{" "}
+        Xét duyệt kỹ năng
+      </p>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="eyebrow">QUẢN TRỊ · GIÁM ĐỐC</p>
           <h1
             id="skill-reviews-heading"
             tabIndex={-1}
-            className="mt-2 text-2xl font-semibold outline-none"
+            className="text-2xl font-semibold outline-none"
           >
             Xét duyệt kỹ năng
           </h1>
@@ -97,14 +108,14 @@ export function ServerSkillReviews({
               document.getElementById("skill-reviews-heading")?.focus()
             }}
           >
-            Tải lại hàng chờ
+            <ReloadIcon aria-hidden="true" /> Tải lại hàng chờ
           </Button>
         )}
       </header>
       {!state.denied && (
         <form
           key={queryKey}
-          className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-white p-4"
+          className="skills-review-filters"
           onSubmit={(event) => {
             event.preventDefault()
             if (locked) return
@@ -130,7 +141,7 @@ export function ServerSkillReviews({
             go(next)
           }}
         >
-          <label className="min-w-40 flex-1">
+          <label className="skills-review-filter">
             <span className="field-label mb-2 block">Trạng thái</span>
             <select
               className="field w-full"
@@ -144,11 +155,12 @@ export function ServerSkillReviews({
               <option value="REJECTED">Đã từ chối</option>
             </select>
           </label>
-          <label className="min-w-40 flex-1">
+          <label className="skills-review-filter">
             <span className="field-label mb-2 block">ID nhân viên</span>
             <input
               className="field w-full"
               name="employee"
+              placeholder="Nhập ID nhân viên"
               onInput={(event) => event.currentTarget.setCustomValidity("")}
               inputMode="numeric"
               pattern="[1-9][0-9]*"
@@ -157,11 +169,12 @@ export function ServerSkillReviews({
               disabled={locked}
             />
           </label>
-          <label className="min-w-40 flex-1">
+          <label className="skills-review-filter">
             <span className="field-label mb-2 block">ID kỹ năng</span>
             <input
               className="field w-full"
               name="skill"
+              placeholder="Nhập ID kỹ năng"
               onInput={(event) => event.currentTarget.setCustomValidity("")}
               inputMode="numeric"
               pattern="[1-9][0-9]*"
@@ -181,7 +194,7 @@ export function ServerSkillReviews({
             </select>
           </label>
           <Button type="submit" variant="outline" disabled={locked}>
-            Lọc đề nghị
+            <MixerHorizontalIcon aria-hidden="true" /> Lọc đề nghị
           </Button>
         </form>
       )}
@@ -196,13 +209,26 @@ export function ServerSkillReviews({
         </p>
       )}
       {page && !state.denied && (
-        <>
-          <div className="overflow-x-auto rounded-xl border border-border bg-white">
-            <table className="w-full min-w-[740px] text-left text-sm">
+        <div className="skills-results">
+          <div className="skills-results-heading">
+            <h2 className="text-sm font-semibold">
+              Danh sách đề nghị <span className="count ml-2">{page.total}</span>
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {page.items.length} đề nghị trên trang này
+            </span>
+          </div>
+          <div
+            className="skills-table-scroll"
+            role="region"
+            aria-label="Bảng xét duyệt kỹ năng, cuộn ngang để xem đầy đủ"
+            tabIndex={0}
+          >
+            <table className="skills-table skill-review-table w-full min-w-[940px] text-left text-sm">
               <caption className="sr-only">Danh sách đề nghị xét duyệt kỹ năng</caption>
               <thead className="table-heading">
                 <tr>
-                  {["Nhân viên", "Kỹ năng", "Nội dung", "Trạng thái", "Ngày gửi", ""].map(
+                  {["Nhân viên", "Kỹ năng", "Nội dung", "Trạng thái", "Ngày gửi", "Chi tiết"].map(
                     (label) => (
                       <th key={label} scope="col" className="px-4 py-3">
                         {label}
@@ -218,11 +244,20 @@ export function ServerSkillReviews({
                   return (
                     <tr key={item.request_id} className="border-t border-border align-top">
                       <td className="px-4 py-3">
-                        <p className="font-medium">{item.employee.fullname}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.employee.employee_code} · {item.employee.position.name} · ID{" "}
-                          {item.employee.employee_id}
-                        </p>
+                        <div className="flex items-start gap-3">
+                          <span className="skills-person-mark" aria-hidden="true">
+                            <PersonIcon />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-medium">{item.employee.fullname}</p>
+                            <p className="mt-1 font-mono text-xs text-muted-foreground">
+                              {item.employee.employee_code} · ID {item.employee.employee_id}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {item.employee.position.name}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <p>{item.skill.name}</p>
@@ -231,7 +266,11 @@ export function ServerSkillReviews({
                         </p>
                       </td>
                       <td className="px-4 py-3">{operation} · Thủ công</td>
-                      <td className="px-4 py-3">{skillStatuses[item.status]}</td>
+                      <td className="px-4 py-3">
+                        <span className="server-skill-status" data-status={item.status}>
+                          {skillStatuses[item.status]}
+                        </span>
+                      </td>
                       <td className="px-4 py-3 tabular-nums">
                         {new Date(item.requested_at).toLocaleString("vi-VN")}
                       </td>
@@ -261,12 +300,13 @@ export function ServerSkillReviews({
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <div className="skills-pagination">
             <span>
               Trang {page.page} · {page.total} đề nghị
             </span>
             <div className="flex gap-2">
               <Button
+                size="sm"
                 variant="outline"
                 disabled={locked || page.page <= 1}
                 onClick={() => go({ ...query, page: page.page - 1 })}
@@ -274,6 +314,7 @@ export function ServerSkillReviews({
                 Trang trước
               </Button>
               <Button
+                size="sm"
                 variant="outline"
                 disabled={locked || page.page * page.page_size >= page.total}
                 onClick={() => go({ ...query, page: page.page + 1 })}
@@ -282,7 +323,7 @@ export function ServerSkillReviews({
               </Button>
             </div>
           </div>
-        </>
+        </div>
       )}
       {requestId !== undefined && !state.denied && (
         <ServerSkillReviewDialog

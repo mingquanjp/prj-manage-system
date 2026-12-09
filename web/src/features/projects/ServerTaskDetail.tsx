@@ -48,15 +48,19 @@ export function ServerTaskDetail({
         </p>
       )}
       {detail && (
-        <div className="space-y-5 text-sm">
-          <dl className="grid grid-cols-2 gap-4">
+        <div className="server-task-detail space-y-6 text-sm">
+          <dl className="task-detail-metadata">
             <div>
               <dt className="text-muted-foreground">Nhóm</dt>
               <dd className="mt-1 font-medium">{detail.group_name}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Trạng thái</dt>
-              <dd className="mt-1">{taskStatuses[detail.status as keyof typeof taskStatuses]}</dd>
+              <dd className="mt-1">
+                <span className="project-status" data-status={detail.status}>
+                  {taskStatuses[detail.status as keyof typeof taskStatuses]}
+                </span>
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Ước lượng</dt>
@@ -65,7 +69,9 @@ export function ServerTaskDetail({
             <div>
               <dt className="text-muted-foreground">Ưu tiên</dt>
               <dd className="mt-1">
-                {taskPriorities[detail.priority as keyof typeof taskPriorities]}
+                <span className="project-priority" data-priority={detail.priority}>
+                  {taskPriorities[detail.priority as keyof typeof taskPriorities]}
+                </span>
               </dd>
             </div>
             <div>
@@ -94,9 +100,9 @@ export function ServerTaskDetail({
             </p>
             <ul className="mt-3 space-y-3">
               {detail.requirements.map((row) => (
-                <li key={row.task_req_id} className="rounded-lg border border-border p-3">
+                <li key={row.task_req_id} className="task-detail-requirement">
                   <strong className="font-medium">{row.skill_name}</strong>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
                     {row.category_name} · {skillLevels[row.required_level]} · Trọng số {row.weight}
                     {row.is_mandatory && " · Bắt buộc"}
                     {!row.is_mandatory && " · Không bắt buộc"}
@@ -117,7 +123,7 @@ export function ServerTaskDetail({
           )}
         </div>
       )}
-      <div className="mt-5 flex flex-wrap justify-end gap-2">
+      <div className="project-form-actions mt-6 flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onReload}>
           Tải lại chi tiết
         </Button>

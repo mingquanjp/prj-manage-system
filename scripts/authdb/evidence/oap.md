@@ -1,0 +1,592 @@
+# Bằng chứng OAP — tổ chức, cấp tài khoản và hồ sơ
+
+[Bản đồ tài liệu](../../../docs/README.md) · [Runner PG hiện hành](../README.md) · [Cách chạy/demo](../../../docs/api/auth-runbook.md)
+
+Các mục dưới giữ snapshot nguồn, lệnh thực chạy, kết quả và giới hạn tại ngày ghi nhận. Đường dẫn worktree, PID, head, số test và câu “chưa triển khai” trong từng mục là thông tin lịch sử; không dùng làm cấu hình mặc định hiện nay. Kiểm tĩnh, fixture, HTTP, PostgreSQL và browser là các tầng bằng chứng khác nhau.
+
+## DATN-24 — Migration M1 cho danh mục, hồ sơ và audit
+
+M1 là `000004_oap_m1`. Ca bootstrap và ca legacy đi qua driver pgx của
+golang-migrate. Fixture auth dùng head hiện hành. Các ca lịch sử riêng của auth
+vẫn kiểm mốc `000003`.
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./cmd/server ./cmd/localdev -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go test -tags=integration ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1
+```
+
+Chạy từng lượt theo thứ tự. Runner xác minh PG18 và quyền sở hữu. Test đóng kết nối
+rồi dọn đúng database case của từng lượt. Nếu cleanup thất bại, giữ case lại
+để đối soát. Không dùng `destroy` như bước dọn thường ngày.
+
+- OAP-DB01/02 kiểm schema M1, seed lặp lại và snapshot legacy gồm ID, liên kết,
+  hash, email, trạng thái, quyền, phiên, mã và timestamp. Backfill chỉ tắt
+  trigger timestamp của employee trong transaction giữ khóa rồi bật lại.
+- OAP-DB03/04 kiểm runner dừng ở version 3 sạch khi thiếu mapping, tên trùng,
+  tên trắng hoặc schema lệch. Mapping fixture nối giá trị seniority gốc với tên
+  cấp bậc đã xác nhận, truyền qua tham số phiên của kết nối test. CLI mặc định
+  nhận mapping rỗng, nên dừng nếu có giá trị legacy cần ánh xạ. Đường áp dụng
+  mapping dữ liệu đích cần brief và review riêng trước khi triển khai.
+- OAP-DB12 phần M1 kiểm down/up và lỗi giữa DDL. Lỗi DDL rollback schema nhưng
+  driver giữ version 4 dirty. Down loại bỏ địa chỉ, cấp bậc và audit của M1.
+  Dữ liệu legacy còn lại được giữ, còn dữ liệu mới cần backup nếu phải phục hồi.
+- Hồi quy auth dùng repository và HTTP với PostgreSQL M1. Test localdev gọi
+  bước chuẩn bị thật trên DB case riêng, kiểm schema/fixture mà không mở cổng.
+
+Unique index dùng `lower(btrim(name))` theo SQL plan. Preflight chặn tên legacy
+có padding Unicode còn lại sau `btrim`, thay vì tự sửa. CHECK nhận diện chuỗi
+toàn khoảng trắng Unicode, kể cả NBSP. Kiểm case tiếng Việt chạy theo collation
+của cluster test. Cần đối chiếu collation và mapping ở môi trường đích trước
+khi lên kế hoạch áp dụng ngoài test.
+
+
+## DATN-25 — Repository/service CRUD danh mục
+
+Đầu ra cho OAP-T04 là `internal/service/organization.CatalogService`, port
+`CatalogRepository` và adapter `postgres.NewCatalogRepository(db, timeout)`.
+Composition root của ticket HTTP cấp pool và timeout dương; mỗi lời gọi dùng một
+transaction với deadline hữu hạn. Service không import HTTP/pgx. `ActorID` phải
+lấy từ principal đã được middleware xác thực, không nhận từ JSON/query của client.
+Adapter chỉ dùng ID này để đọc lại trạng thái, cờ và quyền hiện hành trong DB;
+không dùng role/status client gửi hoặc `users.system_role` legacy.
+
+- List mặc định page 1, page_size 20, tối đa 100; page tối đa 2147483647,
+  OFFSET int64. Transport phải từ chối giá trị query được truyền tường minh sai
+  (kể cả `page=0`), chỉ dùng mặc định khi vắng input. `q` trim Unicode, tối đa
+  100 code point; `%`, `_` và `\` tìm literal. Actor/count/items cùng transaction
+  REPEATABLE READ READ ONLY, ID tăng dần, trang vượt tổng vẫn trả total.
+- Mutation READ COMMITTED khóa user → employee của actor, kiểm ACTIVE/cờ/HR,
+  rồi khóa catalog khi rename/delete. Missing trước stale; giá trị nền giữ nguyên
+  để so chính xác. Tên mới trim Unicode và kiểm 1–100 code point; không NFC/bỏ dấu.
+  Rename no-op không UPDATE timestamp hoặc ghi audit.
+- Delete kiểm tham chiếu employee bằng SELECT thường sau khóa catalog, gồm cả
+  inactive; FK NO ACTION bảo vệ cuối. Schema M1 hiện chỉ có employee tham chiếu
+  ba danh mục này. Schema/consumer mới phải rà lại FK và thứ tự khóa trước tích hợp.
+  Không thêm row lock employee sau catalog, tránh đảo khóa với Admin tạo tài khoản.
+- Audit CREATE/RENAME/DELETE cùng transaction, JSON chỉ schema_version/id/name;
+  create có before NULL, delete có after NULL. Không ghi credential, profile hay
+  principal thô. Không tự retry mutation; sequence identity có thể mất số khi rollback.
+- Port phân biệt validation, unauthenticated, password-change-required, forbidden,
+  not-found, stale, duplicate-name, catalog-in-use, unavailable và persistence.
+  Deadline nội bộ có `ErrUnavailable`; caller cancel/deadline được giữ để caller
+  xử lý context. Lỗi COMMIT có thêm `ErrCommitUnknown`: chưa được khẳng định
+  mutation chưa ghi hoặc tự gửi lại. Mapping HTTP/DTO thuộc OAP-T04.
+
+Lệnh tái hiện trên PG18 test sở hữu, chạy từng lượt tuần tự:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -race -tags=integration -p 1 ./internal/repository/postgres -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go test -tags=integration ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1
+```
+
+Bằng chứng thực chạy ngày 15/11/2026: cổng `go vet ./...`,
+`go test ./... -count=1`, `go build ./...` đạt; toàn bộ repository integration
+với race detector đạt (57.815s), gồm hồi quy auth trên schema M1. Kiểm môi trường
+xác nhận PostgreSQL 18, owner đúng, DB gốc 0 bảng. Test cleanup sau suite đạt
+(0.581s), không còn DB case và DB gốc vẫn trống. Harness tests 14/14 đạt;
+kiểm kê nguồn và `git diff --check` đạt. Không có migration/dependency mới.
+
+| Ca | Test/bằng chứng | Giới hạn |
+|---|---|---|
+| OAP-DB05 | `TestCatalogCRUDAndAudit`, `TestCatalogCurrentActorAndReferences`: cả ba loại, 100/101 code point, Unicode trim, no-op/timestamp, duplicate, stale, missing, quyền hiện hành và inactive reference | Collation của PG test; chưa kiểm collation đích |
+| Snapshot/literal search | `TestCatalogPaginationSnapshotAndLiteral`: connection khác DELETE/INSERT giữa count/items, trang thường/rỗng; `%`, `_`, `\` không wildcard | DB thật, barrier qua wrapper transaction chỉ trong test |
+| OAP-DB06 | `TestCatalogDeleteWithAdminReferenceRace`, `TestCatalogDeleteWaitsForNewReference`: cả hai chiều chờ khóa, gồm Admin actor tham chiếu mục bị xóa; không orphan | SQL tạo fixture trên M1 và KEY SHARE theo giao thức, chưa phải adapter tạo tài khoản OAP-T09 |
+| OAP-DB10 | `TestCatalogActorRecheckAfterLock`: user lock chặn request, đổi role/status/cờ rồi commit; request phải đọc lại | Mutation quản trị giả lập đúng thứ tự user → employee; chưa có API quản trị |
+| Duplicate/stale race | `TestCatalogConcurrentDuplicateAndStale`: hai HR/connection tạo cùng tên khác case và rename cùng nền; UNIQUE/row lock quyết định kết quả | `pg_blocking_pids` xác nhận chờ thật, không sleep ngẫu nhiên |
+| Atomic/lỗi | `TestCatalogAtomicAuditAndCommit`: trigger audit lỗi rollback CREATE/RENAME/DELETE; deferred trigger gây lỗi COMMIT thật; commit DB thật rồi wrapper trả lỗi I/O | Mất phản hồi được fault injection, chưa cắt mạng thật |
+| Timeout | `TestCatalogLockTimeoutRollsBack` và unit tests adapter | Context deadline có giới hạn; không giả timeout thành stale hoặc mất quyền |
+
+Chưa có endpoint/UI danh mục, wiring composition root hoặc quyền middleware của
+OAP-T04. Bộ test này không nhận mail/browser/real create adapter là đã đạt. Không
+chạm Neon, `.env` thật hoặc dữ liệu production. Các DB case do runner tạo/dọn;
+không dùng `destroy`, FORCE hoặc prune để làm test xanh.
+
+
+## DATN-26 — HTTP danh mục và Swagger dev
+
+Composition root `internal/app.AuthHandler`/`LocalAuthHandler` lắp cùng pool cho
+năm API auth và `organization.CatalogService`. Startup/localdev gọi router ứng
+dụng có dependency catalog bắt buộc. Constructor auth-only vẫn phục vụ các test
+riêng của auth, không công bố catalog khi chưa được lắp.
+
+Đầu ra OAP-T05: GET/POST `/api/departments`, `/api/positions`, `/api/job-levels`;
+PATCH/DELETE item `/{id}`. HTTP tests đối chiếu đúng 12 operation với canonical
+OAP và vẫn đủ năm API auth/health. GET cần HR/Admin, mutation chỉ HR; role kết hợp
+được cộng từ server. Mọi route cần phiên thường, kể cả ADMIN/HR bị chặn khi cờ
+buộc đổi còn true. Handler không nhận actor/role từ JSON; repository kiểm lại
+trạng thái/cờ/quyền hiện hành theo bàn giao DATN-25.
+
+Input/output cho FE:
+
+- GET: `page` mặc định1, `page_size` mặc định20/tối đa100, `q` trim Unicode
+  tối đa100 code point. Query lạ/lặp/sai encoding bị400; chỉ mặc định khi vắng
+  input, `page=0` là400. Response `{items:[{id,name}],pagination:{page,page_size,total}}`.
+- POST: `{name}` →201 `{id,name}` và Location item tương ứng. Không có GET item
+  riêng. PATCH: `{name,expected_before_name}` →200 `{id,name}`. DELETE:
+  `{expected_before_name}` →204 body rỗng, không Content-Type JSON.
+- Mutation dùng cookie và X-CSRF-Token của phiên hiện hành, Origin chính xác,
+  application/json; body8192byte thực tối đa, kể cả chunked. Parser dùng chung
+  auth: field lạ/trùng/thiếu/sai kiểu/null/trailing JSON/UTF-8 hoặc surrogate sai
+  bị từ chối. Tên mới do service trim Unicode rồi kiểm1–100 code point; tên nền
+  không trim. Không áp limiter auth sang catalog.
+- Mọi response catalog no-store, không Set-Cookie hoặc CORS wildcard. Lỗi có
+  `code,message,request_id` server cấp; không SQL/credential/driver error thô.
+  400 VALIDATION_ERROR;401 UNAUTHENTICATED;403 FORBIDDEN/PASSWORD_CHANGE_REQUIRED;
+  404 NOT_FOUND;409 DUPLICATE_NAME/STALE_DATA/CATALOG_IN_USE;413 PAYLOAD_TOO_LARGE;
+  415 UNSUPPORTED_MEDIA_TYPE;503 SERVICE_UNAVAILABLE hoặc500 INTERNAL_ERROR.
+- Mất phản hồi mutation/COMMIT chưa rõ: không tự retry POST/PATCH/DELETE; đọc lại
+  danh sách để đối soát. FE vẫn phải phân biệt lỗi DB với hết phiên.
+
+Swagger cùng backend, dev-only: `/docs/`, nhóm Auth/Danh mục. Contract auth giữ
+nguyên byte nguồn ở `/docs/openapi.json`; `/docs/catalog.openapi.json` lọc đúng
+12 operation và components cần thiết từ canonical OAP, không công bố bốn API
+account/profile chưa triển khai. Interceptor chỉ cho operation đã công bố cùng
+origin, thêm PATCH/DELETE và item ID hợp lệ. Authorize token lại khi chuyển nhóm;
+không lưu authorization vào storage. Hướng dẫn thao tác ở [API README](../../../docs/api/README.md#datn-26--12-api-danh-mục-qua-httppostgresql).
+
+Lệnh kiểm:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+node --test scripts/check-swagger.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -race -tags=integration -p 1 ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go test -tags=integration ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1
+node scripts/check-harness.mjs
+git diff --check
+```
+
+Không chạy hai lượt DB song song. Chỉ dùng cluster test PG18 đã guard; không đọc
+`.env` thật, dùng DATABASE_URL fallback hoặc áp Neon. Không migration/dependency/
+biến môi trường mới; catalog transaction có timeout10s trong timeout HTTP30s.
+
+Bằng chứng thực chạy ngày 16/11/2026: `go vet ./...`, unit tests toàn bộ và
+`go build ./...` đạt; 36 kiểm tra Node Swagger/contract/harness đạt. Guard xác
+nhận PostgreSQL 18, đúng owner, DB gốc 0 bảng. Suite integration có race detector
+đạt: repository 102.889s, transport 5.239s, cmd/server 94.668s, gồm hồi quy năm API
+auth và 12 API danh mục qua composition root thật. Cleanup sau suite đạt (0.636s),
+DB gốc vẫn trống và không còn DB case. Sub-agent đã review hai lượt,
+không còn finding chặn. Một lỗi fixture ban đầu (dùng tài khoản kiểm quyền làm
+inactive reference) đã tách riêng và suite cuối chạy lại đạt; không sửa quyền
+để làm test xanh.
+
+Các test mới:
+
+| Ca | Bằng chứng | Giới hạn |
+|---|---|---|
+| 12 operation, quyền, lỗi/DTO/header | `TestCatalogRouteInventory`, `TestCatalogHTTPPermissionAndErrors`, `TestCatalogApplicationPostgresCRUD` | Route inventory/handler fake không thay HTTP+DB thật |
+| Body/strict JSON/Origin/CSRF | `TestCatalogHTTPBodyAndProtection`, `TestCatalogApplicationChunkedBodies`, `TestCatalogApplicationSecurityAndAuditFailure` | Actual HTTP chunked8192/8193 cho cả3 loại × POST/PATCH/DELETE; không phải browser proof |
+| Limited/missing session, localdev Origin | `TestCatalogAllRoutesRequireNormalSession`, `TestCatalogLocalDocsOriginIsolation`, HTTP PG role/limited cases | Origin từ request test; không giả browser đã kiểm |
+| Audit/DB lỗi, rotation | HTTP PostgreSQL kiểm lỗi audit rollback catalog, lỗi query/pool không biến thành401, cookie cũ và CSRF cũ bị từ chối | DDL lỗi chỉ trên DB case; đóng pool/fault injection, không cắt mạng thật |
+| Swagger | `TestSwaggerCatalogCanonicalSubset`, `scripts/check-swagger.test.mjs` | Canonical subset/ref/dev-only/selector/allowlist kiểm bằng httptest và VM; chưa kiểm rendering/cookie/CSP qua browser trong DATN-26 |
+
+Chưa nối UI danh mục OAP-T05, chưa API tài khoản/hồ sơ hoặc cấp tài khoản/mail.
+Các ca cạnh tranh repository dùng lại bộ DB thật DATN-25; create adapter thật vẫn
+thuộc OAP-T09. Không tuyên bố toàn OAP/FR đã hoàn tất hoặc tự chuyển Jira Done.
+
+
+## DATN-28 — API hồ sơ chính chủ
+
+Mục tiêu: bàn giao GET `/api/employees/{id}` với projection tối thiểu cho OAP-T07.
+Nguồn: proposal OAP mục6.2–6.4/F3, SQL plan mục5/OAP-DB11, SelfProfile trong
+OpenAPI OAP và workflow hồ sơ/bảo mật. Không sửa schema, nối UI, cấp quyền HR/Admin
+đọc người khác, trả lịch sử đề nghị/CV/audit hoặc mở rộng `/auth/me`.
+
+### Triển khai và đầu vào cho OAP-T07
+
+- Service/port: `internal/service/organization/profile.go`; HTTP/DTO:
+  `internal/transport/http/organization_profile.go`; adapter PG:
+  `internal/repository/postgres/organization_profile.go`.
+- Composition root hiện có lắp profile cùng auth/catalog; application router thiếu
+  dependency phải lỗi startup. Route yêu cầu phiên thường, không cần role đặc biệt.
+- Actor lấy user_id từ middleware; requested ID là employee_id. Repository kiểm lại
+  trạng thái user/employee và cờ trong transaction REPEATABLE READ READ ONLY, rồi
+  query `WHERE user_id=$actor AND employee_id=$requested` trong cùng snapshot.
+  Không đọc hồ sơ người khác hoặc JOIN roles làm nhân dòng. Inactive/mất actor401,
+  cờ true403 PASSWORD_CHANGE_REQUIRED; other/missing cùng404 NOT_FOUND.
+- Profile gồm đúng11 trường theo canonical schema. Position bắt buộc; phone/address/
+  department/job_level NULL giữ null. Tên danh mục hiện hành theo ID. Company email
+  dùng NormalizeLoginEmail khi đọc, không ghi lại email legacy. Projection dữ liệu
+  hỏng trả500; lỗi DB/deadline phân loại500/503, không che thành404.
+- OAP-T07 bootstrap me, lấy employee_id từ principal, gọi endpoint này rồi map DTO
+  vào UI thật; không ghép principal với employee fixture. Cookie/no-store theo auth
+  hiện có, không cấp/gia hạn cookie qua GET. Query lạ bị400 theo contract.
+- Swagger dev cùng backend `/docs/`: nhóm Tổ chức và hồ sơ có13 operation đã nối,
+  giữ URL spec `/docs/catalog.openapi.json`; canonical OAP không sao chép vào handler.
+  Ba API tài khoản còn lại chưa công bố. Không mở docs ngoài dev.
+
+### Ca kiểm chứng
+
+| Ca | Bằng chứng | Giới hạn |
+|---|---|---|
+| Self/other/missing, user_id khác employee_id, nhiều role, nullable, email canonical không UPDATE, tên danh mục đổi giữ ID | `TestSelfProfileProjectionAndCurrentState`, `TestSelfProfileApplicationPostgres` | Dữ liệu tổng hợp trong DB case sở hữu; không dữ liệu Neon |
+| Actor/cờ thay đổi sau principal cũ | `TestSelfProfileRejectsStaleMiddlewarePrincipal` dùng auth stub giữ principal cũ và adapter PG thật | Chứng minh recheck của profile; xác thực cookie thật kiểm riêng qua composition root |
+| Snapshot khi connection khác commit giữa đọc actor/projection | `TestSelfProfileConsistentSnapshot` | Barrier sau Scan actor; không sleep. Request đọc snapshot hợp lệ đã bắt đầu, lần sau thấy trạng thái mới; không hứa hủy ngược request |
+| Actor không có employee/missing, email malformed, thiếu position do drift | `TestSelfProfileMissingBasisAndMalformedData` | Fault FK chỉ trên case hy sinh, không sửa migration lịch sử |
+| DB schema lỗi500, chờ khóa quá deadline503 | `TestSelfProfileDatabaseErrors`, `TestSelfProfileStorageTimeoutIs503`, HTTP composition test | Khóa DB thật trước query và deadline nội bộ100ms; không mô phỏng mất mạng thật |
+| DTO11 trường, null/no-store/không Set-Cookie, query400, guard401/403, route/Swagger | `TestSelfProfileHTTP`, `TestSelfProfileRouteAndSwagger`, `TestApplicationRequiresProfileDependency`, Swagger VM | Unit/fake không thay HTTP/PG; không chứng minh browser rendering |
+
+### Lệnh tái hiện
+
+Tại thư mục gốc, mỗi lượt DB chạy tuần tự qua runner đã xác minh:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -race -tags=integration -p 1 ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go test -race -tags=integration -p 1 ./internal/transport/http -run '^TestSelfProfileStorageTimeoutIs503$' -count=1 -timeout=1m
+python3 scripts/authdb/manage.py run -- go test -tags=integration ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1
+node --test scripts/check-swagger.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+Runner/NewCase tạo-dọn DB case riêng, DB gốc giữ trống; không fallback DATABASE_URL,
+không nạp `.env` thật, không truy cập Neon hoặc chạy suite DB song song. Không có
+migration mới cần rollback trong ticket này. Browser/HTTPS production và UI hồ sơ
+chưa kiểm trong DATN-28; tests HTTP/DB không thay bằng chứng browser của OAP-T07.
+Không nhận toàn FR-009, chức năng edit/duyệt hoặc HR read-all đã hoàn tất.
+
+Bằng chứng thực chạy 16/11/2026: guard xác nhận PG18/owner đúng, DB gốc0 bảng;
+`go vet ./...`, `go test ./... -count=1`, `go build ./...` đạt trên snapshot cuối.
+37 tests Node Swagger/contract/harness đạt; source inventory345 đạt, diff check đạt.
+Suite integration có race detector đạt: postgres77.035s, transport5.851s,
+cmd/server65.179s (gồm regression auth/catalog và HTTP profile thật). Ca timeout503
+được chạy riêng sau cùng đạt2.397s; root-cleanup check đạt0.501s. Không chạy các
+lượt DB song song. Lượt trước đã sửa lỗi test đếm12 thay11 trường DTO và dùng nhầm
+helper catalog cấm Set-Cookie cho logout; không thay contract để làm test xanh.
+Sub-agent review chỉ đọc hai lượt, các finding đã xử lý và không còn điểm chặn.
+Chưa commit/push hoặc tự chuyển Jira Done; Done sau review/bàn giao/merge theo workflow.
+
+
+## DATN-30 — M2 bỏ username, sequence và email unique
+
+Nguồn: [SQL plan mục 2/4/6–7](../../../docs/proposals/backend-organization-accounts-profile-sql-plan.md),
+[proposal OAP-A01/A02](../../../docs/proposals/backend-organization-accounts-profile.md#4-các-lựa-chọn-đã-duyệt--15112026).
+Đầu ra OAP-T08 cho OAP-T09; không có API create/next-code/Gmail mới trong đợt này.
+
+### Schema và consumer
+
+- Head `000005_oap_m2`: DROP `users.username` không CASCADE; giữ mọi cột/dữ liệu khác.
+  UNIQUE `lower(btrim(employees.email))` áp dụng mọi trạng thái, không sửa raw email.
+- `WithM2Preflight` được nối ở cmd/migrate, localdev và runner test; kiểm trước khi
+  driver ghi dirty. Kiểm metadata M1, PK/FK/unique, default/trigger và dependency
+  username, email đơn hợp lệ/unique/parity Go–PG, mã legacy/overflow. Không in email,
+  username/hash hoặc tự sửa dữ liệu sai. SQL function body được rà bổ sung vì không
+  phải mọi dependency động đều có pg_depend; kiểm kê consumer ngoài repo vẫn là
+  đầu vào bắt buộc của một đợt chuyển đổi DB thật.
+- Cửa sổ nâng cấp yêu cầu dừng consumer ghi suốt preflight và DDL; advisory lock
+  chỉ tuần tự hóa migration runner. Không tuyên bố zero downtime. File SQL up được
+  chạy qua runner có preflight, không copy chạy rời bỏ bước Go kiểm email.
+- `employee_code_seq`: BIGINT/min1/increment1/no cycle/cache1. Khởi tạo một lần bằng
+  max phần số `EMP[0-9]+` +1; giữ `EMP001`, `EMP000001`, `E001` và mã khác nguyên vẹn.
+  Dải E không tham gia max. Max BIGINT legacy bị từ chối vì không còn số tiếp theo.
+- `postgres.AllocateEmployeeCode(ctx, tx)` cấp bằng nextval trong transaction của
+  caller. `FormatEmployeeCode` đệm tối thiểu6 chữ số, không cắt số dài.
+  `PreviewEmployeeCode` chỉ đọc last_value/is_called, không tiêu thụ hoặc giữ chỗ.
+  Collision ngoài allocator vẫn bị UNIQUE(employee_code) chặn; không skip/retry ngầm.
+- Seed dùng email tổng hợp tường minh; user mới ghi legacy EMPLOYEE, quyền từ
+  user_roles tường minh. Seed nhận diện email/code legacy, dừng nếu hai khóa xung
+  đột, giữ credential/quyền/hồ sơ hiện có. User mới lấy mã qua allocator; chạy lại
+  không nextval hoặc reset sequence cho người đã có. SQL kỹ năng nối bằng email.
+  Đây là seed dev, không phải chức năng cấp mật khẩu tạm/Gmail.
+- Localdev/fixture head không dùng username. Fixture lịch sử v1/v2/v3/M1 vẫn giữ
+  schema lịch sử; các ca auth phòng vệ email trùng được pin M1 vì M2 cấm tạo trạng
+  thái đó. Ca auth thường và các API danh mục/hồ sơ chạy head mới.
+- Đã rà frontend: prototype tài khoản còn model/form username riêng, chưa nối DB
+  và không được mở trong mode server. Việc nối UI tài khoản thuộc OAP-T12; không
+  biến demo thành consumer M2. `autocomplete="username"` ở form email là hint
+  trình duyệt, không phải cột/định danh đăng nhập thứ hai.
+
+### Down, dirty và phục hồi
+
+Down chỉ cho DB rỗng chưa từng cấp số (`is_called=false`). DB có dữ liệu, hoặc rỗng
+nhưng từng nextval kể cả rollback, phải từ chối. Không tạo username giả/backup PII
+trong schema hoặc reset high-water mark. DDL từ chối rollback nguyên khối nhưng
+golang-migrate vẫn giữ target4 dirty khi down lỗi; up lỗi giữ5 dirty. Không force
+version/retry mù. Các ca lỗi chỉ chạy trên case hy sinh do chính lượt test tạo.
+
+Down không phục hồi username cũ. Với dữ liệu thật phải có backup được xác minh,
+consumer tương thích và kế hoạch restore/sửa tiến thêm riêng; nếu restore cần giữ
+high-water mark của số đã cấp. Không gọi down/up là backup hoặc quyền áp Neon.
+
+### Lệnh và phạm vi kiểm chứng
+
+Tại root, DB tests chạy tuần tự, guard xác minh PG18/owner/cluster trước mỗi lượt:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/seed ./cmd/localdev -count=1 -timeout=5m
+node --test scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+| Kiểm chứng | Nguồn test |
+|---|---|
+| Rỗng qua lịch sử tới M2, unused down/up, legacy snapshot và ID/link/hash/email/status/role/session/code giữ nguyên | `TestM2EmptyAndUnusedDownUp`, `TestM2LegacyPreservesDataAndStartsAfterEMPNumbers` |
+| Email lỗi/trùng, dependency/metadata drift, overflow, dải EMP và mã dài | `TestM2PreflightRejectsBeforeDirty`, `TestM2SequenceInitialRange` |
+| Parity trên collation DB test thật, giữ raw email; mismatch phải dừng trước dirty | `TestM2EmailNormalizationParityUsesActualPostgres` |
+| Hai connection/barrier cấp số riêng, transaction mở và rollback mất số | `TestM2NextvalRollbackAndConcurrentConnections` |
+| Preview/format/collision/rollback, mã lớn và hết BIGINT | `TestEmployeeCodeAllocatorPreviewAndRollback`, `TestEmployeeCodeExhaustionAndLargeFormat`, `TestFormatEmployeeCode` |
+| Down từ chối atomic, lỗi sau DROP phục hồi cả giá trị username, dirty driver thật | `TestM2DownRefusesDataAndUsedSequenceAtomically`, `TestM2DDLFailureRollsBackAndLeavesDirty` |
+| Seed head chạy lại, dữ liệu legacy và lỗi khóa nhận diện, localdev guard+prepare | Tests `cmd/seed`, `TestPrepareM2Localdev` |
+| Năm auth API, danh mục và self-profile trên schema mới | Suite `cmd/server`, `internal/repository/postgres`, `internal/transport/http` |
+
+Không nhận test allocator là bằng chứng transaction create/account concurrent đã
+hoàn thành (OAP-T09). Không kiểm UI/browser mới, gửi thư, Neon/restore backup thật
+hoặc mọi Unicode/collation có thể có. DB gốc phải giữ0 bảng; cleanup chỉ các case
+do lượt test tạo, không dọn auth_dev đang chạy. Không đọc `.env`/fallback DB khác.
+
+### Bằng chứng thực chạy — 17/11/2026
+
+- Guard xác nhận PostgreSQL18, DB `ai_staffing_auth_test`, owner `ai_staffing_test`,
+  system identifier `7705732357505970219`, public0 bảng. Docker Desktop/container
+  test được khởi động lại vì ban đầu chưa chạy; không chuyển sang DB khác.
+- `go vet ./...`, `go test ./... -count=1`, `go build ./...`: đạt. Sau sửa lỗi trả về
+  seed để không wrap driver thô, chạy lại vet/build, unit seed và ba seed integration:
+  đạt. Không thay mật khẩu hoặc cấp quyền tài khoản thật.
+- Lượt integration cuối đủ sáu package trong lệnh trên đạt: migrations15.162s,
+  postgres23.685s, transport1.464s, server14.296s, seed1.057s, localdev0.862s.
+  Gồm nâng rỗng/legacy, preflight/drift, down/dirty, rollback/sequence, năm API auth,
+  danh mục và hồ sơ. Tests HTTP gọi adapter PostgreSQL thật; không dùng mock để
+  nhận persistence pass. Lượt này không bật race detector; race cấp số dùng hai
+  connection/barrier thật, các transaction auth dùng bộ test hiện hữu.
+- Chạy riêng corpus normalization bằng `run -- go test -tags=integration -p 1
+  ./migrations ./cmd/seed ./internal/repository/postgres -run
+  '^(TestM2EmailNormalizationParityUsesActualPostgres|TestSeed.*|TestAuthRepositoryRootRemainsEmpty)$'
+  -count=1 -v -timeout=2m`: đạt. DB test UTF8, libc provider `c`, ctype/collation
+  `en_US.utf8`; bốn fixture ASCII/case/padding, tiếng Việt, Sigma và dotted-I khớp.
+  Đây không phải bảo đảm mọi Unicode/collation. Các ca tab/NBSP padding lệch được
+  preflight từ chối trước dirty, không viết lại raw email hoặc đổi auth.
+- Root-cleanup test sau cùng đạt: DB gốc0 bảng và không còn auth_case. Localdev
+  `prepare` được kiểm trên DB case riêng, không restart server đang dùng cổng8080.
+- Harness14 tests, kiểm kê359 nguồn và `git diff --check`: đạt. Không có thay đổi
+  migration000001–000004, dependency hoặc frontend production trong đợt này.
+- Sub-agent review SQL trước DB và toàn diff sau bổ sung tests; các góp ý về
+  PG18 NOT NULL dependency, metadata drift, seed email canonical và snapshot
+  username khi DDL lỗi đã xử lý. Không còn góp ý chặn trên snapshot bàn giao.
+
+Chưa commit/push hoặc tự chuyển Jira Done; Done sau review/bàn giao/merge theo workflow.
+
+
+## DATN-31 — Transaction tạo tài khoản và hồ sơ
+
+Nguồn: [proposal mục 6.3/6.4 F2](../../../docs/proposals/backend-organization-accounts-profile.md#63-dto-và-quy-tắc-input),
+[SQL plan mục 5/7](../../../docs/proposals/backend-organization-accounts-profile-sql-plan.md#5-truy-vấn-khóa-và-transaction).
+OAP-T09 dùng schema M2, không thêm migration, endpoint/Swagger, Gmail hoặc UI.
+
+### Đầu ra cho OAP-T11
+
+- `organization.NewAccountService(repo).Create(ctx, input)` validate/chuẩn hóa theo
+  contract, sinh32 byte `crypto/rand`, base64url không padding và bcrypt DefaultCost
+  ngoài transaction. Role chỉ ADMIN/HR/DIRECTOR, không trùng; trả thứ tự ổn định,
+  role rỗng hợp lệ. Nullable giữ đúng nghĩa; pointer/slice được copy trước chờ DB.
+- `CreateAccountInput.ActorID` phải do caller lấy từ principal đã xác thực; không
+  là field client được tự chỉ định. Handler tương lai phải allowlist DTO và giữ
+  auth/limited/ADMIN/Origin/CSRF/body gates. Validation service không thay các gate HTTP.
+- `postgres.NewAccountRepository(db, timeout)` dùng READ COMMITTED, khóa user rồi
+  employee actor; recheck ACTIVE/cờ/ADMIN từ user_roles. Thay quyền/status về sau
+  phải theo cùng giao thức khóa user trước; test mutation giả không chứng nhận
+  đã có API quản trị đổi quyền/khóa.
+- Catalog được KEY SHARE theo department → position → job_level, giữ đến commit.
+  Thiếu catalog là ErrValidation. Adapter kiểm email canonical khớp lower(btrim)
+  của DB hiện tại; không đổi normalization auth để vượt collation khác.
+- Cấp sequence rồi INSERT user(legacy EMPLOYEE, ACTIVE, true), employee(ACTIVE),
+  user_roles và một audit employee/CREATE_ACCOUNT cùng transaction. Audit schema1
+  chỉ IDs/code/catalogIDs/roles, actor là Admin; không credential/email/phone/address.
+  ID user và employee độc lập. Không cấp session, không gửi email trong transaction.
+- Repository chỉ trả `AccountProjection` sau commit xác nhận. Service trả
+  `CreateAccountResult.Account` cùng credential nội bộ qua
+  `PasswordForDelivery().RevealForDelivery()` cho bước mail được giao sau này.
+  Result/command/TemporaryPassword chặn JSON và redact String/GoString/slog;
+  không marshal toàn result hoặc log plaintext/hash. Go GC không bảo đảm xóa mọi
+  bản sao string trong RAM; credential không được persist ngoài hash DB.
+- Kết quả lỗi luôn zero account/credential. Error được sanitize, không wrap raw
+  driver vào service. Có ErrValidation/Unauthenticated/PasswordChangeRequired/
+  Forbidden/EmailConflict/Unavailable/Persistence và marker ErrCommitUnknown.
+  Duplicate chỉ map EMAIL_CONFLICT với hai constraint email đã biết; collision
+  mã ngoài allocator/lỗi constraint khác không bị báo nhầm email.
+
+### Commit, timeout và ghép mail
+
+Chỉ ErrTxCommitRollback hoặc PgError severity ERROR thuộc lỗi xác nhận hủy
+transaction (class23, 40001/40P01/25P02) được xem là thất bại đã xác định. Lỗi driver,
+class08/FATAL, 40003 hoặc phản hồi không rõ giữ ErrCommitUnknown kèm loại lỗi an
+toàn. Không thấy phản hồi commit không có nghĩa chắc chắn chưa ghi.
+
+OAP-T11 chỉ được gửi mail sau kết quả Create thành công; nếu lỗi/commit chưa xác
+định thì không gửi, không tự retry transaction, phải đối soát bằng account list
+khi endpoint đó được nối. Không có mail.status hoặc account_created=true được
+bịa từ lỗi trong ticket này. Không có Gmail/mock mail call ở implementation này;
+kiểm orchestration thứ tự DB → mail thuộc OAP-T11. Rollback có thể mất số sequence.
+
+### Kiểm thử và lệnh tái hiện
+
+Chỉ dùng PostgreSQL18 test sở hữu, case riêng và chạy DB suite tuần tự:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+go test -race ./internal/service/organization ./internal/repository/postgres -count=1
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -race -tags=integration -p 1 ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+node --test scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+| Ca | Test chính |
+|---|---|
+| Input Unicode/length/nullable/email/roles, copy input, random/bcrypt/cancel lỗi sớm | `TestValidateAccountInput`, `TestAccountServiceRejectsBeforeRepository` |
+| Bcrypt thật, secret32byte, redaction/JSON, lỗi port không trả credential | `TestAccountServiceBcryptAndSecretBoundary`, `TestAccountServiceFailureDoesNotReturnCredential` |
+| User/employee/roles/audit atomic, nullable/populated, audit đúng8 field và giá trị, không session | `TestAccountCreateAtomicProjectionAndAudit` |
+| Service + PG thật, generated user_id khác employee_id, hash khớp credential nội bộ | `TestAccountServiceUsesRealBcryptAndCommittedRepository` |
+| Actor/status/cờ/legacyrole và catalog thiếu | `TestAccountCreateRechecksActorAndCatalog` |
+| Fault từng write user/employee/role/audit, rollback tất cả row, sequence vẫn mất số | `TestAccountCreateWriteFailuresRollbackAllRows` |
+| Hai Admin tranh email canonical, N create cấp mã khác nhau | `TestAccountConcurrentCreatesAndEmailCollision`, `TestAccountManyCreatesKeepCodesUnique` |
+| Mutation giả theo giao thức khóa đổi actor trong lúc create chờ | `TestAccountActorChangesWhileWaiting` |
+| Create/delete thật cả3 catalog, hai thứ tự, Admin cũng đang tham chiếu mục bị xóa | `TestAccountCreateAndCatalogDeleteRealAdapters` |
+| Rollback xác nhận, deferred constraint tại COMMIT, commit thật mất phản hồi, lock timeout | `TestAccountCommitOutcomeAndNoFalseSuccess`, `TestAccountCreateLockTimeoutRollsBack` |
+
+Barrier/pg_blocking_pids chứng minh chờ khóa, không sleep ngẫu nhiên. Fault SQL
+chỉ trên DB case hy sinh; lỗi commit EOF/08006/40003 được mô phỏng tại biên driver
+sau commit PostgreSQL thật, không phải cắt mạng vật lý. Không mock nhận thay bằng
+chứng DB; unit fake chỉ kiểm từng tầng service. Không có bằng chứng Gmail/browser,
+HTTPS production, Neon hoặc tạo tài khoản qua HTTP/FE trong DATN-31.
+
+### Bằng chứng thực chạy — 17/11/2026
+
+- Nhánh `feature/DATN-31-create-account-transaction` tách từ main sau merge DATN-30
+  (`b17ea1e`); không đổi schema/migration, router, dependency hoặc UI.
+- Guard xác nhận PostgreSQL18, owner đúng, DB gốc public0 bảng và cluster system
+  identifier `7705732357505970219`. Không fallback DATABASE_URL/Neon hoặc đọc `.env`.
+- `go vet ./...`, `go test ./... -count=1`, `go build ./...`: đạt. Unit race cho
+  organization/postgres đạt (13.124s/1.870s), gồm tám tổ hợp role, biên validation,
+  random/bcrypt lỗi sớm, hash thật và redaction/zero-result khi lỗi.
+- Lượt đầu atomic/recheck/write-fault trên PG thật đạt8.109s. Lượt cuối theo lệnh
+  integration `-race` ở trên đạt: postgres156.246s, transport6.886s, server96.667s.
+  Gồm create concurrency, canonical email collision, actor/cờ/status thay đổi khi
+  chờ, ba catalog delete races, commit ambiguity và regression auth/catalog/profile.
+- Service+PG tạo employee_id khác user_id được kiểm liên kết và hash thật. Audit
+  được so exact payload/schema_version/IDs/catalogIDs/roles, không chỉ đếm field.
+  Không fake thay bằng chứng persistence. Có rollback thật bằng deferred constraint;
+  lost-reply EOF/08006/40003 là fault wrapper sau commit thật, không mất mạng vật lý.
+- Sau toàn bộ suite, chạy riêng qua runner:
+  `go test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m`:
+  đạt0.707s, DB gốc0 bảng và không còn auth_case. Không dọn DB localdev khác.
+- Harness14 tests, kiểm kê368 nguồn và `git diff --check`: đạt. Không stage/commit
+  trong bước triển khai; các file mới vẫn cần được đưa vào commit khi người dùng giao.
+- Sub-agent review SQL/port/secret/commit trước DB và review code/tests/runbook cuối.
+  Góp ý commit classifier quá rộng đã sửa theo allowlist xác nhận rollback; bổ sung
+  unequal IDs, exact audit và fault commit thật. Không còn góp ý chặn được phát hiện.
+
+Chưa commit/push hoặc đổi Jira Done. Bàn giao lõi transaction cho OAP-T11; phần mail
+adapter thuộc OAP-T10, HTTP/orchestration và account list thuộc OAP-T11, UI thuộc
+OAP-T12. Done sau review/bàn giao/merge phù hợp workflow, không nhận toàn luồng F2 đã xong.
+
+
+## DATN-33 — API Admin cấp và tra cứu tài khoản
+
+Nguồn [proposal mục 6.2–6.5](../../../docs/proposals/backend-organization-accounts-profile.md), [OpenAPI](../../../docs/api/organization-accounts-profile.openapi.json) và [SQL plan mục 4–5/7](../../../docs/proposals/backend-organization-accounts-profile-sql-plan.md).
+
+### Cấu hình chạy
+
+Server và localdev yêu cầu `GMAIL_OAUTH_CREDENTIALS_FILE` trong môi trường tiến trình, trỏ tới file credential riêng đã cấp quyền theo [runbook Gmail](../../../cmd/gmail-setup/README.md). Khởi tạo sender kiểm cấu hình file trước khi dựng router. Test DB inject MailSender riêng trong composition root để kiểm mail fault trên DB sở hữu. Lượt kiểm refresh/gửi chẩn đoán thật đã có tại DATN-32.
+
+Ví dụ sau dùng file local ngoài repo đã được chủ hộp thư chuẩn bị. Chạy từ thư mục gốc, dùng môi trường PostgreSQL test riêng đã được guard.
+
+```sh
+export GMAIL_OAUTH_CREDENTIALS_FILE="$HOME/.config/taskassign/gmail-oauth.json"
+go run ./cmd/gmail-setup check
+pnpm --dir web dev
+```
+
+Swagger dev phục vụ tại `http://127.0.0.1:8080/docs/`. Admin phiên thường có thể xem mã dự kiến và danh sách. POST tạo tài khoản cần Origin/CSRF và JSON theo canonical spec. Việc thực hiện POST với Gmail thật cần hộp thư nhận đã được chủ hộp thư cho phép.
+
+### Hành vi bàn giao OAP-T12
+
+- `POST /api/employees` lấy actor từ phiên, kiểm quyền ADMIN và dữ liệu allowlist, dùng transaction DATN-31. Commit được xác nhận rồi mới gọi MailSender một lần. Ba trạng thái mail accepted/failed/unknown đều kèm HTTP201, account_created=true và account đã lưu.
+- Lỗi trước xác nhận commit trả lỗi HTTP theo nguồn. Marker commit chưa xác định không cấp kết quả thành công và không gọi mail. Admin đối soát qua danh sách trước thao tác tiếp theo.
+- `GET /api/employees/next-code` kiểm actor trong snapshot đọc, dùng lại PreviewEmployeeCode, trả is_preview=true. Preview không tiêu số hoặc giữ chỗ, mã đã commit là mã chính thức.
+- `GET /api/users` đọc count/items và quyền trong một snapshot REPEATABLE READ, tìm literal trên employee_code/fullname/company_email và sắp user_id tăng dần. Role đọc user_roles. Email chuẩn hóa ở projection. Account list chỉ chứa allowlist account, kết quả thư chỉ có ở response create hiện tại.
+- Account và employee có ID độc lập. List phát hiện user thiếu employee theo SQL plan và trả lỗi dữ liệu. Trang rỗng vẫn giữ total của snapshot.
+- Mutation yêu cầu phiên thường, ADMIN, Origin/CSRF rồi kiểm Content-Type, body thực tối đa8192 byte, JSON strict và validation. Response account dùng no-store và không cấp cookie đăng nhập.
+
+### Lệnh kiểm tra
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+go test -race ./internal/service/organization ./internal/transport/http -count=1
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+node --test scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
+node scripts/check-harness.mjs
+git diff --check
+```
+
+HTTP giả chỉ kiểm handler/service. Kiểm HTTP+PostgreSQL dùng DB case riêng và fake MailSender để quan sát commit từ connection độc lập, fault response và số lần gửi. Mailbox thật tái sử dụng bằng chứng DATN-32. Kiểm UI cấp tài khoản thuộc OAP-T12, tổng hợp xuyên luồng thuộc OAP-T13.
+
+### Bằng chứng thực chạy — 18/11/2026
+
+- Môi trường Go1.26.5/macOS ARM64. Guard xác nhận PostgreSQL18, DB ai_staffing_auth_test, user/owner ai_staffing_test, public0 bảng và system identifier7705732357505970219 trước integration.
+- Đạt `go vet ./...`, `go test ./... -count=1`, `go build ./...`. Unit race organization/postgres đạt12.509s/1.555s; organization/HTTP đạt16.159s/6.664s.
+- Lượt tập trung HTTP+PG thật cho account đạt transport8.631s và server3.156s. Fake MailSender đọc user/hash/roles/audit qua connection độc lập trước gửi. Cả accepted/failed/unknown giữ201. FK/email/quyền/cờ/active lỗi không gửi. Fault wrapper sau commit PostgreSQL thật trả EOF, HTTP503 và list đối soát được account.
+- Toàn bộ integration theo lệnh ba package ở trên đạt postgres40.970s, transport6.083s, server15.225s. Gồm regression auth/catalog/profile và các ca tạo tài khoản trước đó.
+- List/preview có ca cùng snapshot giữa count/items, literal search, roles tổ hợp, thiếu employee, actor mất quyền, page rỗng và preview không tiêu số. Hai connection/barrier kiểm preview trong lúc create chờ commit, thêm boundary sequence hết BIGINT.
+- Kiểm bổ sung composition root với phiên đăng nhập thật, CSRF, create/list/preview, email conflict và limited gate đạt1.486s. Swagger canonical từ router ứng dụng có16 operation OAP, gồm next-code tĩnh và profile theo ID.
+- Parser từ chối JSON field lạ/trùng/null sai kiểu, trailing JSON, UTF-8 sai và surrogate đơn, chấp nhận surrogate đôi hợp lệ. Body thực8192/8193 byte không Content-Length được kiểm. Response account no-store, không Set-Cookie và không chứa credential/phone/address.
+- Contract/harness32 tests và Swagger bootstrap5 tests đạt. Harness kiểm kê388 nguồn, `git diff --check` đạt.
+- Sub-agent review service/read/composition và transport hoàn tất. Các góp ý phân loại lỗi preview, orphan user và giữ kết quả commit khi mail lỗi đã xử lý. Góp ý surrogate đơn được sửa bằng helper hiện có và test tương ứng đạt.
+- Gmail thật tái sử dụng bằng chứng DATN-32. Fault mail mô phỏng tại port, lost commit reply mô phỏng sau commit thật. Kiểm mất mạng vật lý, UI cấp tài khoản và chuỗi nhận mật khẩu tạm trên UI tiếp tục ở OAP-T12/OAP-T13.
+
+- Sau suite, chạy qua runner `go test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m` đạt0.352s. DB test gốc còn0 bảng và không sót DB auth_case.
+
+
+## DATN-35 — ma trận bàn giao PostgreSQL OAP
+
+Mã ca từ [SQL plan mục 7](../../../docs/proposals/backend-organization-accounts-profile-sql-plan.md#7-ma-trận-postgresql-test-dự-kiến); không tạo thêm contract SQL. [Runbook demo](../../../docs/api/auth-runbook.md#7-datn-35--oap-t13--demo-xuyên-ui-db-và-gmail) giữ luồng UI/Gmail và giới hạn FR. Kết quả dưới là trên PG18 local sở hữu, không phải Neon hoặc dữ liệu nhân viên thật.
+
+Ngày 18/11/2026, từ snapshot DATN-34 `7377dc6`, đã chạy:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+python3 scripts/authdb/manage.py check
+```
+
+Guard trước/sau: PG18, đúng DB/user/owner, system ID7705732357505970219, public0 bảng. Bốn package đạt lần lượt20.494s/49.963s/4.465s/10.969s. Đây là chạy lại các ca hiện có, không cộng số unit tests vào số luồng E2E. Chạy suite khi không có suite DB/harness khác; browser localdev dùng DB auth_dev riêng, không mutation từ suite.
+
+| Mã | File/test tái hiện chính (package migrations hoặc internal/repository/postgres) | Kết quả/phạm vi |
+|---|---|---|
+| OAP-DB01 | `oap_m1_integration_test.go`: `TestM1EmptyAndSeed`; `oap_m2_integration_test.go`: `TestM2EmptyAndUnusedDownUp` | Đạt đường rỗng đến head M2; seed đúng schema. |
+| OAP-DB02 | `TestM1LegacyAndDownUp`, `TestM2LegacyPreservesDataAndStartsAfterEMPNumbers` | Đạt fixture legacy tổng hợp; ID/link/role/hash/email/session/code được bảo toàn theo snapshot, chỉ username bị bỏ ở M2. |
+| OAP-DB03 | `TestM1PreflightRejectsBeforeMigration`, `TestM2PreflightRejectsBeforeDirty` | Đạt drift/duplicate/malformed/dependency guard; không cleanup tự động. |
+| OAP-DB04 | `TestM1LegacyAndDownUp`, `TestM1PreflightRejectsBeforeMigration` | Đạt mapping tổng hợp và thiếu mapping bị chặn. Không xác nhận mapping dữ liệu Neon. |
+| OAP-DB05 | `organization_catalog_integration_test.go`: `TestCatalogCRUDAndAudit`, `TestCatalogCurrentActorAndReferences`; concurrency: `TestCatalogConcurrentDuplicateAndStale` | Đạt ba danh mục, trim/code point/duplicate/no-op/stale/audit và reference. |
+| OAP-DB06 | `organization_account_concurrency_integration_test.go`: `TestAccountCreateAndCatalogDeleteRealAdapters`; catalog concurrency: `TestCatalogDeleteWithAdminReferenceRace` | Đạt adapter create thật cạnh tranh delete và actor Admin có reference; khóa/FK không orphan. |
+| OAP-DB07 | `TestAccountConcurrentCreatesAndEmailCollision`, `TestAccountManyCreatesKeepCodesUnique`, `TestEmployeeCodeAllocatorPreviewAndRollback`, `TestM2NextvalRollbackAndConcurrentConnections` | Đạt create nhiều connection, code unique, rollback có gap và preview không tiêu số. |
+| OAP-DB08 | `TestM2SequenceInitialRange`, `TestEmployeeCodeExhaustionAndLargeFormat`, `TestAccountPreviewDoesNotConsumeAndSurvivesRepositoryRestart` | Đạt dải legacy/độ dài/overflow/restart repository. Không nhận đây là diễn tập deploy nhiều instance production. |
+| OAP-DB09 | `TestAccountCreateWriteFailuresRollbackAllRows`, `TestAccountCommitOutcomeAndNoFalseSuccess`; HTTP: `TestAccountHTTPPersistsBeforeMailAndKeeps201ForMailOutcomes`, `TestAccountHTTPUnknownCommitSkipsMailAndCanReconcileByList` | Đạt write/audit/commit fault; connection độc lập thấy commit trước mail; ambiguity không gửi/retry. Mail port fake. |
+| OAP-DB10 | `TestAccountActorChangesWhileWaiting`, `TestCatalogActorRecheckAfterLock`, `TestAccountReadsRecheckCurrentActor` | Đạt recheck role/status/cờ hiện hành dưới khóa/snapshot. Không có UI sửa quyền tài khoản cũ. |
+| OAP-DB11 | `organization_profile_integration_test.go`: `TestSelfProfileProjectionAndCurrentState`, `TestSelfProfileConsistentSnapshot`, `TestSelfProfileMissingBasisAndMalformedData`; server: `TestSelfProfileApplicationPostgres` | Đạt self/other/missing, nullable/role không nhân row/email projection; Admin không bypass. |
+| OAP-DB12 | `TestM1DDLFailureRollsBackAndLeavesDirty`, `TestM2DownRefusesDataAndUsedSequenceAtomically`, `TestM2DDLFailureRollsBackAndLeavesDirty` và down/up ở DB01/02 | Đạt trên DB case hy sinh. Down M1 mất dữ liệu bổ sung; M2 không phục hồi username, từ chối data/sequence đã dùng, không force dirty. |
+| OAP-DB13 | `auth_integration_test.go`, `TestAccountApplicationRealSessionsAndComposition`, seed M1/M2; regression localdev DATN-34 | Đạt năm auth API và composition account không username. Fixture localdev đã kiểm DATN-34; không gọi suite bốn package là có chạy package localdev. |
+| OAP-DB14 | `TestM2EmailNormalizationParityUsesActualPostgres`, `TestFindLoginIdentity`, `TestSelfProfileProjectionAndCurrentState` | Đạt Go–PG18 test/collation test và giữ email legacy gốc; collation/dữ liệu đích chưa kiểm. |
+| Snapshot/literal | `TestCatalogPaginationSnapshotAndLiteral`, `TestAccountListSnapshotLiteralRolesAndProjection`, `TestSelfProfileConsistentSnapshot`, `TestAccountPreviewWhileCreateWaitsForCommit` | Đạt count/items cùng snapshot, q literal, projection và preview cạnh tranh. |
+
+Fault injection lỗi DDL/write/commit không thay kiểm mất mạng vật lý. Race dùng connection/barrier và lock timeout có kiểm soát, không sleep ngẫu nhiên. Log/evidence chỉ tên ca/kết quả, không SQL parameter chứa dữ liệu cá nhân, password/hash/token hoặc raw error provider.
+
+Migration/rollback vẫn dùng runner và bộ case hiện có, không chạy `cmd/migrate` loader production hoặc down trên DB demo đang dùng. Dừng app bằng Ctrl+C dọn đúng auth_dev vừa tạo, giữ container/volume. Giới hạn crash/kill9 và xử lý dirty xem các mục M1/M2 ở trên; không xem down là backup, không reset sequence để dùng lại mã.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "react-router"
+import { ClockIcon, Pencil1Icon, ReloadIcon } from "@radix-ui/react-icons"
 import type { Principal } from "../session/auth-api"
 import type { AuthSession } from "../session/auth-session"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,7 @@ import {
 } from "./ServerProfileRequestDetails"
 import { Dialog } from "@/components/ui/dialog"
 import { profileFieldLabels } from "@/models/profile"
+import "./server-personal-profile.css"
 
 export function ServerPersonalProfile({
   principal,
@@ -93,10 +95,19 @@ export function ServerPersonalProfile({
     emptyHistoryMessage = "Chưa có đề nghị. Khi cần thay đổi, chọn Đề nghị cập nhật."
   }
   return (
-    <section className="mx-auto w-full max-w-5xl" aria-busy={busy || state.phase === "loading"}>
+    <section
+      className="server-personal-profile w-full"
+      aria-busy={busy || state.phase === "loading"}
+    >
       <div className="mb-6">
-        <p className="eyebrow">KHÔNG GIAN CÁ NHÂN</p>
-        <h1 id="profile-heading" tabIndex={-1} className="mt-2 text-2xl font-semibold">
+        <p className="text-sm text-muted-foreground">
+          Không gian làm việc{" "}
+          <span aria-hidden="true" className="mx-2">
+            /
+          </span>{" "}
+          Hồ sơ của tôi
+        </p>
+        <h1 id="profile-heading" tabIndex={-1} className="mt-4 w-fit text-2xl font-semibold">
           Hồ sơ của tôi
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -143,116 +154,139 @@ export function ServerPersonalProfile({
               .map((part) => Array.from(part)[0])
               .join("")}
             addressNotice="Bạn chưa bổ sung địa chỉ. Hãy gửi đề nghị khi hoàn thiện hồ sơ; thiếu địa chỉ không chặn sử dụng hệ thống."
+            action={
+              <Button
+                id="profile-request-trigger"
+                disabled={busy || blocked || requestState.submission === "pending"}
+                onClick={() => {
+                  requests.allowNewDraft()
+                  setBefore({
+                    fullname: profile.fullname,
+                    phone: profile.phone,
+                    address: profile.address,
+                  })
+                }}
+              >
+                <Pencil1Icon aria-hidden="true" /> Đề nghị cập nhật
+              </Button>
+            }
           />
-          <Button
-            id="profile-request-trigger"
-            variant="outline"
-            className="mt-5"
-            disabled={busy || blocked || requestState.submission === "pending"}
-            onClick={() => {
-              requests.allowNewDraft()
-              setBefore({
-                fullname: profile.fullname,
-                phone: profile.phone,
-                address: profile.address,
-              })
-            }}
+
+          <section
+            className="personal-profile-history mt-6"
+            aria-labelledby="profile-history-heading"
           >
-            Đề nghị cập nhật
-          </Button>
-          <section className="mt-8" aria-labelledby="profile-history-heading">
-            <h2 id="profile-history-heading" tabIndex={-1} className="section-title mb-3">
-              Lịch sử đề nghị
-            </h2>
-            {requestState.message && (
-              <p role="status" className="mb-4 rounded-lg bg-accent p-3 text-sm">
-                {requestState.message}
-              </p>
-            )}
-            {blocked && !before && (
-              <div className="mb-4 space-y-3 text-sm">
-                <p>{blockedMessage}</p>
-                <Button
-                  variant="outline"
-                  disabled={busy || requestState.list.phase !== "ready"}
-                  onClick={() => {
-                    void reloadProfile().then(() => {
-                      requests.allowNewDraft()
-                    })
-                  }}
-                >
-                  Đã đối soát — tải lại hồ sơ
-                </Button>
+            <header className="personal-profile-history-header">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="profile-history-heading" tabIndex={-1} className="section-title w-fit">
+                  Lịch sử đề nghị
+                </h2>
+                {requestState.list.phase === "ready" && requestState.list.data && (
+                  <span className="count">{requestState.list.data.total}</span>
+                )}
               </div>
-            )}
-            <Button
-              variant="outline"
-              className="mb-4"
-              disabled={busy || requestState.list.phase === "loading"}
-              onClick={() => {
-                void reloadList()
-              }}
-            >
-              Tải lại lịch sử
-            </Button>
-            {requestState.list.phase === "loading" && (
-              <p role="status">Đang tải lịch sử đề nghị…</p>
-            )}
-            {requestState.list.phase === "error" && <p role="alert">{requestState.list.message}</p>}
-            {requestState.list.phase === "ready" && requestState.list.data && (
-              <>
-                <p className="mb-3 text-sm text-muted-foreground">
-                  {requestState.list.data.total} đề nghị · Trang {page}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || requestState.list.phase === "loading"}
+                onClick={() => {
+                  void reloadList()
+                }}
+              >
+                <ReloadIcon aria-hidden="true" /> Tải lại lịch sử
+              </Button>
+            </header>
+            <div className="personal-profile-history-body">
+              {requestState.message && (
+                <p role="status" className="mb-4 rounded-lg bg-accent p-3 text-sm">
+                  {requestState.message}
                 </p>
-                {requestState.list.data.items.length > 0 && (
-                  <ul className="space-y-3">
-                    {requestState.list.data.items.map((entry) => (
-                      <li
-                        key={entry.request_id}
-                        className="rounded-lg border border-border bg-white p-4"
-                      >
-                        <button
-                          className="w-full cursor-pointer space-y-2 text-left text-sm"
-                          onClick={() => setParams({ request_id: String(entry.request_id) })}
-                        >
-                          <span className="block font-medium">
-                            Đề nghị #{entry.request_id} ·{" "}
-                            {entry.changed_fields
-                              .map((field) => profileFieldLabels[field])
-                              .join(", ")}
-                          </span>
-                          <ServerProfileRequestBadge status={entry.status} />{" "}
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            {new Date(entry.requested_at).toLocaleString("vi-VN")}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {requestState.list.data.items.length === 0 && (
-                  <p className="border-t border-border pt-4 text-sm text-muted-foreground">
-                    {emptyHistoryMessage}
-                  </p>
-                )}
-                <div className="mt-4 flex gap-2">
+              )}
+              {blocked && !before && (
+                <div className="personal-profile-history-blocked mb-4 space-y-3 text-sm">
+                  <p>{blockedMessage}</p>
                   <Button
                     variant="outline"
-                    disabled={busy || page === 1}
-                    onClick={() => setPage(page - 1)}
+                    disabled={busy || requestState.list.phase !== "ready"}
+                    onClick={() => {
+                      void reloadProfile().then(() => {
+                        requests.allowNewDraft()
+                      })
+                    }}
                   >
-                    Trang trước
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={busy || page * 20 >= requestState.list.data.total}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Trang sau
+                    Đã đối soát — tải lại hồ sơ
                   </Button>
                 </div>
-              </>
-            )}
+              )}
+
+              {requestState.list.phase === "loading" && (
+                <p role="status">Đang tải lịch sử đề nghị…</p>
+              )}
+              {requestState.list.phase === "error" && (
+                <p role="alert">{requestState.list.message}</p>
+              )}
+              {requestState.list.phase === "ready" && requestState.list.data && (
+                <>
+                  {requestState.list.data.items.length > 0 && (
+                    <ul className="personal-profile-history-list">
+                      {requestState.list.data.items.map((entry) => (
+                        <li key={entry.request_id} className="personal-profile-history-item">
+                          <button
+                            className="personal-profile-history-button w-full cursor-pointer space-y-2 text-left text-sm"
+                            onClick={() => setParams({ request_id: String(entry.request_id) })}
+                          >
+                            <span className="block font-medium">
+                              Đề nghị #{entry.request_id} ·{" "}
+                              {entry.changed_fields
+                                .map((field) => profileFieldLabels[field])
+                                .join(", ")}
+                            </span>
+                            <ServerProfileRequestBadge status={entry.status} />{" "}
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {new Date(entry.requested_at).toLocaleString("vi-VN")}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {requestState.list.data.items.length === 0 && (
+                    <div className="personal-profile-history-empty">
+                      <ClockIcon
+                        aria-hidden="true"
+                        className="size-5 shrink-0 text-muted-foreground"
+                      />
+                      <p className="text-sm text-muted-foreground">{emptyHistoryMessage}</p>
+                    </div>
+                  )}
+                  {(requestState.list.data.total > 20 || page > 1) && (
+                    <div className="personal-profile-history-pagination">
+                      <span className="text-sm text-muted-foreground">
+                        Trang {page} · {requestState.list.data.total} đề nghị
+                      </span>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || page === 1}
+                          onClick={() => setPage(page - 1)}
+                        >
+                          Trang trước
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || page * 20 >= requestState.list.data.total}
+                          onClick={() => setPage(page + 1)}
+                        >
+                          Trang sau
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
           </section>
         </>
       )}

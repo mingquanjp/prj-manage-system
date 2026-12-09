@@ -1,9 +1,9 @@
 # Kiến trúc mã nguồn — V2
 
-**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là thiết kế DB, chưa triển khai DDL/migration hoặc backend nghiệp vụ; tiến độ frontend mô phỏng xem [sổ công việc](../../web/README.md#sổ-công-việc).
+**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là đặc tả và thiết kế đích, không phải bảng tiến độ. Phạm vi đã triển khai và bằng chứng kiểm thử xem [bản đồ tài liệu](../../docs/README.md); contract từng đợt ưu tiên mô tả API/schema tương ứng.
 
 
-Thiết kế đích đối chiếu [baseline hiện hành](../../docs/business-baseline-2026-10-12.md); skeleton chưa có service nghiệp vụ. Service kiểm tra trách nhiệm PTCM hiện hành cho phân công/nghiệm thu, loại PTCM khỏi người thực hiện cùng dự án và kiểm tra điều kiện đối ứng khi thay PTCM. Quyền PM điều hành dự án không thay quyền chuyên môn.
+Thiết kế đích đối chiếu [baseline hiện hành](../../docs/business-baseline-2026-10-12.md). Đây là mô hình phụ thuộc áp dụng cho các miền triển khai. Service kiểm tra trách nhiệm PTCM hiện hành cho phân công/nghiệm thu, loại PTCM khỏi người thực hiện cùng dự án và kiểm tra điều kiện đối ứng khi thay PTCM. Quyền PM điều hành dự án không thay quyền chuyên môn.
 
 ## 1. Chiều phụ thuộc
 
@@ -26,13 +26,11 @@ Không dùng “service quản lý transaction” để buộc service import po
 
 ## 2. Hiện trạng và thành phần đích
 
-Hiện có cmd/server, cmd/migrate, cmd/seed; internal/config, repository/postgres/db.go, transport/http/router.go;
-migration 000001, seed. Web đã có pilot local được duyệt visual 20/10/2026; xem [hiện trạng và harness frontend](../../web/README.md). Không đồng nghĩa các service nghiệp vụ đã có.
-Đích: domain, service, matching, adapters, DTO/auth middleware, storage.Provider, CV worker và dịch vụ work effort/audit.
+Phạm vi và bằng chứng theo đợt được dẫn tại [bản đồ tài liệu](../../docs/README.md). Kiến trúc dưới đây bao gồm cả thành phần hiện có và thành phần đích; việc nêu tên một module không xác nhận module đó đã được triển khai. Storage, CV worker, matching và work effort được triển khai theo đợt đã duyệt.
 Giữ Go + chi + pgx/PostgreSQL; SQL trực tiếp hiện tại, không tự thêm sqlc/query builder/parser dependency.
 
-Frontend đã có Vite/React/TypeScript/Tailwind/React Router và primitives tùy biến shadcn/Radix. Pilot chỉ mock trong bộ nhớ; TanStack Query/API/auth chưa triển khai.
-Đích build static nhúng embed.FS: một process, một port, cùng origin, không cần CORS; pilot local chưa tích hợp Go.
+Frontend dùng Vite/React/TypeScript/Tailwind/React Router và primitives tùy biến shadcn/Radix; mode server và demo tách biệt.
+Đích đóng gói static nhúng embed.FS: một process, một port, cùng origin, không cần CORS; không coi đây là xác nhận đã đóng gói/deploy.
 Auth dùng cookie secret và server-side session check DB; cùng origin không loại bỏ CSRF.
 Composition root auth dùng chung tại `internal/app.AuthHandler`: cmd/server giữ loader/validation production; cmd/localdev chỉ runner local với DB giả riêng được guard, không dotenv/Neon. `pnpm dev` lắp FE+Go local tới Ctrl+C, `pnpm dev:demo` giữ prototype. Không dùng Go test làm server dev; harness Swagger/FE20phút vẫn riêng. Hướng dẫn hiện hành và giới hạn dữ liệu theo lượt chạy tại web/README.
 

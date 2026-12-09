@@ -1,6 +1,6 @@
 # Phạm vi sản phẩm — nghiệp vụ hiện hành
 
-**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là thiết kế DB, chưa triển khai DDL/migration hoặc backend nghiệp vụ; tiến độ frontend mô phỏng xem [sổ công việc](../../web/README.md#sổ-công-việc).
+**Đồng bộ quyết định 15/10/2026:** [sổ quyết định, phần hiện hành và Bàn giao](../../docs/design/database-review-decisions-2026-10-14.md) ưu tiên cho nội dung đã thay thế; [dictionary/DBML hợp nhất](../../docs/design/database-proposal-2026-10-14.md) là thiết kế 33 bảng (cấp bậc theo chốt 26/10/2026). Đây là đặc tả và thiết kế đích, không phải bảng tiến độ. Phạm vi đã triển khai và bằng chứng kiểm thử xem [bản đồ tài liệu](../../docs/README.md); contract từng đợt ưu tiên mô tả API/schema tương ứng.
 
 
 **Bổ sung 2026-10-13:** [nguồn nhân lực chung](../../docs/business-baseline-2026-10-13.md). PTCM tra cứu/phân công toàn công ty; không lập đội trước, không UC thêm thành viên/duyệt điều động/tìm ngoài đội. Hiển thị tải xuyên dự án và số dự án đang có việc để tham khảo; không giới hạn hai dự án hoặc sửa công thức. Lịch sử người được giao suy từ assignments, không quản lý roster riêng.
@@ -52,11 +52,13 @@ Tải công việc là tải tồn đọng, không phải khả năng đáp ứn
 Effort gồm cả làm ở nhà/ngoài giờ; 8 giờ là đơn vị ngày công quy đổi và ngưỡng cảnh báo, không phải trần.
 Không timer, xác minh vị trí hoặc suy ra lương/OT. Chỉ số lịch sử thực hiện phục vụ thử nghiệm, không đánh giá năng suất khách quan.
 
-## 4. Lộ trình và hiện trạng
+## 4. Lộ trình thiết kế ban đầu
+
+Bảng M0–M8 giữ thứ tự thiết kế theo mốc lập tài liệu, không phải trạng thái triển khai hiện tại. Tiến độ theo đợt xem [delivery-plan](../../docs/ai/delivery-plan.md).
 
 | Mốc | Nội dung thiết kế đích |
 |---|---|
-| M0 | Skeleton và migration 000001 hiện có; chưa có service nghiệp vụ |
+| M0 | Nền skeleton và migration 000001 tại thời điểm lập lộ trình |
 | M1 | Session phía server/cookie secret, thu hồi phiên, CSRF, RBAC/ABAC, tài khoản kèm nhân sự, đổi/reset mật khẩu |
 | M2 | Danh mục; HR quản lý hồ sơ và duyệt thông tin cá nhân; Giám đốc duyệt kỹ năng; request.version kỹ năng/đối chiếu before_values/audit, allowlist fullname/phone/address |
 | M3 | UC001/UC002, nhóm–task, requirements; start/complete/close/cancel project |
