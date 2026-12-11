@@ -39,7 +39,7 @@ Các mốc là mục tiêu, không tự cấp giờ estimate hoặc xác nhận 
 
 ### Bộ MAS đã chuẩn bị
 
-[10 ticket MAS](../proposals/backend-manual-assignment-tickets.md) giữ mã WBS và đồ thị phụ thuộc; chưa có mã Jira, không tự import hoặc tính lại thiết kế đã làm thành remaining. Giữ URL, tra cứu độc lập và batch 20 theo trang đã chốt; **không giảm còn giao từng task** để tiết kiệm thời gian.
+[10 ticket MAS](../proposals/backend-manual-assignment-tickets.md) đã nhập dưới Epic [DATN-71](https://datn-mingquanjp.atlassian.net/browse/DATN-71): MAS-T01 đến MAS-T10 tương ứng DATN-72 đến DATN-81. CHECK đủ 13 phụ thuộc và Rank; đây là kết quả nhập việc, chưa phải chức năng đã triển khai. Không tính lại thiết kế đã làm thành remaining. Giữ URL, tra cứu độc lập và batch 20 theo trang đã chốt; **không giảm còn giao từng task** để tiết kiệm thời gian.
 
 - T01 dùng lại bộ thiết kế và ghi mốc GR2 mới; T02 chỉ nâng schema cần cho MAS, giữ dữ liệu PST và guard legacy. Không tạo trước bảng execution/engine để “chuẩn bị sẵn”.
 - Sau T02: T03 read/preview và T04 confirm/notification chạy song song khi ports/protocol đã chốt. T05 Start/my-tasks cần writer T04 thật; T06 tích hợp sau T03/T04/T05.

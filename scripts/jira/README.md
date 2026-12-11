@@ -1,6 +1,6 @@
 # Đưa ticket auth lên Jira DATN
 
-**Đợt MAS (phân công thủ công ngày 17/12):** dùng [hướng dẫn MAS](README-mas.md) và `mas_import.py`; journal `.local/jira-mas/` riêng. Hiện mới chuẩn bị nguồn/script, chưa nhập Jira.
+**Đợt MAS (phân công thủ công ngày 17/12):** dùng [hướng dẫn MAS](README-mas.md) và `mas_import.py`; journal `.local/jira-mas/` riêng. Đã nhập Epic DATN-71 và task DATN-72–81; kiểm lại từ snapshot theo hướng dẫn MAS.
 
 **Đợt D04 (thiết lập dự án):** dùng [hướng dẫn PST](README-pst.md) và `pst_import.py`; journal `.local/jira-pst/` riêng. Đã nhập Epic DATN-62 và task DATN-63–70; check lại từ snapshot theo hướng dẫn PST.
 

@@ -2,9 +2,9 @@
 
 [Importer MAS](mas_import.py) đọc [bộ ticket phân công thủ công](../../docs/proposals/backend-manual-assignment-tickets.md), dùng lại `jira_batch.py`, transport, credential và bộ chuyển ADF hiện có. Chạy bằng Python 3.9+, thư viện chuẩn. Đích cấu hình là `https://datn-mingquanjp.atlassian.net`, project DATN, board 1.
 
-Bộ nguồn gồm 1 Epic, 10 Task, 10 WBS và 13 Blocks. MAS-T01 đến MAS-T10 là mã truy vết; mã Jira thật được ghi lại sau khi nhập. Rank từ T01 đến T10 khi đủ phụ thuộc. Sau T02 có thể làm T03/T04 song song; T05 cần T04. Sau T06, T07/T08/T09 độc lập nhưng tối đa hai task cùng triển khai. DB/browser dùng chung chạy theo lượt.
+Bộ nguồn gồm 1 Epic, 10 Task, 10 WBS và 13 Blocks. MAS-T01 đến MAS-T10 là mã truy vết; mapping Jira của bộ đã nhập nằm ngay dưới. Rank từ T01 đến T10 khi đủ phụ thuộc. Sau T02 có thể làm T03/T04 song song; T05 cần T04. Sau T06, T07/T08/T09 độc lập nhưng tối đa hai task cùng triển khai. DB/browser dùng chung chạy theo lượt.
 
-Hiện mới chuẩn bị script và kiểm offline, chưa đọc hoặc ghi Jira thật. Script phục vụ nhập lần đầu; không đồng bộ description hay tiến độ sau khi ticket đã bắt đầu làm.
+Đã nhập và CHECK trên Jira thật ngày 11/12/2026: Epic [DATN-71](https://datn-mingquanjp.atlassian.net/browse/DATN-71), MAS-T01 đến MAS-T10 tương ứng DATN-72 đến DATN-81. Đủ 11 issue, 13 Blocks, nội dung, parent, assignee, labels và Rank; journal không còn thao tác pending. Script phục vụ nhập lần đầu, không đồng bộ description hoặc tiến độ sau khi ticket đã bắt đầu làm.
 
 ## 1. Xem trước không kết nối Jira
 
@@ -33,9 +33,24 @@ Thay FULL_COMMIT_SHA bằng SHA 40 ký tự thật. Script kiểm 12 nguồn loc
 
 Giữ nguyên nguồn, source-base và tài khoản trong cả lượt. Mọi thay đổi nguồn làm fingerprint khác journal sẽ dừng để đối soát. Sau import, lưu snapshot nguồn của lượt đó để chạy check lại; không sửa fingerprint, xóa journal hoặc dùng apply để cập nhật nội dung đã tạo.
 
-## 3. Nhập khi được phép ghi Jira
+## 3. Snapshot đã nhập và cách đối soát
 
-Các lệnh dưới chỉ chạy sau khi được giao thao tác Jira; hiện chưa thực hiện:
+Bộ đã nhập dùng nguồn tại commit `bfcddeb78d4655290dd7560ce657959422427bf5`, không có `--source-base`. Các description trên Jira giữ đường dẫn repo và "link remote chờ bàn giao". Bản cập nhật bàn giao sau commit này không thay nội dung đã nhập.
+
+Để kiểm lại, dùng checkout riêng từ snapshot đó (chọn đường dẫn khác nếu đã tồn tại):
+
+```sh
+git fetch origin bfcddeb78d4655290dd7560ce657959422427bf5
+git worktree add --detach /Users/quanjp/.codex/worktrees/mas-import-check/ai-staffing bfcddeb78d4655290dd7560ce657959422427bf5
+cd /Users/quanjp/.codex/worktrees/mas-import-check/ai-staffing
+python3 scripts/jira/mas_import.py --mode check
+```
+
+Không cần sao chép journal sang checkout kiểm: check tìm issue theo source label và đối soát. Giữ journal gốc `.local/jira-mas/state.json`. Không thêm `--source-base`, sửa fingerprint hoặc chạy apply để ép nguồn mới khớp bộ đã nhập. Cách dùng liên kết remote ở mục 2 chỉ áp dụng lượt nhập mới thực sự dùng nguồn đó.
+
+## 4. Các lệnh online
+
+Bộ MAS đã nhập đủ; chạy `check` từ snapshot mục 3 để đối soát. Các mode khác chỉ dùng khi cần chẩn đoán hoặc có phần thiếu đã được xác minh và được giao xử lý:
 
 ```sh
 python3 scripts/jira/mas_import.py --mode diagnose
@@ -53,7 +68,7 @@ Email/token nhập ở terminal tương tác; token được ẩn và chỉ gi�
 
 Labels của đợt là `manual-assignment`, `datn-mas-v1` và `source-mas-*`. Apply chỉ tạo issue/link và xếp Rank của task MAS; không sửa description đã có, xóa issue, gửi comment hoặc thay status, priority, sprint, deadline, estimate, remaining, actual. Rank giữ thứ tự tương đối của các đợt cũ; vị trí của chúng so với task MAS có thể đổi.
 
-## 4. Journal và xử lý mất phản hồi
+## 5. Journal và xử lý mất phản hồi
 
 Journal cố định `.local/jira-mas/state.json`, mode 0600, Git-ignore và có lock chống hai process cùng dùng. Script từ chối symlink và journal của đợt khác. Giữ state để theo dõi mapping, snapshot nguồn và thao tác chưa rõ kết quả.
 
@@ -62,4 +77,4 @@ Journal cố định `.local/jira-mas/state.json`, mode 0600, Git-ignore và có
 - Duplicate, parent/nội dung/assignee lệch, link đảo/dư hoặc nguồn đổi: dừng để review, không ghi đè hoặc tự xóa.
 - Lock bỏ lại: xác minh tiến trình đã kết thúc trước khi dọn đúng lock; giữ `state.json`. Không chạy nhiều lượt nhập song song hoặc đổi journal để né đối soát.
 
-Cơ chế đối soát và giới hạn search/API theo [README Jira](README.md). Tests dùng Jira giả kiểm logic importer; trạng thái site thật chỉ được xác nhận qua plan/check online sau này.
+Cơ chế đối soát và giới hạn search/API theo [README Jira](README.md). 109 tests Python đã kiểm logic importer bằng Jira giả. Lượt APPLY và CHECK độc lập ngày 11/12 xác nhận bộ MAS trên site thật; kết quả này không chứng minh API/UI/transaction MAS đã triển khai.

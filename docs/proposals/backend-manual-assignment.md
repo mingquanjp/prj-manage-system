@@ -1,6 +1,6 @@
 # Phân công thủ công và bắt đầu dự án ngày 17/12/2026
 
-Ngày lập: 11/12/2026. Mã thiết kế MAS (Manual Assignment and Start), chưa có mã Jira. Nguồn đối chiếu là `5cf3eba`, sau bàn giao PST và giao diện server trong PR99. Các API MAS hiện ở trạng thái planned, chưa có kết quả chạy DB/HTTP/browser.
+Ngày lập: 11/12/2026. Mã thiết kế MAS (Manual Assignment and Start); bàn giao thiết kế [DATN-72](https://datn-mingquanjp.atlassian.net/browse/DATN-72) thuộc Epic [DATN-71](https://datn-mingquanjp.atlassian.net/browse/DATN-71). Nguồn đối chiếu là `5cf3eba`, sau bàn giao PST và giao diện server trong PR99. Các API MAS hiện ở trạng thái planned, chưa có kết quả chạy DB/HTTP/browser.
 
 **Đường đọc khi trao đổi thiết kế:** mục 2–3 → kiến trúc tổng thể mục 5.1–5.2 → dữ liệu mục 6.1 → sequence preview/xác nhận/đối soát mục 6.3–6.5 → trạng thái và nhận việc mục 6.6–6.7 → kiểm chứng và WBS mục 7–9. OpenAPI, SQL plan và brief UI giữ chi tiết của từng loại contract.
 
@@ -504,6 +504,10 @@ MAS-01 ghi nhận thiết kế đã làm, không scaffold hoặc tính lại th�
 
 ## 10. Bàn giao thiết kế
 
+Bộ thiết kế và importer được bàn giao tại DATN-72. Nguồn đã nhập Jira giữ ở commit `bfcddeb78d4655290dd7560ce657959422427bf5`; cách check lại tại [hướng dẫn MAS](../../scripts/jira/README-mas.md#3-snapshot-đã-nhập-và-cách-đối-soát). Lượt APPLY và CHECK độc lập ngày 11/12 đạt 11/11 issue, 13/13 Blocks, parent/assignee/labels/nội dung/Rank; Epic DATN-71, MAS-T01 đến MAS-T10 là DATN-72 đến DATN-81. Đã đọc lại qua kết nối Atlassian để xác nhận Epic, parent, thứ tự Rank và các phụ thuộc. Không cập nhật trạng thái hoặc description Jira trong lượt Git.
+
+API/UI MAS và migration 000009 vẫn là thiết kế, chưa có runtime MAS. Bảng nguồn dưới nhận diện bản bàn giao hiện hành; snapshot và các kết quả trước nhập được giữ riêng để không dùng nhầm fingerprint. Các ghi nhận "chưa ghi Jira" phía dưới mô tả thời điểm kiểm tương ứng.
+
 Bản thiết kế ngày 11/12 đã bổ sung đường đọc và 10 sơ đồ ở mục 5–6: luồng gọi, chiều phụ thuộc, quan hệ dữ liệu, preview, confirm, tra kết quả, trạng thái, PM Start và nhận việc qua thông báo. Mỗi phần dẫn lại nguồn chi tiết OpenAPI/SQL/brief. Giữ 10 API planned, 10 WBS/10 ticket, 13 cạnh phụ thuộc và các quyết định phạm vi; không thay contract, SQL plan hoặc brief trong lượt bổ sung sơ đồ.
 
 Hai sub-agent kiểm độc lập nghiệp vụ và kiến trúc, đối chiếu nguồn thiết kế với mã nền. Đã sửa và kiểm lại ba điểm: rollback khi lỗi ghi nằm đúng sau bước ghi; PM Start tách commit xác nhận/chưa rõ sau COMMIT; mở task sau GET có quyền và own-read độc lập theo panel hiện có. Không còn finding P1/P2/P3 trong phần mới đã review. Kết quả review nguồn không thay bằng chứng runtime.
@@ -524,7 +528,7 @@ Chuẩn bị nhập Jira: [importer MAS](../../scripts/jira/README-mas.md) dùng
 | `docs/proposals/backend-manual-assignment-tickets.md` | `e22d1fa8fdf8b2d5b12b53e875e5baccf5e3a6fda8457bec208b8ca793bf15e1` |
 | `docs/design/manual-assignment-ui.md` | `39d0cfb80ed6a540562c34b83a9d597b067a30c217391d7cc3c26616847ec5ca` |
 | `docs/api/profile-change-approval.openapi.json` | `6b671e9f15bf90437a6a22bbc521297dc9640140d18fabd6c0105ef3e94a533e` |
-| `docs/ai/delivery-plan.md` | `9a6fffd147eeab809e7496461b15fba351072a3477518b9da4eecccf097813ad` |
+| `docs/ai/delivery-plan.md` | `55bd2073fdd09c0363a6bd096f77b2812d5d37c3a006b7e93538e89d56ad508c` |
 | `.claude/docs/architecture.md` | `1530df59d5c07f23b4989ef4bf8783382ca7bf916dee7bbcb66fb36604659c3a` |
 | `.claude/docs/security.md` | `7316a0b8ae0b1ce3f9d4669a1356e48f9191d59e81e842761bc9bf6432de6c9b` |
 | `docs/product/functional-requirements.md` | `5a1c089102d95a85143d741b6f7d242ff57c4571d4fa1b12c09c1650eeb48bf8` |
