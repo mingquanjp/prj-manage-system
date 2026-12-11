@@ -1,5 +1,7 @@
 # Đưa ticket auth lên Jira DATN
 
+**Đợt MAS (phân công thủ công ngày 17/12):** dùng [hướng dẫn MAS](README-mas.md) và `mas_import.py`; journal `.local/jira-mas/` riêng. Hiện mới chuẩn bị nguồn/script, chưa nhập Jira.
+
 **Đợt D04 (thiết lập dự án):** dùng [hướng dẫn PST](README-pst.md) và `pst_import.py`; journal `.local/jira-pst/` riêng. Đã nhập Epic DATN-62 và task DATN-63–70; check lại từ snapshot theo hướng dẫn PST.
 
 **Đợt MSK (danh mục và đề nghị kỹ năng thủ công):** dùng [hướng dẫn MSK](README-msk.md) và `msk_import.py`, journal `.local/jira-msk/` riêng. Không chạy apply đợt khác để tạo MSK.

@@ -4199,7 +4199,64 @@
         "additionalProperties": false,
         "properties": {},
         "required": []
+      },
+      "PlannedTaskAssignmentNotification": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "notification_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "notification_type": {
+            "type": "string",
+            "const": "TASK_ASSIGNED"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "TASK"
+          },
+          "resource_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read_at": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "notification_id",
+          "notification_type",
+          "resource_type",
+          "resource_id",
+          "message",
+          "created_at",
+          "read_at"
+        ],
+        "description": "PLANNED MAS-T04/T06: thông báo giao một task, recipient user chính chủ; message cố định không contact/note/lý do. Chưa gắn schema này vào response Notification đang triển khai."
       }
+    }
+  },
+  "x-planned-extensions": {
+    "manual_assignment": {
+      "status": "planned",
+      "schema": "#/components/schemas/PlannedTaskAssignmentNotification",
+      "activation": "MAS-T04 mở service/DTO read cùng writer; MAS-T06 mới nối schema vào union response. Không publish planned event trên Swagger trước triển khai. MAS-T09 mở task UI sau own GET thành công. Khi kích hoạt, cập nhật conditional mapping thành ba cặp profile/skill/task rõ ràng; không chỉ thêm enum TASK vào nhánh else hiện đang map mọi non-profile sang SKILL_CHANGE_REQUEST."
     }
   }
 }
