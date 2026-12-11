@@ -1,10 +1,102 @@
-# Kế hoạch triển khai và báo cáo hằng tuần — đến 14/01/2027
+# Kế hoạch GR2 — bàn giao ngày 30/12/2026
+
+**Chốt ngày 11/12/2026:** Quân dành **30–35 giờ/tuần**, có Codex hỗ trợ hằng ngày; kết thúc GR2 vào khoảng **30/12/2026**. Giữ cả **gợi ý nhân sự có giải thích** và **nhân viên thực hiện → nộp kết quả → PTCM nghiệm thu hoặc trả sửa**. Lịch này thay mốc 14/01/2027 và ngân sách 15–20 giờ/tuần của kế hoạch cũ; các quyết định nghiệp vụ đã duyệt vẫn giữ nguyên.
+
+Nguồn: [FR/AC và điểm mở](../product/functional-requirements.md), [bản đồ miền](../product/business-domains.md), [workflow dự án](../../.claude/docs/project_task_assignment_workflow.md), [gợi ý](../../.claude/docs/ai_recommendation_workflow.md), [thực hiện/effort](../../.claude/docs/work_effort_workflow.md), [bộ MAS](../proposals/backend-manual-assignment.md), [workflow bàn giao](workflow.md). Đây là kế hoạch và rà phạm vi; chưa phải bằng chứng runtime, estimate từng ticket hoặc cam kết hoàn thành mọi FR.
+
+## Phạm vi GR2 còn lại
+
+Luồng đích: **năng lực chính thức → yêu cầu task → tra cứu/gợi ý → PTCM chọn và xác nhận phân công → PM bắt đầu dự án → nhân viên thực hiện/nộp → PTCM trả sửa hoặc nghiệm thu → đọc lại kết quả và lịch sử**. Hồ sơ/kỹ năng/PST đã có được tái sử dụng theo [runbook](../api/auth-runbook.md); prototype không thay API/DB thật.
+
+| Nhóm | Phạm vi ưu tiên tới 30/12 | Giới hạn |
+| --- | --- | --- |
+| MAS — nền phân công, mục tiêu 17/12 | Tra cứu độc lập `/personnel`, ứng viên theo task, nháp/preview tải, giao đầu tối đa 20 task/batch, đối soát cùng key, PM Start, việc chính chủ và thông báo | Giữ 10 operation/10 ticket đã thiết kế; không đưa engine hoặc execution vào AC của MAS |
+| Thực hiện và nghiệm thu, mục tiêu 24/12 | Start/Pause/Resume; nộp tóm tắt và minh chứng văn bản tùy chọn; các lần nộp; PTCM trả sửa → nộp lại hoặc DONE; lịch sử và quyền đọc đóng góp sau DONE | Theo FR-049–052, workflow UC004 và effort mục4; không mở lại DONE, không duyệt thay hoặc coi merge PR là nghiệm thu |
+| Gợi ý nhân sự, mục tiêu ghép trước 27/12 | Một phương pháp được duyệt; lọc mandatory, Top-N mặc định 3 hoặc ít/rỗng, điểm thành phần/giải thích/thời điểm; PTCM chọn; run/item và kết quả bất biến; confirm kiểm dữ liệu hiện hành | Theo FR-044–046 và workflow gợi ý; O02 chưa chốt. Không tự giao Top-1, không gọi heuristic là ML hoặc nhận tối ưu/lịch rảnh |
+| Đánh giá và bàn giao | Tình huống đánh giá phương pháp, regression, browser/PG xuyên luồng, tài khoản tổng hợp, FR coverage và rehearsal | Giữ kết quả thật, chỉ nhận Done khi đủ AC và merge; chưa có số phần trăm hoàn thành mới |
+
+**Giảm phạm vi cho GR2:** hoãn CV/storage/upload/parser; bình luận; UI ghi/sửa nhật ký và hiệu chỉnh nhật ký đã khóa; thay/thu hồi phân công; vòng đời hoàn thành/đóng/hủy dự án và các mở rộng quản trị chưa phục vụ luồng lõi. Hoãn triển khai không sửa FR hoặc xóa dữ liệu lịch sử. Nếu có thời gian dư sau khi cả hai luồng lõi đã kiểm đạt mới đề xuất phần bổ sung; không đưa nhật ký trở lại đường găng bằng mặc định.
+
+Submission vẫn phải giữ snapshot bộ log hiệu lực theo nguồn, kể cả bộ rỗng; hiển thị “Chưa có thời gian ghi nhận”, không suy thực tế tốn 0 giờ hoặc bắt tạo log. DONE kết thúc lượt giao và lưu quyết định trong cùng transaction; người thực hiện vẫn đọc được lần nộp/kết quả của lượt mình đã đóng. Thu hẹp UI nhật ký không cho phép bỏ bất biến này hoặc lấy effort chưa đáng tin làm điểm hiệu suất.
+
+FR-042 giữ Partial do chưa có đầy đủ kết quả thực hiện/CV; FR-049 chỉ tính phần đã kiểm theo từng đợt. FR-054–058 và phần tệp/căn cứ chưa nối tiếp tục ghi chưa đạt/Partial đúng AC; FR-059/060 chỉ ghi các sự kiện thực sự nối. Giữ mẫu số 62 FR khi báo độ phủ; mục tiêu 80–85% của lịch cũ không còn là cam kết cho GR2 ngày 30/12.
+
+## Ngân sách và lịch còn lại
+
+Từ 11–30/12 có 20 ngày lịch, tương đương khoảng **86–100 giờ Quân tham gia** nếu phân bổ đều 30–35 giờ/tuần. Đây là trần kế hoạch cho cả giai đoạn, gồm thời gian đã dùng trong giai đoạn; không phải toàn bộ đều là giờ còn trống hoặc số giờ agent chạy. Dành **25–30% (khoảng 22–30 giờ)** cho đọc hiểu/review, kiểm thử, sửa lỗi, đánh giá phương pháp và báo cáo; phần đầu ra mới khoảng **60–75 giờ**. Không cộng những việc kiểm/review thêm ngoài tổng ngân sách này.
+
+| Khoảng ngày | Đầu ra và công việc song song | Cổng trước khi chuyển bước |
+| --- | --- | --- |
+| **11–17/12** | MAS theo bộ thiết kế đã review. Trong các khoảng chờ kiểm/đầu vào, chuẩn bị thiết kế execution và quyết định phương pháp gợi ý; không mở thêm task triển khai thứ ba | Rehearsal phân công ngày 16/12; mục tiêu demo17/12 phải có writer thật, PM Start và own-read. O02 cần chốt sớm, đích lập kế hoạch15/12, trước phần code engine phụ thuộc |
+| **18–24/12** | Tối đa hai nhánh: thực hiện/nghiệm thu và gợi ý. Engine thuần dữ liệu có thể làm song song execution khi phương pháp đã duyệt; tích hợp PG/confirm cần nền MAS đã bàn giao | Ngày24/12 kiểm được Start → nộp → trả sửa → nộp lại → DONE; nhánh gợi ý có kết quả theo phương pháp được duyệt và ca đánh giá, không chỉ danh sách sắp tên |
+| **25–26/12** | Ghép run/item → draft → confirm cùng quyền/khóa của MAS; ghép UI và thông báo, xử lý sai khác giữa hai nhánh | Đóng phạm vi tính năng cuối26/12. Cả hai luồng có bản ghép để chạy xuyên UI/HTTP/PG; lỗi chưa khép ghi rõ, không dán PASS từ unit |
+| **27–29/12** | Regression, đánh giá phương pháp, kiểm quyền/race/unknown outcome, sửa lỗi chặn, dữ liệu demo, FR coverage và rehearsal | Không khởi công feature mới; kiểm lại mọi phần bị sửa. Kịch bản tái hiện và cleanup có kết quả |
+| **30/12, thứ Tư** | Bàn giao GR2 và trình bày luồng đã kiểm, kết quả đánh giá, giới hạn và việc sau GR2 | Nguồn/PR/evidence truy được; không chờ mốc thứ Năm 31/12 hoặc lịch tháng1 để khép GR2 |
+
+Các mốc là mục tiêu, không tự cấp giờ estimate hoặc xác nhận đủ năng lực từ số ticket. Đối chiếu giờ thực và phần đã kiểm ở mốc 17/12,21/12,24/12. Nếu trễ, bỏ mở rộng phụ và báo ngay tác động tới cả hai luồng; không tự bỏ một luồng lõi, tự chốt công thức hoặc nén hết kiểm thử vào 30/12. Mốc26/12 giữ cho đóng tính năng; phần chưa đạt phải được ghi và trao đổi lại với Quân.
+
+## Rà scope và tickets
+
+### Bộ MAS đã chuẩn bị
+
+[10 ticket MAS](../proposals/backend-manual-assignment-tickets.md) đã nhập dưới Epic [DATN-71](https://datn-mingquanjp.atlassian.net/browse/DATN-71): MAS-T01 đến MAS-T10 tương ứng DATN-72 đến DATN-81. CHECK đủ 13 phụ thuộc và Rank; đây là kết quả nhập việc, chưa phải chức năng đã triển khai. Không tính lại thiết kế đã làm thành remaining. Giữ URL, tra cứu độc lập và batch 20 theo trang đã chốt; **không giảm còn giao từng task** để tiết kiệm thời gian.
+
+- T01 dùng lại bộ thiết kế và ghi mốc GR2 mới; T02 chỉ nâng schema cần cho MAS, giữ dữ liệu PST và guard legacy. Không tạo trước bảng execution/engine để “chuẩn bị sẵn”.
+- Sau T02: T03 read/preview và T04 confirm/notification chạy song song khi ports/protocol đã chốt. T05 Start/my-tasks cần writer T04 thật; T06 tích hợp sau T03/T04/T05.
+- Sau T06: T07 directory và T08 batch UI chạy song song, rồi T09 Start/my-tasks/notification khi có slot. Có thể nhận phần độc lập sớm, không nhận hoàn thành trước đầu vào.
+- T10 bàn giao thêm điểm nối cho **cả execution và gợi ý**: schema/head thực tế, giao thức khóa, fingerprints, typed outcomes, projection tải, quyền và fixtures có nguồn. Đây là bàn giao đầu vào, không mở điểm/rank hoặc action execution trong MAS.
+
+### Các đầu ra cần tách ticket tiếp theo
+
+Bảng này là thứ tự và đầu vào để chuẩn bị tickets, **chưa phải bộ ticket sẵn sàng import hoặc contract được duyệt**. Không tự đặt Jira key/estimate, endpoint hoặc schema của hai đợt sau. Sau khi thiết kế mỗi nhánh đủ rõ mới tách ticket migration/API/UI theo đầu ra; không tạo task riêng cho mỗi lượt review.
+
+| Nhánh / đầu ra | Điều kiện bắt đầu và phạm vi cần giữ | Đầu ra cho bên nhận |
+| --- | --- | --- |
+| Thiết kế thực hiện/nghiệm thu | FR-049–052, UC004, effort mục4; đối chiếu MAS về assignment, trạng thái và quyền sau DONE. Chốt URL/DTO/transaction trong proposal trước phần phụ thuộc | Proposal/contract/SQL/brief/tickets đúng phạm vi, gồm notification và race với thay PTCM/official khi liên quan |
+| Thiết kế phương pháp gợi ý | Chốt O02 và ranh giới O08; kế thừa dữ liệu nghề nghiệp/requirements/tải, không lấy công thức nghiên cứu làm quyết định | Phương pháp có version, đầu vào/cold-start/tie-break/làm tròn, kế hoạch đánh giá và bộ contract/tickets cần thiết |
+| Backend thực hiện/nghiệm thu | Thiết kế được duyệt, assignment thật và PM Start. State/history, submission snapshot, quyết định/ended cùng transaction; không self-review, không quyết định hai lần | API/fixtures và kết quả PG/HTTP cho UI, cả trả sửa/nộp lại và đọc lượt đã đóng |
+| Engine, lưu run và tích hợp confirm | Phương pháp và contract được duyệt. Engine độc lập HTTP/DB; một snapshot nhất quán cho tập task; lưu run/item bất biến, recheck quyền/spec/skill và liên kết run/task/employee khi confirm | Engine/run/API và ca đánh giá; mở có kiểm soát contract confirm MANUAL hiện có cho RECOMMENDED và manual sau run |
+| UI thực hiện/nghiệm thu | API nhánh execution đã có; người thực hiện và PTCM đúng project; giữ bản đọc khi form mở, GET đối soát kết quả chưa rõ | Luồng Start/Pause/Resume → nộp → trả sửa/nộp lại → DONE, lịch sử và own-read sau ended; browser/PG thật |
+| UI gợi ý và phân công | API run/confirm đã có; reuse bảng task/nháp/preview của MAS; chọn khác Top-1 hoặc manual sau run có lý do và truy vết | Luồng Top-N → chọn → preview tải → confirm; không tự chọn/giao, không ghép điểm mới vào run cũ |
+| Ghép, đánh giá và bàn giao GR2 | Hai nhánh đã bàn giao và phần MAS còn khớp nguồn; ca đánh giá tách với ca hiệu chỉnh | E2E/FR/đánh giá chất lượng/thời gian chạy, runbook/demo/cleanup; không dùng unit đúng công thức thay chất lượng gợi ý |
+
+Nhánh engine không bắt buộc chờ có nhật ký hoặc kết quả nghiệm thu thật mới triển khai; **cách xử lý dữ liệu lịch sử thiếu/không tin cậy phải được duyệt tại O02**. Ngược lại execution không chờ scorer để nhận việc đã phân công thủ công. Hai nhánh cùng sửa assignment/my-tasks/router/notification cần một người ghép; không để mỗi nhánh tự đổi giao thức khóa, DTO hoặc schema chung.
+
+## Quyết định và điểm kiểm trước triển khai
+
+| Điểm | Cần làm rõ | Cách tiếp tục khi chưa chốt |
+| --- | --- | --- |
+| O02 — phương pháp gợi ý | Thành phần điểm, chuẩn hóa weight, tham số/version/tie-break; lịch sử thiếu hoặc chưa tin cậy; tiêu chí và người gán nhãn đánh giá | Chuẩn bị phương án và ca kiểm; MAS/execution độc lập vẫn tiếp tục. Không dùng ngầm 0,7/0,2/0,1, 80 giờ hoặc PerfScore 0,5; nếu quá đích 15/12 báo rủi ro mốc 27/12 |
+| O08 — tập chọn cho gợi ý | Batch20/chọn theo trang đã chốt cho **manual**; workflow gợi ý còn mô tả tập lọc nhiều trang | Review/chốt phạm vi engine trước contract/UI phụ thuộc, không mặc định chốt manual đã thay quy tắc toàn bộ gợi ý |
+| Thiết kế execution | URL/hàng chờ, DTO/minh chứng văn bản, submission/ended/history/notification, concurrency và quyền đóng góp cũ | Tái sử dụng workspace/my-tasks khi phù hợp; quyết định URL/schema chưa rõ hỏi ở proposal, không đoán từ prototype |
+| Chất lượng dữ liệu và phạm vi effort | Nhật ký chưa triển khai không đồng nghĩa0 giờ; không sinh dữ liệu để đủ mẫu hoặc lấy thiếu log làm điều kiện chặn nghiệm thu | Snapshot rỗng minh bạch, đánh giá cold-start theo phương pháp được duyệt; chưa nhận FR-054–058 hoặc PerfScore đã kiểm |
+
+Giữ tối đa hai task độc lập đang triển khai; review có thể xen lúc chờ task khác, nhưng vẫn trong cùng ngân sách thời gian. Branch/worktree/PR theo đầu ra và mã Jira thật sau khi được giao; DB/browser dùng chung chạy luân phiên. Tái sử dụng contract/helpers/primitives vừa đủ, không viết framework chung hoặc nhiều phiên bản thuật toán chỉ để tăng số lượng.
+
+## Kiểm chứng và bước kế tiếp
+
+Đây là cập nhật kế hoạch/tickets, không thay scope của FR gốc. Khi triển khai từng nhánh, chạy cổng Go/PG/FE/contract theo [workflow](workflow.md) và bộ ticket đã duyệt; browser dùng writer thật với PostgreSQL test sở hữu. Giữ bảo vệ quyền, atomicity, chống trùng, kết quả chưa rõ, snapshot bất biến và cleanup dù lịch rút ngắn. Bảng FR → feature/ticket → PR → bằng chứng chỉ ghi phần thực sự được kiểm; không chuyển thiết kế/review thành runtime hoặc tự chuyển Done.
+
+Bước tiếp: bàn giao bộ MAS đã review khi được giao; đồng thời chuẩn bị proposal execution và phương án O02 để Quân chốt sớm, rồi hoàn thiện contract/tickets tương ứng. Lần cập nhật11/12 này chưa code, DB/migration, Jira hoặc commit/push. Kế hoạch không tự cấp quyền các thao tác đó.
+
+## Lịch sử kế hoạch trước mốc GR2 mới
+
+Các snapshot và lịch dưới được giữ để truy vết. **Lịch 15–20 giờ/tuần, mục tiêu 80–85%, mốc 31/12–14/01 và câu “đợt tiếp theo” trong phần này không còn là lịch nhận việc hiện hành.** Quyết định nghiệp vụ vẫn áp dụng nếu chưa được thay thế; kế hoạch mới phía trên chỉ đổi lịch/phạm vi ưu tiên, không tự sửa công thức hoặc FR.
+
+<details>
+<summary>Xem kế hoạch và các mốc đã lưu trước khi chốt 30/12</summary>
+
+### Bản kế hoạch cũ — đến 14/01/2027
 
 Ngày đối chiếu: **14/11/2026**. Trạng thái: **Quân đã đồng ý hướng triển khai theo FR/bản đồ miền ngày 14/11; các mốc là kế hoạch dự kiến, chưa phải cam kết hoàn thành hoặc ticket đã giao**. Người dùng dự kiến dành **15–20 giờ/tuần**, báo cáo cô mỗi thứ Năm và hướng đến **80–85% web app vào giữa tháng 1**. Lấy thứ Năm **14/01/2027** làm mốc lập kế hoạch; cần điều chỉnh nếu lịch cô khác.
 
 Nguồn: [mục lục](../README.md), [62 FR/AC và các điểm mở](../product/functional-requirements.md), [6 miền và phần thông báo](../product/business-domains.md), [kiến trúc](../../.claude/docs/architecture.md), [thiết kế DB và mapping](../design/database-step5c-migration-map-2026-10-14.md), [hiện trạng FE](../../web/README.md), [runbook auth](../api/auth-runbook.md). Đây là thứ tự thực hiện, không thay đổi nghiệp vụ, FR, schema hoặc tự chốt các điểm O01–O09.
 
 **Chốt tiếp nối 14/11:** tiếp tục triển khai theo FR/AC và bản đồ miền đã có. Công thức gợi ý phục vụ phân công vẫn chưa chốt; các điểm còn mở sẽ thảo luận riêng sau. Không tự chọn trọng số, chuẩn hóa, PerfScore hoặc áp công thức nghiên cứu vào backend. Tra cứu/phân công thủ công và phần nghiệp vụ độc lập có thể làm trước; scorer, điểm/hạng và nghiệm thu FR-044 chờ phương pháp được duyệt. Mốc gợi ý trong lịch là có điều kiện, không ấn định ngày người dùng phải chốt công thức.
+
+## Chuẩn bị11/12 — tra cứu và phân công thủ công17/12
+
+Quân xác nhận đợt MAS: tra cứu độc lập `/personnel` cho PM/PTCM, phân công `/projects/{id}/assignments`, việc chính chủ `/my-tasks`; batch tối đa20 task chọn theo trang, gồm preview tải, giao đầu nguyên tử/chống lặp, PM Start và owner đọc việc. [Bộ thiết kế](../proposals/backend-manual-assignment.md) giữ contract/SQL/brief/tickets và review. Đây là chuẩn bị thiết kế, chưa code, DB/HTTP/browser, Jira hoặc commit/push. FR-042 giữ Partial do chưa có kết quả thực hiện/CV; các phần run/score/giao lại/effort chưa nằm trong đợt. Mục tiêu17/12 cần đối chiếu năng lực thực sau review, không cam kết từ số ticket.
 
 ## Tiếp nối 07/12/2026 — bàn giao thiết lập dự án 10/12
 
@@ -151,3 +243,5 @@ Sau bàn giao PST ngày10/12, tiếp tục mốc17/12 tại bảng lịch: tra c
 Công thức gợi ý, chuẩn hóa và PerfScore còn chờ chốt; không dùng điểm demo làm contract. Storage/CV, bổ sung/rút đề nghị và các FR Partial theo lịch/đầu vào riêng. Không tự tính lại tỷ lệ hoàn thành từ số task hoặc test.
 
 Kế hoạch không tự cấp quyền tạo Jira, chạy DB thật, gửi mail, commit/push hoặc deploy. Các snapshot19/11–07/12 phía trên giữ để tra lịch sử, không yêu cầu làm lại các task đã bàn giao.
+
+</details>

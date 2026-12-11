@@ -1,0 +1,3224 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MAS: Manual assignment, professional lookup and project start",
+    "version": "0.1.0",
+    "description": "10 thao tác planned cho ngày 17/12, chưa triển khai. Phạm vi và giao thức theo proposal MAS và SQL plan. Mỗi API cần phiên thường; từ chối UTF-8 sai, NUL, JSON key trùng, field không khai báo và query lạ/trùng. Mọi response no-store, không Set-Cookie nghiệp vụ. Body JSON tối đa 65536 byte thực đọc, kể cả request không có Content-Length hoặc chunked; nhận application/json với charset UTF-8 tùy chọn, từ chối encoding khác. Mọi POST kiểm Origin chính xác và CSRF, kể cả phép đọc dùng body. Actor/status/source/score không do client quyết định. Phân trang mặc định 20, tối đa 100; page tràn giới hạn bị từ chối. Sắp ổn định theo employee_id/task_id tăng dần; count/items cùng snapshot. Swagger chỉ công bố thao tác đã nối. Route auth/OAP/catalog cũ giữ trần 8 KiB."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/projects/{project_id}/tasks/{task_id}/assignment-context": {
+      "get": {
+        "operationId": "getAssignmentContext",
+        "summary": "Đọc đặc tả và phân công hiện hành",
+        "description": "PTCM hiện hành của project mở được đọc context. Sau xác nhận vẫn đọc được current_assignment để đối soát; GET không yêu cầu task còn chờ giao.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Context"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query hoặc dữ liệu yêu cầu sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_NOT_EDITABLE khi dự án không còn mở.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/tasks/{task_id}/candidates": {
+      "get": {
+        "operationId": "listTaskCandidates",
+        "summary": "Tra cứu ứng viên thủ công theo task",
+        "description": "PTCM hiện hành, task giao đầu còn chờ phân công và project mở. Tra employee_id chính xác tại page 1; min_level/min_years cần skill_id. Loại PTCM cùng project và người locked/inactive/limited. Nếu không có filter kỹ năng yêu cầu, vẫn hiển thị người thiếu mandatory để PTCM xem ngoại lệ manual. Đối chiếu kỹ năng với requirements, chưa có score/rank. q tìm literal trên code/fullname/position.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "position_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "skill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "min_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Level"
+            }
+          },
+          {
+            "name": "min_years",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:(?:[0-9]|[1-5][0-9])(?:\\.[0-9])?|60(?:\\.0)?)$",
+              "description": "Từ0 đến 60, tối đa một chữ số lẻ; cần skill_id. Years null không khớp điều kiện min_years kể cả0."
+            }
+          },
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CandidatePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query hoặc dữ liệu yêu cầu sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền. Danh sách rỗng trả 200.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_NOT_EDITABLE, TASK_NOT_ASSIGNABLE, TASK_ALREADY_ASSIGNED hoặc SPEC_FROZEN khi không còn đủ điều kiện giao đầu.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/assignment-previews": {
+      "post": {
+        "operationId": "previewManualAssignments",
+        "summary": "Xem tải dự kiến của toàn bộ nháp",
+        "description": "Phép đọc không ghi key hoặc nghiệp vụ. Vẫn kiểm Origin, CSRF và JSON strict. Kiểm lại quyền/spec/skills; thiếu lý do ngoại lệ vẫn trả cảnh báo để người dùng bổ sung trước confirm.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query/body, Unicode, JSON key trùng, hash hoặc decimal sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED. Origin hoặc CSRF sai cũng trả 403.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_NOT_EDITABLE, TASK_NOT_ASSIGNABLE, TASK_ALREADY_ASSIGNED, SPEC_FROZEN, STALE_DATA, TARGET_INELIGIBLE hoặc REFERENCE_CONFLICT; preview chưa yêu cầu lý do ngoại lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE khi body thực đọc vượt 65536 byte.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE khi body không phải application/json UTF-8.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Batch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/assignments": {
+      "post": {
+        "operationId": "confirmManualAssignments",
+        "summary": "Xác nhận một đợt phân công lần đầu",
+        "description": "Kiểm phiên thường và PTCM hiện hành, tra key/hash trước stale và điều kiện ứng viên cho yêu cầu mới. Một dòng lỗi rollback cả đợt. Key có hạn 24 giờ; cùng payload trả lại201 với ID kết quả cũ, khác payload hoặc hết hạn trả 409. Không nhận run/item/score từ client. Khóa user, employee, project/catalog/task theo SQL plan. Client không tự retry.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Đã xác nhận commit hoặc trả lại kết quả cùng key/payload đã lưu; các ID và thời điểm gốc được giữ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query/body, Unicode, JSON key trùng, hash hoặc decimal sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED. Origin hoặc CSRF sai cũng trả 403.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_NOT_EDITABLE, TASK_NOT_ASSIGNABLE, TASK_ALREADY_ASSIGNED, SPEC_FROZEN, STALE_DATA, TARGET_INELIGIBLE, OVERRIDE_REASON_REQUIRED, REFERENCE_CONFLICT, IDEMPOTENCY_CONFLICT hoặc IDEMPOTENCY_KEY_EXPIRED. Cả đợt không được ghi một phần.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE khi body thực đọc vượt 65536 byte.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE khi body không phải application/json UTF-8.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi dịch vụ không sẵn sàng; COMMIT_OUTCOME_UNKNOWN khi chưa xác nhận kết quả commit. Đối soát trước khi tiếp tục, không tự gửi lại.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Batch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/assignment-results": {
+      "post": {
+        "operationId": "lookupManualAssignmentResult",
+        "summary": "Tra kết quả đã lưu theo key",
+        "description": "Nhận key trong body, không URL/log, không ghi nghiệp vụ. Kiểm phiên/quyền PTCM hiện hành. Giao dịch READ COMMITTED read-write khóa actor bằng SELECT FOR UPDATE, kiểm lại quyền rồi SELECT ledger bằng statement mới; không dùng PostgreSQL READ ONLY. Có record còn hạn trả 200 với kết quả đã commit; hết hạn trả 409. Không tìm thấy trả 404 RESULT_NOT_FOUND nhưng kết quả vẫn chưa xác định vì confirm có thể chưa tới khóa actor. Không mở key/nháp mới từ404. Chỉ người dùng chủ động gửi lại đúng key/payload cũ trong cửa sổ cho phép; không tự phát lại confirm để dò kết quả.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query/body, Unicode, JSON key trùng, hash hoặc decimal sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED. Origin hoặc CSRF sai cũng trả 403.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền. RESULT_NOT_FOUND khi chưa tìm thấy kết quả của key; trường hợp này vẫn chưa xác định, không chứng minh rollback.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_EXPIRED khi key đã hết hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE khi body thực đọc vượt 65536 byte.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE khi body không phải application/json UTF-8.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultLookup"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/start": {
+      "post": {
+        "operationId": "startAssignedProject",
+        "summary": "PM bắt đầu dự án đã có công việc được giao",
+        "description": "PM hiện hành, project PLANNING và có ít nhất 1 task ASSIGNED thật. Cập nhật project/history cùng giao dịch, không Start task hoặc ghi log/thông báo mới. Project đã IN_PROGRESS hoặc chưa có ASSIGNED trả 409. Nếu mất phản hồi, đọc GET project PST để đối soát.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dự án đã chuyển sang IN_PROGRESS và lịch sử đã được lưu.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query/body, Unicode, JSON key trùng, hash hoặc decimal sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED. Origin hoặc CSRF sai cũng trả 403.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROJECT_ALREADY_STARTED, PROJECT_NOT_EDITABLE hoặc NO_ASSIGNED_TASKS theo trạng thái và dữ liệu hiện hành.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE khi body thực đọc vượt 65536 byte.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE khi body không phải application/json UTF-8.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi dịch vụ không sẵn sàng; COMMIT_OUTCOME_UNKNOWN khi chưa xác nhận kết quả commit. Đối soát trước khi tiếp tục, không tự gửi lại.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-tasks": {
+      "get": {
+        "operationId": "listMyAssignedTasks",
+        "summary": "Đọc danh sách việc hiện giao cho chính chủ",
+        "description": "Lấy owner từ phiên thường, không nhận employee_id. Assignment phải đang mở và khớp current projection. Count/items cùng snapshot; q tìm literal trên code/name của task. Quyền đọc việc không mở toàn workspace dự án.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ASSIGNED",
+                "IN_PROGRESS",
+                "PAUSED",
+                "PENDING_REVIEW"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyTaskPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query hoặc dữ liệu yêu cầu sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền. Danh sách rỗng trả 200.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-tasks/{task_id}": {
+      "get": {
+        "operationId": "getMyAssignedTask",
+        "summary": "Đọc một việc hiện giao cho chính chủ",
+        "description": "Task không có hoặc khác owner trả 404; owner lấy từ phiên. MAS chỉ đọc, chưa có thao tác execution. Enum trạng thái cho phép đọc dữ liệu hợp lệ của các đợt sau, không chứng minh đã có thao tác ghi các trạng thái đó.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyTaskDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query hoặc dữ liệu yêu cầu sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/personnel": {
+      "get": {
+        "operationId": "listProfessionalPersonnel",
+        "summary": "Tra cứu nghề nghiệp độc lập cho PM/PTCM",
+        "description": "Phiên thường của người có trách nhiệm PM/PTCM hiện hành ở ít nhất 1 project. Quyền không suy từ role hoặc trạng thái project; nhân viên/Admin/Giám đốc riêng nhận 403. Route này không cấp thao tác phân công. q tìm literal; các bộ lọc min cần skill_id. Danh sách gồm user/employee ACTIVE, không limited; lịch sử kết quả/CV chưa được hỗ trợ.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "position_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "skill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "min_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Level"
+            }
+          },
+          {
+            "name": "min_years",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:(?:[0-9]|[1-5][0-9])(?:\\.[0-9])?|60(?:\\.0)?)$",
+              "description": "Từ0 đến 60, tối đa một chữ số lẻ; cần skill_id. Years null không khớp điều kiện min_years kể cả0."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query hoặc dữ liệu yêu cầu sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền. Danh sách rỗng trả 200.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/personnel/{employee_id}": {
+      "get": {
+        "operationId": "getProfessionalPersonnel",
+        "summary": "Đọc thông tin nghề nghiệp và kỹ năng chính thức",
+        "description": "Cùng điều kiện quyền của directory. Page/page_size chỉ phân trang skills trong detail. Years lịch sử vẫn đọc được, NULL phân biệt0. Không trả note riêng tư hoặc DTO hồ sơ HR; execution_history_available và cv_available là false, không dựng số kết quả0.",
+        "x-implementation-status": "planned",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đọc hợp lệ sau kiểm quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR khi ID/query hoặc dữ liệu yêu cầu sai định dạng/giới hạn.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED khi thiếu/phiên không hợp lệ, user/employee hoặc liên kết actor không còn hợp lệ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND khi tài nguyên không có hoặc ngoài quyền.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR; response không chứa chi tiết nội bộ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE khi DB hoặc thao tác đọc không hoàn tất; người dùng tải lại thủ công.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "Response thành công và lỗi đều no-store; API nghiệp vụ không cấp Set-Cookie."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "staffing_session",
+        "description": "Trình duyệt nhận cookie phiên HttpOnly sau POST login và tự gửi cho /api cùng origin. Không nhập cookie vào Authorize hoặc tự đặt header Cookie bằng JavaScript. Server kiểm hết hạn, thu hồi, trạng thái, cờ và quyền hiện hành."
+      },
+      "csrfHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Sau login, lấy csrf_token từ GET /api/auth/csrf rồi nhập token để gửi X-CSRF-Token. Lấy token mới sau mỗi login và không giữ authorization qua reload. Cookie và CSRF nằm trong cùng Security Requirement nên cần cả hai."
+      }
+    },
+    "schemas": {
+      "Id": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647
+      },
+      "Level": {
+        "type": "string",
+        "enum": [
+          "BASIC",
+          "INTERMEDIATE",
+          "ADVANCED",
+          "EXPERT"
+        ]
+      },
+      "Decimal": {
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]*)\\.[0-9]{2}$",
+        "description": "Giá trị decimal chính xác dưới dạng chuỗi hai chữ số lẻ. Tổng tải có thể lớn hơn giới hạn estimate của một task."
+      },
+      "Years": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.[0-9]$",
+            "description": "Giá trị canonical đã lưu; không áp trần 60 của input mới lên dữ liệu lịch sử."
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "Fingerprint": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "SHA-256 của dữ liệu có kiểu cố định tại SQL plan mục 3; dùng so dữ liệu nền, không cấp quyền hoặc ký token."
+      },
+      "Key": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "Person": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "employee_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "employee_code": {
+            "type": "string"
+          },
+          "fullname": {
+            "type": "string"
+          },
+          "department": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job_level": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "fullname",
+          "department",
+          "position",
+          "job_level"
+        ]
+      },
+      "Load": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "open_task_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimate_hours": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "open_project_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "open_task_count",
+          "estimate_hours",
+          "open_project_count"
+        ]
+      },
+      "OfficialSkill": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "skill_name": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "years_experience": {
+            "$ref": "#/components/schemas/Years"
+          }
+        },
+        "required": [
+          "skill_id",
+          "skill_name",
+          "level",
+          "years_experience"
+        ]
+      },
+      "SkillMatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "skill_name": {
+            "type": "string"
+          },
+          "required_level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "is_mandatory": {
+            "type": "boolean"
+          },
+          "official_level": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Level"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "years_experience": {
+            "$ref": "#/components/schemas/Years"
+          },
+          "meets_level": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "skill_id",
+          "skill_name",
+          "required_level",
+          "is_mandatory",
+          "official_level",
+          "years_experience",
+          "meets_level"
+        ]
+      },
+      "Requirement": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "skill_name": {
+            "type": "string"
+          },
+          "required_level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "is_mandatory": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "skill_id",
+          "skill_name",
+          "required_level",
+          "weight",
+          "is_mandatory"
+        ]
+      },
+      "Spec": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_group_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "acceptance_criteria": {
+            "type": "string"
+          },
+          "estimate_hours": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "planned_start_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned_end_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "task_id",
+          "project_id",
+          "task_group_id",
+          "task_code",
+          "task_name",
+          "description",
+          "acceptance_criteria",
+          "estimate_hours",
+          "priority",
+          "planned_start_date",
+          "planned_end_date",
+          "requirements"
+        ]
+      },
+      "Assignment": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "employee": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "assigned_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assignment_type": {
+            "const": "MANUAL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "task_id",
+          "employee",
+          "assigned_by",
+          "assigned_at",
+          "assignment_type"
+        ]
+      },
+      "Context": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "spec": {
+            "$ref": "#/components/schemas/Spec"
+          },
+          "spec_fingerprint": {
+            "$ref": "#/components/schemas/Fingerprint"
+          },
+          "can_assign": {
+            "type": "boolean"
+          },
+          "blocked_reason": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "TASK_ALREADY_ASSIGNED",
+                  "SPEC_FROZEN",
+                  "TASK_NOT_ASSIGNABLE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_assignment": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Assignment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "spec",
+          "spec_fingerprint",
+          "can_assign",
+          "blocked_reason",
+          "current_assignment"
+        ]
+      },
+      "Candidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillMatch"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "skill_fingerprint": {
+            "$ref": "#/components/schemas/Fingerprint"
+          },
+          "requires_override": {
+            "type": "boolean"
+          },
+          "load": {
+            "$ref": "#/components/schemas/Load"
+          }
+        },
+        "required": [
+          "person",
+          "skills",
+          "skill_fingerprint",
+          "requires_override",
+          "load"
+        ]
+      },
+      "DirectoryRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "load": {
+            "$ref": "#/components/schemas/Load"
+          }
+        },
+        "required": [
+          "person",
+          "load"
+        ]
+      },
+      "CandidatePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "DirectoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectoryRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "SkillPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfficialSkill"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "DirectoryDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "skills": {
+            "$ref": "#/components/schemas/SkillPage"
+          },
+          "load": {
+            "$ref": "#/components/schemas/Load"
+          },
+          "execution_history_available": {
+            "const": false,
+            "type": "boolean"
+          },
+          "cv_available": {
+            "const": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "person",
+          "skills",
+          "load",
+          "execution_history_available",
+          "cv_available"
+        ]
+      },
+      "DraftItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "employee_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "spec_fingerprint": {
+            "$ref": "#/components/schemas/Fingerprint"
+          },
+          "skill_fingerprint": {
+            "$ref": "#/components/schemas/Fingerprint"
+          },
+          "adjust_reason": {
+            "oneOf": [
+              {
+                "type": "string",
+                "x-normalization": "Go TrimSpace; UTF-8/NUL/duplicate keys kiểm tại biên HTTP",
+                "x-normalized-min-length": 1,
+                "x-normalized-max-length": 2000,
+                "description": "Nếu gửi chuỗi, trim Unicode rồi kiểm 1 đến 2000 code point. Khoảng trắng đầu/cuối không bị tính vào giới hạn nội dung; body vẫn tối đa 65536 byte."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "employee_id",
+          "spec_fingerprint",
+          "skill_fingerprint"
+        ],
+        "description": "Mỗi dòng gồm một task và một người. adjust_reason thiếu hoặc null nghĩa là chưa có lý do; chuỗi được trim Unicode và kiểm giới hạn sau trim. Thiếu/dưới mandatory bắt buộc có lý do khi confirm. Preview vẫn nhận thiếu lý do để trả cảnh báo."
+      },
+      "Batch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DraftItem"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "description": "Các dòng cùng project, task_id không trùng; chọn qua từng trang, không tự chọn mọi trang. Index lỗi theo thứ tự request gốc, hash sắp theo task_id. Toàn payload tối đa 65536 byte UTF-8 dù từng lý do và 20 dòng hợp lệ riêng. UI đo serialized bytes và yêu cầu rút ngắn lý do/giảm task; không cắt nội dung hoặc tự chia batch."
+      },
+      "PreviewPerson": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "employee_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "current_load": {
+            "$ref": "#/components/schemas/Load"
+          },
+          "added_task_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "added_estimate_hours": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "projected_load": {
+            "$ref": "#/components/schemas/Load"
+          }
+        },
+        "required": [
+          "employee_id",
+          "current_load",
+          "added_task_count",
+          "added_estimate_hours",
+          "projected_load"
+        ]
+      },
+      "PreviewItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "employee_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "requires_override": {
+            "type": "boolean"
+          },
+          "override_reason_provided": {
+            "type": "boolean"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillMatch"
+            }
+          }
+        },
+        "required": [
+          "task_id",
+          "employee_id",
+          "requires_override",
+          "override_reason_provided",
+          "skills"
+        ]
+      },
+      "Preview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewPerson"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewItem"
+            }
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "project_id",
+          "people",
+          "items",
+          "observed_at"
+        ],
+        "description": "Đọc cùng snapshot và chưa ghi nghiệp vụ hoặc giữ chỗ. Server kiểm lại ứng viên khi confirm. Tải hiện hành đổi không làm stale dấu kỹ năng/đặc tả."
+      },
+      "ResultItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "employee_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "task_id",
+          "employee_id",
+          "assigned_at"
+        ]
+      },
+      "BatchResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultItem"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "committed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project_id",
+          "items",
+          "committed_at",
+          "replayed"
+        ],
+        "description": "Kết quả đã commit, không phải trạng thái hiện hành. Replay và lookup giữ ID/thời điểm gốc; replayed được xác định theo cách trả kết quả."
+      },
+      "ResultLookup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "$ref": "#/components/schemas/Key"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ]
+      },
+      "StartBody": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_status": {
+            "type": "string",
+            "const": "PLANNING"
+          }
+        },
+        "required": [
+          "expected_status"
+        ]
+      },
+      "StartResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "const": "IN_PROGRESS",
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "project_id",
+          "status",
+          "started_at"
+        ]
+      },
+      "TaskSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "project_status": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "task_status": {
+            "type": "string",
+            "enum": [
+              "PENDING_ASSIGNMENT",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "PAUSED",
+              "PENDING_REVIEW",
+              "DONE",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "task_id",
+          "task_code",
+          "task_name",
+          "project_id",
+          "project_code",
+          "project_name",
+          "project_status",
+          "task_status",
+          "assignment_id",
+          "assigned_at"
+        ]
+      },
+      "MyTaskPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "MyTaskDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/TaskSummary"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/Spec"
+          },
+          "assigned_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "execution_available": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "required": [
+          "summary",
+          "spec",
+          "assigned_by",
+          "execution_available"
+        ],
+        "description": "Chỉ task hiện giao, với assignment mở và current projection khớp. Không cấp quyền đọc cả project/task khác hoặc thao tác execution; không có ghi chú project, CV và dữ liệu hành chính."
+      },
+      "ErrorItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 19
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_ERROR",
+              "UNAUTHENTICATED",
+              "PASSWORD_CHANGE_REQUIRED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "RESULT_NOT_FOUND",
+              "TASK_ALREADY_ASSIGNED",
+              "TASK_NOT_ASSIGNABLE",
+              "PROJECT_NOT_EDITABLE",
+              "PROJECT_ALREADY_STARTED",
+              "NO_ASSIGNED_TASKS",
+              "SPEC_FROZEN",
+              "STALE_DATA",
+              "TARGET_INELIGIBLE",
+              "OVERRIDE_REASON_REQUIRED",
+              "REFERENCE_CONFLICT",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_KEY_EXPIRED",
+              "PAYLOAD_TOO_LARGE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "SERVICE_UNAVAILABLE",
+              "COMMIT_OUTCOME_UNKNOWN",
+              "INTERNAL_ERROR"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "task_id",
+          "code"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_ERROR",
+              "UNAUTHENTICATED",
+              "PASSWORD_CHANGE_REQUIRED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "RESULT_NOT_FOUND",
+              "TASK_ALREADY_ASSIGNED",
+              "TASK_NOT_ASSIGNABLE",
+              "PROJECT_NOT_EDITABLE",
+              "PROJECT_ALREADY_STARTED",
+              "NO_ASSIGNED_TASKS",
+              "SPEC_FROZEN",
+              "STALE_DATA",
+              "TARGET_INELIGIBLE",
+              "OVERRIDE_REASON_REQUIRED",
+              "REFERENCE_CONFLICT",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_KEY_EXPIRED",
+              "PAYLOAD_TOO_LARGE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "SERVICE_UNAVAILABLE",
+              "COMMIT_OUTCOME_UNKNOWN",
+              "INTERNAL_ERROR"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErrorItem"
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "description": "Giữ envelope hiện có, request_id tùy chọn. Chỉ trả items sau khi kiểm quyền mọi task/project. Index theo request gốc; ID ngoài quyền nhận 404 chung. Không kèm tên/người, raw before hoặc SQL."
+      }
+    }
+  },
+  "x-source-proposal": "docs/proposals/backend-manual-assignment.md",
+  "x-body-limit-bytes": 65536,
+  "x-batch-limit": 20
+}

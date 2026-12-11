@@ -8,6 +8,10 @@ Phạm vi gồm 21 file UI production; API, quyền, validation và luồng lưu
 
 Chạy `pnpm dev` tại `web/`, mở <http://127.0.0.1:5174/login>. Tài khoản và cách dọn xem [runbook local](../docs/api/demo-accounts.md). Kết quả kiểm frontend, browser/PG, review và các ca chưa kiểm được ghi tại [evidence giao diện mới](../scripts/authdb/README.md#review-giao-diện-mới--10122026).
 
+## Đợt tiếp nối17/12 — MAS (thiết kế)
+
+URL/phạm vi tra cứu nghề nghiệp và phân công thủ công được Quân xác nhận11/12; [brief UI MAS](../docs/design/manual-assignment-ui.md) giữ nguồn thiết kế duy nhất, [proposal](../docs/proposals/backend-manual-assignment.md) giữ nghiệp vụ và WBS. Chưa có UI/API MAS chạy thật; không dùng prototype thay bằng chứng.
+
 ## Hiện trạng
 
 Server UI đã có đăng nhập/đổi mật khẩu lần đầu, tổ chức/tài khoản, hồ sơ cá nhân/HR, kỹ năng MANUAL và thiết lập dự án đến Chờ phân công. Prototype phân công/thực hiện/CV vẫn tách mode demo; không dùng chúng làm bằng chứng backend. [Nguồn theo miền](../docs/README.md#nguồn-theo-feature) giữ contract, bàn giao và giới hạn.

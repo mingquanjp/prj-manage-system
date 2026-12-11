@@ -111,8 +111,16 @@ web/dist/
 /.local/jira-pca/
 /.local/jira-msk/
 /.local/jira-pst/
+/.local/jira-mas/
 __pycache__/
 *.pyc
 
 # Credential và định danh tài nguyên PostgreSQL test sở hữu riêng
 /.local/authdb/
+
+# Thiết kế phân công thủ công — MAS
+!/docs/proposals/backend-manual-assignment.md
+!/docs/proposals/backend-manual-assignment-sql-plan.md
+!/docs/proposals/backend-manual-assignment-tickets.md
+!/docs/design/manual-assignment-ui.md
+!/docs/api/manual-assignment.openapi.json
