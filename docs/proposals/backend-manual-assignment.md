@@ -504,6 +504,54 @@ MAS-01 ghi nhận thiết kế đã làm, không scaffold hoặc tính lại th�
 
 ## 10. Bàn giao thiết kế
 
+### 10.1. Nguồn bàn giao DATN-72 ngày 12/12/2026
+
+Nguồn bắt đầu là main tại [`bf13ed9cc275373201a2969af3faf22f0d5b5a33`](https://github.com/mingquanjp/prj-manage-system/tree/bf13ed9cc275373201a2969af3faf22f0d5b5a33), sau khi [PR #100](https://github.com/mingquanjp/prj-manage-system/pull/100) đã merge. Lượt này bổ sung phần bàn giao tại mục 10; giữ nguyên quyết định MAS-A01–A06, sơ đồ mục 5–6, canonical, SQL plan, brief UI và nội dung tickets đã nhập. Bộ nguồn vẫn có 10 operation planned, 10 WBS/ticket và 13 quan hệ phụ thuộc; API/UI MAS và migration 000009 chưa triển khai.
+
+Snapshot nhập Jira là `bfcddeb78d4655290dd7560ce657959422427bf5`, khác phiên bản bàn giao trên main. Khi cần đối soát bộ đã nhập, dùng [snapshot và lệnh check của importer](../../scripts/jira/README-mas.md#3-snapshot-đã-nhập-và-cách-đối-soát), không đổi fingerprint hoặc chạy apply để đồng bộ tài liệu mới.
+
+Bảng dưới nối [WBS mục 9](#9-wbs-theo-đầu-ra) và [phụ thuộc trong tickets](backend-manual-assignment-tickets.md#2-rank-và-mapping-wbs) với mã Jira thật. Ngày 12/12 đã đọc lại qua Atlassian: đủ 10 task dưới Epic DATN-71, đúng thứ tự Rank và 13 Blocks. DATN-72 đang In Progress; các task còn lại To Do. Đây là kết quả đọc Jira, không xác nhận các task đã triển khai.
+
+| Mã thiết kế / WBS | Jira | Nguồn chính để tiếp nhận |
+| --- | --- | --- |
+| MAS-T01 / MAS-01 | [DATN-72](https://datn-mingquanjp.atlassian.net/browse/DATN-72) | Mục 10: phiên bản nguồn và kết quả kiểm thiết kế |
+| MAS-T02 / MAS-02 | [DATN-73](https://datn-mingquanjp.atlassian.net/browse/DATN-73) | SQL plan mục 1–2, 6–8; MAS-DB01–03 |
+| MAS-T03 / MAS-03 | [DATN-74](https://datn-mingquanjp.atlassian.net/browse/DATN-74) | Proposal mục 5, 6.2–6.3; SQL plan mục 3, 5, 7 |
+| MAS-T04 / MAS-04 | [DATN-75](https://datn-mingquanjp.atlassian.net/browse/DATN-75) | Proposal mục 6.4–6.5; SQL plan mục 4–5; sự kiện planned tại canonical PCA |
+| MAS-T05 / MAS-05 | [DATN-76](https://datn-mingquanjp.atlassian.net/browse/DATN-76) | Proposal mục 6.6–6.7; SQL plan mục 4–5, 7 |
+| MAS-T06 / MAS-06 | [DATN-77](https://datn-mingquanjp.atlassian.net/browse/DATN-77) | Canonical MAS; điểm ghép mục 5.3; cổng kiểm HTTP tại tickets |
+| MAS-T07 / MAS-07 | [DATN-78](https://datn-mingquanjp.atlassian.net/browse/DATN-78) | Brief UI mục 1–2, 7; canonical personnel |
+| MAS-T08 / MAS-08 | [DATN-79](https://datn-mingquanjp.atlassian.net/browse/DATN-79) | Brief UI mục 3–5, 7; canonical context/candidates/preview/confirm/results |
+| MAS-T09 / MAS-09 | [DATN-80](https://datn-mingquanjp.atlassian.net/browse/DATN-80) | Brief UI mục 6–7; canonical Start/my-tasks và notifications PCA |
+| MAS-T10 / MAS-10 | [DATN-81](https://datn-mingquanjp.atlassian.net/browse/DATN-81) | SQL plan mục 7, cổng kiểm tickets mục 4, phạm vi FR tại mục 3 và đầu vào tiếp nối tại mục 8 |
+
+Canonical HTTP là [OpenAPI MAS](../api/manual-assignment.openapi.json); thông báo tiếp tục dùng [OpenAPI PCA](../api/profile-change-approval.openapi.json). [SQL/test plan](backend-manual-assignment-sql-plan.md) giữ chuyển đổi, giao thức khóa và ma trận kiểm; [brief UI](../design/manual-assignment-ui.md) giữ URL, nháp và hành vi phiên. URL đã chốt là `/personnel`, `/projects/{id}/assignments`, `/my-tasks` và deep link tương ứng; đích login/cổng đổi mật khẩu giữ nguyên. Chưa công bố operation hoặc sự kiện planned trên Swagger hiện hành.
+
+### 10.2. Điều kiện DATN-73 cần xác minh
+
+DATN-73 dùng [SQL plan mục 1](backend-manual-assignment-sql-plan.md#1-preflight-head-8-và-bảo-toàn) để kiểm owner/system ID, head dự kiến 000008, dirty, drift và dependency trước khi đánh dấu dirty, rồi kiểm lại dưới khóa DDL. Các bảng assignments, project_members, recommendation_runs/items và work_logs phải rỗng; projection/history và notification/key/audit liên quan chưa rõ nguồn phải dừng để review mapping. Không suy điều kiện này đã đạt từ việc đọc migration hoặc thiết kế.
+
+Dữ liệu PST hợp lệ và auth/OAP/PCA/MSK cần giữ nguyên, gồm liên kết user_id khác employee_id; không yêu cầu toàn miền dự án rỗng. [SQL plan mục 2](backend-manual-assignment-sql-plan.md#2-schema-tiến-thêm) là nguồn schema 9; [mục 6](backend-manual-assignment-sql-plan.md#6-downup-và-consumer) giữ điều kiện down/up và consumer. MAS-DB01–03 phải kiểm trên PostgreSQL test thật ở DATN-73; việc bàn giao này chưa xác nhận DB đã nâng hoặc dữ liệu legacy đã chuyển được.
+
+### 10.3. Kiểm thiết kế và giới hạn
+
+Ngày 12/12/2026, tại checkout từ `bf13ed9`, môi trường macOS 26.7.1 / Node v26.14.0:
+
+- Cổng `static` tại [tickets mục 4](backend-manual-assignment-tickets.md#4-cổng-kiểm-theo-phạm-vi) đạt: checker đủ 10 operation planned, 10 WBS/ticket, 13 phụ thuộc và 10/10 sơ đồ parse được, `incomplete=false`; bộ test công cụ/contract/Swagger/harness đạt 76/76, không skip.
+- Parser dùng bundle VS Code có sẵn qua `MERMAID_PREVIEW_DIR=/Applications/Visual Studio Code.app/Contents/Resources/app/extensions/mermaid-markdown-features/webview-out`. Không đổi sơ đồ trong lượt này; dùng lại kết quả xem bản render local ngày 11/12 phía dưới, không ghi thành lượt browser mới.
+- Harness kiểm 630 nguồn đạt; `git diff --check` đạt. Các liên kết file/anchor mới trong mục 10 được đối chiếu; checker cấu trúc không thay kiểm ngữ nghĩa hoặc validator OpenAPI/JSON Schema tổng quát.
+
+Nguồn, phạm vi và điều kiện tiếp nhận đã được đối chiếu với mục 1–9, canonical, SQL, brief UI, tickets, FR và workflow. Mốc MAS vẫn là 17/12; đầu vào gợi ý và thực hiện/nghiệm thu theo mục 8 và delivery-plan tới 30/12. Phương pháp gợi ý chờ note của cô, không được tự chốt trong MAS. Các giới hạn FR tại mục 3 giữ nguyên.
+
+Tự review và hai sub-agent kiểm độc lập đã đối chiếu nghiệp vụ, kiến trúc, tài liệu và log kiểm tĩnh. Điểm dễ nhầm giữa bằng chứng cũ và hiện hành đã được xử lý bằng cách giữ nguyên ghi nhận ngày 11/12 trong phần lịch sử; review lại không còn finding P1/P2/P3 trong phạm vi đã đọc.
+
+Chưa chạy DB, migration, HTTP hoặc browser sản phẩm MAS trong DATN-72. Go/PG/FE và các ca MAS-DB được thực hiện ở task tiếp nhận; bằng chứng cũ thuộc feature khác không thay kiểm chức năng MAS. Chưa commit/push hoặc cập nhật Jira trong lượt này.
+
+<details>
+<summary>Lịch sử bàn giao và kiểm thiết kế ngày 11/12/2026</summary>
+
+Các kết quả dưới giữ nguyên nguồn và thời điểm của từng lượt trước PR #100; số test/harness và trạng thái Git/Jira trong đó không mô tả lại lượt bàn giao ngày 12/12.
+
 Bộ thiết kế và importer được bàn giao tại DATN-72. Nguồn đã nhập Jira giữ ở commit `bfcddeb78d4655290dd7560ce657959422427bf5`; cách check lại tại [hướng dẫn MAS](../../scripts/jira/README-mas.md#3-snapshot-đã-nhập-và-cách-đối-soát). Lượt APPLY và CHECK độc lập ngày 11/12 đạt 11/11 issue, 13/13 Blocks, parent/assignee/labels/nội dung/Rank; Epic DATN-71, MAS-T01 đến MAS-T10 là DATN-72 đến DATN-81. Đã đọc lại qua kết nối Atlassian để xác nhận Epic, parent, thứ tự Rank và các phụ thuộc. Không cập nhật trạng thái hoặc description Jira trong lượt Git.
 
 API/UI MAS và migration 000009 vẫn là thiết kế, chưa có runtime MAS. Bảng nguồn dưới nhận diện bản bàn giao hiện hành; snapshot và các kết quả trước nhập được giữ riêng để không dùng nhầm fingerprint. Các ghi nhận "chưa ghi Jira" phía dưới mô tả thời điểm kiểm tương ứng.
@@ -587,5 +635,7 @@ Hai nhánh tiếp nối mới có phạm vi/đầu ra để tách ticket tại d
 | --- | --- |
 | `docs/ai/delivery-plan.md` | `9a6fffd147eeab809e7496461b15fba351072a3477518b9da4eecccf097813ad` |
 | `docs/proposals/backend-manual-assignment-tickets.md` | `66829dbd166dc3d3c265a863c739d99c4dfeae49e33ca65fac02050f9f240ce6` |
+
+</details>
 
 </details>
