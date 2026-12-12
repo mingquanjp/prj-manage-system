@@ -22,6 +22,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (skillChanges) specs.skillChanges = skillChanges
     const projectSetup = await load("/docs/project-setup.openapi.json", true)
     if (projectSetup) specs.projectSetup = projectSetup
+    const manualAssignments = await load("/docs/manual-assignment.openapi.json", true)
+    if (manualAssignments) specs.manualAssignments = manualAssignments
     const operations = []
     for (const spec of Object.values(specs)) {
       for (const [path, methods] of Object.entries(spec.paths)) {
@@ -51,14 +53,17 @@ window.addEventListener("DOMContentLoaded", async () => {
       requestInterceptor(request) {
         const target = new URL(request.url, window.location.href)
         const method = (request.method || "GET").toUpperCase()
-        const specRequest = method === "GET" && ["/docs/openapi.json", "/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json"].includes(target.pathname)
+        const specRequest = method === "GET" && ["/docs/openapi.json", "/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json"].includes(target.pathname)
         const allowed = operations.some(([verb, path]) => {
           if (verb !== method) return false
-          if (!path.includes("{id}")) return path === target.pathname
-          const [base, suffix] = path.split("{id}")
-          if (!target.pathname.startsWith(base) || !target.pathname.endsWith(suffix)) return false
-          const id = target.pathname.slice(base.length, suffix ? -suffix.length : undefined)
-          return /^[0-9]+$/.test(id) && Number(id) >= 1 && Number(id) <= 2147483647
+          const expected = path.split("/")
+          const actual = target.pathname.split("/")
+          if (expected.length !== actual.length) return false
+          return expected.every((part, index) => {
+            if (!/^\{[a-z_]+\}$/.test(part)) return part === actual[index]
+            const id = actual[index]
+            return /^[0-9]+$/.test(id) && Number(id) >= 1 && Number(id) <= 2147483647
+          })
         })
         if (target.origin !== window.location.origin || (!specRequest && !allowed)) throw new Error("Chỉ được gọi contract local và API đã triển khai cùng origin.")
         request.credentials = "same-origin"
@@ -84,7 +89,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (notifications) {
       const option = document.createElement("option")
       option.value = "notifications"
-      option.textContent = "Thông báo hồ sơ và kỹ năng"
+      option.textContent = "Thông báo hồ sơ, kỹ năng và giao việc"
       selector.append(option)
     }
     if (skillCatalogs) {
@@ -103,6 +108,12 @@ window.addEventListener("DOMContentLoaded", async () => {
       const option = document.createElement("option")
       option.value = "projectSetup"
       option.textContent = "Thiết lập dự án và đặc tả công việc"
+      selector.append(option)
+    }
+    if (manualAssignments) {
+      const option = document.createElement("option")
+      option.value = "manualAssignments"
+      option.textContent = "Tra cứu và phân công thủ công"
       selector.append(option)
     }
     selector.addEventListener("change", () => render(specs[selector.value]))

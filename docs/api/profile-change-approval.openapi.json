@@ -3712,14 +3712,16 @@
               "PROFILE_CHANGE_REJECTED",
               "SKILL_CHANGE_SUBMITTED",
               "SKILL_CHANGE_APPROVED",
-              "SKILL_CHANGE_REJECTED"
+              "SKILL_CHANGE_REJECTED",
+              "TASK_ASSIGNED"
             ]
           },
           "resource_type": {
             "type": "string",
             "enum": [
               "PROFILE_CHANGE_REQUEST",
-              "SKILL_CHANGE_REQUEST"
+              "SKILL_CHANGE_REQUEST",
+              "TASK"
             ]
           },
           "resource_id": {
@@ -3755,7 +3757,7 @@
           "created_at",
           "read_at"
         ],
-        "description": "Thông báo chính chủ cho đề nghị hồ sơ hoặc kỹ năng, chỉ gồm nội dung sự kiện và tài nguyên liên quan. API đọc và đánh dấu đã đọc không thực hiện gửi hoặc quyết định đề nghị.",
+        "description": "Thông báo chính chủ cho hồ sơ, kỹ năng và giao việc; chỉ gồm sự kiện và tài nguyên liên quan. Đánh dấu đọc không cấp quyền tài nguyên hoặc thực hiện quyết định nghiệp vụ.",
         "allOf": [
           {
             "if": {
@@ -3775,11 +3777,42 @@
                   "const": "PROFILE_CHANGE_REQUEST"
                 }
               }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "notification_type": {
+                  "enum": [
+                    "SKILL_CHANGE_SUBMITTED",
+                    "SKILL_CHANGE_APPROVED",
+                    "SKILL_CHANGE_REJECTED"
+                  ]
+                }
+              }
             },
-            "else": {
+            "then": {
               "properties": {
                 "resource_type": {
                   "const": "SKILL_CHANGE_REQUEST"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "notification_type": {
+                  "enum": [
+                    "TASK_ASSIGNED"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "resource_type": {
+                  "const": "TASK"
                 }
               }
             }
@@ -4199,64 +4232,7 @@
         "additionalProperties": false,
         "properties": {},
         "required": []
-      },
-      "PlannedTaskAssignmentNotification": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "notification_id": {
-            "$ref": "#/components/schemas/Id"
-          },
-          "notification_type": {
-            "type": "string",
-            "const": "TASK_ASSIGNED"
-          },
-          "resource_type": {
-            "type": "string",
-            "const": "TASK"
-          },
-          "resource_id": {
-            "$ref": "#/components/schemas/Id"
-          },
-          "message": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "read_at": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "notification_id",
-          "notification_type",
-          "resource_type",
-          "resource_id",
-          "message",
-          "created_at",
-          "read_at"
-        ],
-        "description": "PLANNED MAS-T04/T06: thông báo giao một task, recipient user chính chủ; message cố định không contact/note/lý do. Chưa gắn schema này vào response Notification đang triển khai."
       }
-    }
-  },
-  "x-planned-extensions": {
-    "manual_assignment": {
-      "status": "planned",
-      "schema": "#/components/schemas/PlannedTaskAssignmentNotification",
-      "activation": "MAS-T04 mở service/DTO read cùng writer; MAS-T06 mới nối schema vào union response. Không publish planned event trên Swagger trước triển khai. MAS-T09 mở task UI sau own GET thành công. Khi kích hoạt, cập nhật conditional mapping thành ba cặp profile/skill/task rõ ràng; không chỉ thêm enum TASK vào nhánh else hiện đang map mọi non-profile sang SKILL_CHANGE_REQUEST."
     }
   }
 }

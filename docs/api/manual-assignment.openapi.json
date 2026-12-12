@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MAS: Manual assignment, professional lookup and project start",
-    "version": "0.1.0",
-    "description": "10 thao tác planned cho ngày 17/12, chưa triển khai. Phạm vi và giao thức theo proposal MAS và SQL plan. Mỗi API cần phiên thường; từ chối UTF-8 sai, NUL, JSON key trùng, field không khai báo và query lạ/trùng. Mọi response no-store, không Set-Cookie nghiệp vụ. Body JSON tối đa 65536 byte thực đọc, kể cả request không có Content-Length hoặc chunked; nhận application/json với charset UTF-8 tùy chọn, từ chối encoding khác. Mọi POST kiểm Origin chính xác và CSRF, kể cả phép đọc dùng body. Actor/status/source/score không do client quyết định. Phân trang mặc định 20, tối đa 100; page tràn giới hạn bị từ chối. Sắp ổn định theo employee_id/task_id tăng dần; count/items cùng snapshot. Swagger chỉ công bố thao tác đã nối. Route auth/OAP/catalog cũ giữ trần 8 KiB."
+    "version": "0.2.0",
+    "description": "10 API tra cứu, phân công thủ công và bắt đầu dự án. Phạm vi và giao thức theo proposal MAS và SQL plan. Mỗi API cần phiên thường; từ chối UTF-8 sai, NUL, JSON key trùng, field không khai báo và query lạ/trùng. Mọi response no-store, không Set-Cookie nghiệp vụ. Body JSON tối đa 65536 byte thực đọc, kể cả request không có Content-Length hoặc chunked; nhận application/json với charset UTF-8 tùy chọn, từ chối encoding khác. Mọi POST kiểm Origin chính xác và CSRF, kể cả phép đọc dùng body. Actor/status/source/score không do client quyết định. Phân trang mặc định 20, tối đa 100; page tràn giới hạn bị từ chối. Sắp ổn định theo employee_id/task_id tăng dần; count/items cùng snapshot. Swagger chỉ công bố thao tác đã nối. Route auth/OAP/catalog cũ giữ trần 8 KiB."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
         "operationId": "getAssignmentContext",
         "summary": "Đọc đặc tả và phân công hiện hành",
         "description": "PTCM hiện hành của project mở được đọc context. Sau xác nhận vẫn đọc được current_assignment để đối soát; GET không yêu cầu task còn chờ giao.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": []
@@ -201,7 +201,7 @@
         "operationId": "listTaskCandidates",
         "summary": "Tra cứu ứng viên thủ công theo task",
         "description": "PTCM hiện hành, task giao đầu còn chờ phân công và project mở. Tra employee_id chính xác tại page 1; min_level/min_years cần skill_id. Loại PTCM cùng project và người locked/inactive/limited. Nếu không có filter kỹ năng yêu cầu, vẫn hiển thị người thiếu mandatory để PTCM xem ngoại lệ manual. Đối chiếu kỹ năng với requirements, chưa có score/rank. q tìm literal trên code/fullname/position.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": []
@@ -466,7 +466,7 @@
         "operationId": "previewManualAssignments",
         "summary": "Xem tải dự kiến của toàn bộ nháp",
         "description": "Phép đọc không ghi key hoặc nghiệp vụ. Vẫn kiểm Origin, CSRF và JSON strict. Kiểm lại quyền/spec/skills; thiếu lý do ngoại lệ vẫn trả cảnh báo để người dùng bổ sung trước confirm.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": [],
@@ -701,7 +701,7 @@
         "operationId": "confirmManualAssignments",
         "summary": "Xác nhận một đợt phân công lần đầu",
         "description": "Kiểm phiên thường và PTCM hiện hành, tra key/hash trước stale và điều kiện ứng viên cho yêu cầu mới. Một dòng lỗi rollback cả đợt. Key có hạn 24 giờ; cùng payload trả lại201 với ID kết quả cũ, khác payload hoặc hết hạn trả 409. Không nhận run/item/score từ client. Khóa user, employee, project/catalog/task theo SQL plan. Client không tự retry.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": [],
@@ -944,7 +944,7 @@
         "operationId": "lookupManualAssignmentResult",
         "summary": "Tra kết quả đã lưu theo key",
         "description": "Nhận key trong body, không URL/log, không ghi nghiệp vụ. Kiểm phiên/quyền PTCM hiện hành. Giao dịch READ COMMITTED read-write khóa actor bằng SELECT FOR UPDATE, kiểm lại quyền rồi SELECT ledger bằng statement mới; không dùng PostgreSQL READ ONLY. Có record còn hạn trả 200 với kết quả đã commit; hết hạn trả 409. Không tìm thấy trả 404 RESULT_NOT_FOUND nhưng kết quả vẫn chưa xác định vì confirm có thể chưa tới khóa actor. Không mở key/nháp mới từ404. Chỉ người dùng chủ động gửi lại đúng key/payload cũ trong cửa sổ cho phép; không tự phát lại confirm để dò kết quả.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": [],
@@ -1179,7 +1179,7 @@
         "operationId": "startAssignedProject",
         "summary": "PM bắt đầu dự án đã có công việc được giao",
         "description": "PM hiện hành, project PLANNING và có ít nhất 1 task ASSIGNED thật. Cập nhật project/history cùng giao dịch, không Start task hoặc ghi log/thông báo mới. Project đã IN_PROGRESS hoặc chưa có ASSIGNED trả 409. Nếu mất phản hồi, đọc GET project PST để đối soát.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": [],
@@ -1414,7 +1414,7 @@
         "operationId": "listMyAssignedTasks",
         "summary": "Đọc danh sách việc hiện giao cho chính chủ",
         "description": "Lấy owner từ phiên thường, không nhận employee_id. Assignment phải đang mở và khớp current projection. Count/items cùng snapshot; q tìm literal trên code/name của task. Quyền đọc việc không mở toàn workspace dự án.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": []
@@ -1616,7 +1616,7 @@
         "operationId": "getMyAssignedTask",
         "summary": "Đọc một việc hiện giao cho chính chủ",
         "description": "Task không có hoặc khác owner trả 404; owner lấy từ phiên. MAS chỉ đọc, chưa có thao tác execution. Enum trạng thái cho phép đọc dữ liệu hợp lệ của các đợt sau, không chứng minh đã có thao tác ghi các trạng thái đó.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": []
@@ -1774,7 +1774,7 @@
         "operationId": "listProfessionalPersonnel",
         "summary": "Tra cứu nghề nghiệp độc lập cho PM/PTCM",
         "description": "Phiên thường của người có trách nhiệm PM/PTCM hiện hành ở ít nhất 1 project. Quyền không suy từ role hoặc trạng thái project; nhân viên/Admin/Giám đốc riêng nhận 403. Route này không cấp thao tác phân công. q tìm literal; các bộ lọc min cần skill_id. Danh sách gồm user/employee ACTIVE, không limited; lịch sử kết quả/CV chưa được hỗ trợ.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": []
@@ -1996,7 +1996,7 @@
         "operationId": "getProfessionalPersonnel",
         "summary": "Đọc thông tin nghề nghiệp và kỹ năng chính thức",
         "description": "Cùng điều kiện quyền của directory. Page/page_size chỉ phân trang skills trong detail. Years lịch sử vẫn đọc được, NULL phân biệt0. Không trả note riêng tư hoặc DTO hồ sơ HR; execution_history_available và cv_available là false, không dựng số kết quả0.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "sessionCookie": []

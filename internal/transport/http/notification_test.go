@@ -88,7 +88,7 @@ func TestNotificationSwaggerOperationInventory(t *testing.T) {
 		notification := spec.Components.Schemas["Notification"]
 		types := notification.Properties["notification_type"]
 		resources := notification.Properties["resource_type"]
-		if len(types.Enum) != 6 || len(resources.Enum) != 2 || len(types.Planned) != 0 || len(resources.Planned) != 0 {
+		if len(types.Enum) != 7 || len(resources.Enum) != 3 || len(types.Planned) != 0 || len(resources.Planned) != 0 {
 			t.Fatal("Swagger chưa mô tả đủ loại thông báo đọc được")
 		}
 	}

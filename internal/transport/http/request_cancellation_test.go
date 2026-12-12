@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ai-staffing/internal/service/auth"
+	ma "ai-staffing/internal/service/manualassignment"
 	n "ai-staffing/internal/service/notification"
 	org "ai-staffing/internal/service/organization"
 	pc "ai-staffing/internal/service/profilechange"
@@ -41,6 +42,7 @@ func TestRequestCancellationErrorMapping(t *testing.T) {
 		{"auth", writeAuthSessionError, auth.ErrPersistence, auth.ErrUnavailable, nil, 0, ""},
 		{"skill catalog", writeSkillCatalogError, sc.ErrPersistence, sc.ErrUnavailable, sc.ErrCommitUnknown, 503, "COMMIT_OUTCOME_UNKNOWN"},
 		{"skill request", writeSkillChangeError, skill.ErrPersistence, skill.ErrUnavailable, skill.ErrCommitUnknown, 503, "COMMIT_OUTCOME_UNKNOWN"},
+		{"manual assignment", writeManualAssignmentError, ma.ErrPersistence, ma.ErrUnavailable, ma.ErrCommitUnknown, 503, "COMMIT_OUTCOME_UNKNOWN"},
 		{"project setup", writeProjectError, ps.ErrPersistence, ps.ErrUnavailable, ps.ErrCommitUnknown, 503, "COMMIT_OUTCOME_UNKNOWN"},
 		{"notification", writeNotificationError, n.ErrPersistence, n.ErrUnavailable, n.ErrCommitUnknown, 500, "INTERNAL_ERROR"},
 		{"profile request", writeProfileChangeError, pc.ErrPersistence, pc.ErrUnavailable, pc.ErrCommitUnknown, 503, "SERVICE_UNAVAILABLE"},

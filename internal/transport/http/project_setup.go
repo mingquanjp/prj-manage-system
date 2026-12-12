@@ -22,7 +22,7 @@ type projectSetupUseCase interface {
 
 const projectBodyLimit = 65536
 
-func registerProjectRoutes(router chi.Router, sessions sessionAuthenticator, setup projectSetupUseCase, structure projectStructureUseCase, p authProtection) {
+func registerProjectRoutes(router chi.Router, sessions sessionAuthenticator, setup projectSetupUseCase, structure projectStructureUseCase, p authProtection, manual AuthServices) {
 	router.Route("/api/projects", func(r chi.Router) {
 		r.Use(serverAuthRequestID, recoverAuth, catalogNoStore, authenticateSession(sessions))
 		if setup != nil {
@@ -38,6 +38,7 @@ func registerProjectRoutes(router chi.Router, sessions sessionAuthenticator, set
 			r.Get("/{id}/tasks", projectStructureHandler(structure, p, "tasks"))
 			r.Post("/{id}/tasks", projectStructureHandler(structure, p, "create-task"))
 		}
+		registerManualAssignmentProjectRoutes(r, manual, p)
 		projectRouteErrors(r)
 	})
 	if setup != nil {
