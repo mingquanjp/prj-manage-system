@@ -89,3 +89,52 @@ CI bổ sung `cmd/seed` vào integration tuần tự. Chưa chạy GitHub Action
 DATN-74/75 nhận schema 9, fixture bảo toàn dữ liệu và guard; DATN-76 dùng cùng cấu trúc. API/UI MAS, writer phân công/thông báo TASK và PM Start còn planned. Bằng chứng schema không xác nhận các luồng đó hoặc công thức gợi ý đã chạy.
 
 Lượt này không áp Neon hoặc DB ứng dụng thật, không chuyển legacy có dữ liệu. Fault DDL/barrier được gây có kiểm soát, không chứng minh mọi lỗi hạ tầng vật lý. Test PST lịch sử được giữ tại mốc 8; regression consumer hiện hành dùng head 9. Seed/localdev tiếp tục dùng dữ liệu tổng hợp hiện có, chưa dựng demo MAS toàn luồng.
+
+## DATN-74 / MAS-T03 — Tra cứu nghề nghiệp và preview tải
+
+Ngày kiểm: 12/12/2026. Nguồn: main `c2b5cf54159ea1d53a335d738a79824acf2dabcf` cộng diff trên nhánh `feature/DATN-74-assignment-reads`. Phần đọc được giữ giống hệt trong bản ghép DATN-75 để kiểm các consumer cùng nhau. Dữ liệu tổng hợp trên PG18 test sở hữu; không dùng `.env`, DB ứng dụng hoặc Neon.
+
+### Ports cho phần API và UI tiếp nhận
+
+[Read service](../../../internal/service/manualassignment/read.go) cung cấp `Directory`, `Personnel`, `Context`, `Candidates` và `Preview`; [PostgreSQL adapter](../../../internal/repository/postgres/manual_assignment_read.go) kiểm quyền, dữ liệu, count và tải trong một transaction REPEATABLE READ chỉ đọc. Directory dựa vào trách nhiệm PM/PTCM hiện hành, không dựa vào role hệ thống. Context/candidates/preview yêu cầu PTCM đúng dự án.
+
+Projection chỉ chứa nhận diện, công tác, kỹ năng chính thức và tải tổng hợp. Chi tiết phân trang kỹ năng riêng; lookup `employee_id` ở page 1 lấy người ngoài trang đang xem. NULL không được đổi thành 0; số năm lịch sử giữ nguyên. Hai cờ CV/kết quả thực hiện trả false vì chưa hỗ trợ dữ liệu đó.
+
+[Kiểu dùng chung](../../../internal/service/manualassignment/common.go) giữ cấu trúc fingerprint và chuẩn hóa nháp cho cả đọc lẫn xác nhận. Fingerprint kỹ năng giữ absence, không gồm note/năm; fingerprint đặc tả không gồm nhãn hoặc thứ tự requirement. Preview cộng tải hiện hành một lần/người, dùng decimal chính xác, không giữ chỗ và không ghi assignment/key/thông báo. Thiếu lý do mandatory được cảnh báo ở preview; confirm kiểm điều kiện bắt buộc.
+
+### Ca kiểm và giới hạn bằng chứng
+
+Các test nằm tại [read integration](../../../internal/repository/postgres/manual_assignment_read_integration_test.go), [preview snapshot](../../../internal/repository/postgres/manual_assignment_preview_snapshot_integration_test.go), cùng unit trong package service.
+
+| Phần | Ca kiểm |
+| --- | --- |
+| MAS-DB04 | Quyền PM/PTCM, không bypass theo role; literal `%`/`_`/`\`, lọc kết hợp, trang rỗng, lookup ngoài trang và 22 kỹ năng phân trang riêng. Fixture nới riêng constraint vị trí để kiểm đọc legacy NULL; years `999.9` được giữ, không nhận đã chuyển dữ liệu legacy. |
+| Snapshot đọc | Connection thứ hai thay quyền/eligibility sau count và đổi official sau count kỹ năng; kết quả vẫn cùng snapshot, phép đọc kế tiếp thấy thay đổi. Preview cũng kiểm official và tải đổi giữa các lần đọc qua connection khác. |
+| MAS-DB05 | Nhiều task cùng/người khác, nhiều dự án mở và dự án đóng, task kết thúc bị loại. Tổng `200000003.98` và tải dự kiến `200000006.98` vẫn chính xác, không ép về giới hạn estimate của một task. Preview không ghi nghiệp vụ; fingerprint cũ trả stale. |
+| Unit | Vector fingerprint cố định, absence khác BASIC, đổi nhãn/thứ tự không stale giả; Unicode/NUL, min_years 0–60, phân biệt NULL/0, lý do 2000 sau trim và không đổi nháp caller. |
+
+`go vet ./...`, `go test ./... -count=1` và `go build ./...` PASS trên cả nhánh đọc độc lập lẫn bản ghép xác nhận. Bản ghép chạy toàn bộ integration tuần tự sau sửa mapper actor/project và các góp ý review:
+
+| Package | Kết quả PG thật |
+| --- | --- |
+| migrations | PASS — 69.074s |
+| internal/repository/postgres | PASS — 143.950s; toàn bộ repository, gồm đọc/preview và consumer phân công trong bản ghép |
+| internal/transport/http | PASS — 21.203s, regression API hiện có |
+| cmd/server | PASS — 38.555s |
+| cmd/localdev | PASS — 1.421s |
+| cmd/seed | PASS — 1.426s |
+
+Môi trường: Go 1.27.4 darwin/arm64, Node 26.14.0 và PostgreSQL 18 đã được runner xác minh owner/cluster. Kiểm tĩnh PASS 76/76, không skip; feature-plan giữ 10 operation planned, 10 WBS/ticket, 13 cạnh phụ thuộc và 10/10 sơ đồ được parse. Cleanup PASS (`TestAuthRepositoryRootRemainsEmpty`, 0.586s): không còn DB case bỏ lại; probe cuối xác nhận DB gốc vẫn 0 bảng public.
+
+### Chạy lại
+
+Tại root source cần kiểm: `go vet ./...`, `go test ./... -count=1`, `go build ./...`. Từ checkout giữ state runner sở hữu, kiểm môi trường rồi truyền đường dẫn source:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./internal/repository/postgres -run '^TestManualAssignment' -count=1 -timeout=5m
+```
+
+Regression đầy đủ và kiểm cleanup theo [runbook runner](../README.md#regression-và-head-hiện-hành). Không chạy suite DB song song. Các fixture tổng tải là writer kiểm soát chỉ dùng kiểm đọc; chúng không thay bằng chứng transaction confirm.
+
+Ticket này chưa nối HTTP/UI MAS. Canonical và Swagger tiếp tục giữ trạng thái planned; không nhận FR-042 toàn bộ, CV, lịch sử thực hiện hoặc điểm gợi ý. Migration/head 9 giữ nguyên. Bản chung của DATN-74 là đầu vào của DATN-75; khi bàn giao Git, PR xác nhận cần dùng đúng bản đọc này.
