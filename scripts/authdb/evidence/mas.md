@@ -182,3 +182,51 @@ python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p
 Fixture dùng ID user khác employee. Trigger và wrapper commit gây lỗi có kiểm soát; không phải bằng chứng outage vật lý hoặc mọi lỗi mạng. Hai nhánh đã tự review và được review chéo/độc lập về nghiệp vụ, transaction, convention và bằng chứng; nguồn review không thay PG runtime. Mapper actor/project giữ lỗi driver tại biên MAS thay vì chuyển qua mapper PST; 12 ca unit dùng DB giả kiểm riêng Context/Confirm với lỗi kết nối và cancellation. Predicate giao đầu dùng chung, doc comment và ca đối chiếu Context đã được kiểm lại.
 
 Đầu ra cho MAS-T05/T06 là ports/result/error, thứ tự khóa, fingerprint và fixture. PM Start/my-tasks, HTTP/body/CSRF, browser và công bố sự kiện TASK thuộc các ticket tiếp nhận; chưa ghi nhận đạt từ các test này. Không thay/thu hồi phân công, công thức gợi ý hoặc cấp quyền mới; chưa kiểm Neon/HTTPS/deploy. Không tự chuyển Jira Done hoặc thao tác Git.
+
+## DATN-76 / MAS-T05 — PM bắt đầu dự án và đọc việc chính chủ
+
+Ngày kiểm: 12/12/2026. Nguồn: `main 89628b8a17ce521cf9e722a7108c047e8d07450f` cộng diff `feature/DATN-76-project-start-own-tasks`. Schema giữ head 9. Không đổi migration, HTTP/router, Swagger hoặc frontend.
+
+### Đầu ra cho consumer
+
+- [Start service](../../../internal/service/manualassignment/start.go) nhận `StartInput` với actor server, project và `expected_status=PLANNING`. [Adapter](../../../internal/repository/postgres/manual_assignment_start.go) khóa user/employee actor → project → task chứng minh: task ASSIGNED phải có assignment mở khớp current assignee. Kiểm PM hiện hành trước lỗi trạng thái; project/history cùng giao dịch và thời điểm. Task vẫn ASSIGNED, không thêm worklog/thông báo. Lỗi mới `ErrProjectAlreadyStarted`, `ErrNoAssignedTasks`; commit chưa rõ dùng `ErrCommitUnknown`, không tự retry. Consumer đối soát bằng GET project, không suy actor Start từ trạng thái đơn.
+- [MyTasks service](../../../internal/service/manualassignment/my_tasks.go) cung cấp `ListMyTasks` và `MyTask`. [Adapter](../../../internal/repository/postgres/manual_assignment_my_tasks.go) suy employee từ actor, chỉ đọc assignment mở/current khớp; quyền/count/items/spec cùng snapshot REPEATABLE READ. DTO riêng theo canonical, không mở workspace, note project hoặc liên hệ riêng tư; `execution_available=false`. Người giao được tra theo employee lịch sử, không áp điều kiện phiên của người giao lên quyền chính chủ.
+- DATN-77 tiếp nhận ports/kết quả/lỗi để nối HTTP; DATN-80 nối Start/my-tasks UI. FR-033 chưa được nhận đủ luồng API/UI chỉ từ backend này; FR-049 còn Partial, chưa có lịch sử đóng góp hoặc thao tác execution.
+
+### Ma trận MAS-DB09 phần Start/my-tasks
+
+| Nhóm | Test / bằng chứng |
+| --- | --- |
+| Luồng thật | `TestMASProjectStartAfterActualConfirm`, `TestMASMyTasksActualConfirmAndProjection`: Confirm thật → own-read PLANNING → Start thật → own-read IN_PROGRESS; task/assignment giữ nguyên, history đúng actor/time, không thêm worklog/thông báo Start. |
+| Quyền và điều kiện Start | `TestMASProjectStartRightsAndState`: PM/PTCM, Director/Admin riêng, PM=PTCM, limited/locked/inactive; từ chối ASSIGNED không có lượt giao, lượt đã kết thúc hoặc lệch current assignee. Target locked không bị dùng như điều kiện phiên PM. |
+| Nguyên tử và commit | `TestMASProjectStartFaultsAndCommitOutcome`: fault update/history, rollback/deferred và mất xác nhận commit; kiểm project/history sau lỗi, không success giả hoặc retry. Fault gây có kiểm soát, không đại diện mọi outage vật lý. |
+| Cạnh tranh | `TestMASProjectStartConcurrent`, `TestMASProjectStartRacesActualConfirm`: hai connection/barrier và observer lock PG, Start/Start và hai thứ tự Start/Confirm dùng adapter thật. |
+| Kiểm lại quyền | `TestMASProjectStartRechecksRightsAndTimeout`: writer kiểm soát thay cờ, trạng thái, liên kết và PM khi Start chờ khóa; timeout/caller cancel giữ đúng lỗi. Đây không phải bằng chứng adapter thay PM. |
+| Đọc chính chủ | `TestMASMyTasksCurrentOwnershipAndSession`: assignment kết thúc/lệch người, task không có, role tổ hợp không bypass, limited/locked/inactive và thay linkage hợp lệ. List rỗng/trang/filter/literal, dữ liệu công tác NULL và enum đọc được kiểm trong luồng projection. |
+| Snapshot và lịch sử người giao | `TestMASMyTasksReadSnapshot`, `TestMASMyTaskDetailSnapshot`: connection thứ hai thay quyền/lượt giao sau count hoặc thay requirements/người giao sau summary; lần đọc giữ snapshot, lần sau thấy thay đổi. `TestMASMyTaskKeepsHistoricalAssignerAfterUserRelink` giữ employee/assignment/time sau relink hợp lệ, actor owner cũ bị từ chối sau relink. |
+
+Fixture ban đầu gán `employees.user_id=NULL` bị PostgreSQL từ chối bởi NOT NULL (SQLSTATE 23502). Đã thay bằng relink sang user tổng hợp hợp lệ, giữ FK/constraint. Không nhận tình huống NULL đó là lỗi sản phẩm đã tái hiện. Bỏ join users thừa ở projection người giao là đơn giản hóa truy vấn; vị trí công tác NULL chỉ được dựng bằng fixture legacy có giới hạn đã chú thích, không sửa schema sản phẩm.
+
+### Kết quả và cách chạy lại
+
+Môi trường: Go 1.27.4 darwin/arm64, Node 26.14.0, PostgreSQL 18 do runner xác minh owner/cluster. Không dùng DB localdev/Neon hoặc credential ngoài runner.
+
+- Go vet, unit tests, build toàn repo và vet test integration repository: PASS trên bản sửa cuối.
+- Kiểm tĩnh: 76/76 PASS, không skip; parser Mermaid dùng bundle VS Code hiện có. Feature-plan giữ 10 operation planned, 10 WBS/ticket, 13 cạnh phụ thuộc và 10 sơ đồ parse được. Kiểm này không thay runtime/visual.
+- PG Start focused: PASS (12.705s). PG own-task focused sau sửa fixture/relink: PASS (1.957s).
+- Lượt integration đầy đủ: migrations PASS 66.575s; repository FAIL do fixture NULL nêu trên; HTTP PASS 15.619s, server PASS 37.454s, localdev PASS 1.244s, seed PASS 1.206s. Sau sửa, chạy lại toàn bộ repository và cleanup riêng như dưới; không sửa kết quả lượt thất bại thành PASS.
+- Repository sau sửa: PASS 144.319s, chạy lại toàn bộ package trên bản query/fixture cuối, gồm toàn bộ ca MAS mới và regression repository các miền hiện có.
+- Cleanup sau suite: PASS `TestAuthRepositoryRootRemainsEmpty` (0.319s); runner check xác nhận PG18, owner đúng, root 0 bảng public và không còn DB case bỏ lại.
+
+Tại root source: `go vet ./...`, `go test ./... -count=1`, `go build ./...`, `go vet -tags=integration ./internal/repository/postgres`; cổng static theo [tickets mục 4](../../../docs/proposals/backend-manual-assignment-tickets.md#4-cổng-kiểm-theo-phạm-vi). Từ checkout đang giữ state runner sở hữu:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./internal/repository/postgres -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Nhóm focused dùng `-run '^TestMASProjectStart'` hoặc `-run '^TestMASMyTask'` tại package repository. Không chạy suite DB song song. Giữ tài nguyên runner local; cleanup ở đây kiểm root/case DB, không nhận đã destroy container.
+
+Review nguồn độc lập và review chéo đã rà nghiệp vụ, khóa, transaction, projection, comment và giới hạn test. Kết quả runtime do agent chính chạy qua runner; source review/unit không thay HTTP/browser. Review evidence cuối được đối chiếu riêng với kết quả repository/cleanup. Chưa commit/push hoặc cập nhật Jira.
