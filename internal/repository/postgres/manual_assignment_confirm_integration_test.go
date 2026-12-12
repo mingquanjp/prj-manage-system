@@ -5,7 +5,6 @@ package postgres_test
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +58,20 @@ func masAssertNoWrites(t *testing.T, f *authdb.Fixture) {
 		}
 	}
 }
+func requireCommittedBatchEqual(t *testing.T, got, want ma.BatchResult) {
+	t.Helper()
+	// PostgreSQL và JSON có thể dùng Location khác nhau; contract giữ cùng thời điểm.
+	if got.ProjectID != want.ProjectID || got.Replayed != want.Replayed || len(got.Items) != len(want.Items) || !got.CommittedAt.Equal(want.CommittedAt) {
+		t.Fatal("kết quả khác project, cờ replay, số dòng hoặc thời điểm commit")
+	}
+	for i, item := range got.Items {
+		expected := want.Items[i]
+		if item.AssignmentID != expected.AssignmentID || item.TaskID != expected.TaskID || item.EmployeeID != expected.EmployeeID || !item.AssignedAt.Equal(expected.AssignedAt) {
+			t.Fatalf("dòng %d khác định danh, thứ tự hoặc thời điểm giao", i)
+		}
+	}
+}
+
 func TestMASConfirmBatchAndImmutableReplay(t *testing.T) {
 	for _, n := range []int{1, 20} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
@@ -92,14 +105,10 @@ func TestMASConfirmBatchAndImmutableReplay(t *testing.T) {
 			authdb.Require(t, "replay sau target locked", e)
 			want := got
 			want.Replayed = true
-			if !reflect.DeepEqual(replay, want) {
-				t.Fatal("replay đổi ID/thời điểm hoặc đòi target hiện hành")
-			}
+			requireCommittedBatchEqual(t, replay, want)
 			lookup, e := s.Result(t.Context(), ma.ResultQuery{ActorID: lead.UserID, ProjectID: in.ProjectID, Key: in.Key})
 			authdb.Require(t, "tra ledger", e)
-			if !reflect.DeepEqual(lookup, want) {
-				t.Fatal("lookup không trả snapshot commit")
-			}
+			requireCommittedBatchEqual(t, lookup, want)
 			changed := in
 			changed.Items = append([]ma.DraftItem(nil), in.Items...)
 			changed.Items[0].SkillFingerprint = strings.Repeat("f", 64)

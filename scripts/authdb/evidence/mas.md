@@ -164,6 +164,12 @@ Validator thông báo mở đúng `TASK_ASSIGNED/TASK`; [test mixed types](../..
 
 Các ca trong ma trận đều nằm trong lượt PG đầy đủ của bản ghép đã ghi tại [DATN-74](#datn-74--mas-t03--tra-cứu-nghề-nghiệp-và-preview-tải), sau bản sửa cuối; không lấy kết quả unit thay transaction PG. Unit kiểm phân loại lỗi DB, deadline và commit chưa rõ; 12 ca tại biên actor/project kiểm riêng lỗi driver đi cùng cancellation. Kiểm tĩnh và Go trên hai nhánh đều đạt; chưa chạy CI remote vì chưa commit/push.
 
+### Kiểm replay ở múi giờ UTC
+
+Lượt CI Linux/UTC đầu phát hiện assertion `reflect.DeepEqual` phân biệt `time.Location` của giá trị PostgreSQL với JSON dù cùng thời điểm. Bản sửa chỉ đổi test: so đủ project/cờ replay, số lượng/thứ tự và mọi ID; `CommittedAt` cùng từng `AssignedAt` được so bằng `Time.Equal`, không làm tròn hoặc cho sai số. Code nghiệp vụ giữ nguyên.
+
+Trên source `efb678805c429faca74c72c00ed518cdab177378` cộng diff assertion này, PG thật chạy lại `TestMASConfirmBatchAndImmutableReplay` PASS với `TZ=UTC` (1.909s) và `TZ=Asia/Ho_Chi_Minh` (1.302s). Lệnh tái hiện: đặt `TZ` tương ứng trước runner rồi chạy package repository với `-run '^TestMASConfirmBatchAndImmutableReplay$' -count=1`. Các kết quả local trước đó giữ nguyên phạm vi nguồn đã ghi; lượt CI sau bản sửa được đối chiếu tại PR.
+
 ### Chạy lại và tiếp nhận
 
 Từ checkout giữ state runner, sau `check` đã xác nhận PG18/owner, chạy tuần tự:
