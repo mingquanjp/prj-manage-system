@@ -159,7 +159,7 @@ func (r *ProjectRepository) Detail(ctx context.Context, q pst.DetailQuery) (out 
 
 const pstCandidateEligibility = `u.status='ACTIVE' AND NOT u.must_change_password AND e.employment_status='ACTIVE'`
 
-// Guard giữ dữ liệu legacy chưa phân loại; không suy thời điểm kết thúc từ schema thiếu ended_at.
+// Chưa đủ dữ liệu thực hiện để phân loại đóng góp cũ, nên mọi lượt giao vẫn chặn nhận trách nhiệm PTCM.
 const pstResponsibilityFree = `NOT EXISTS(SELECT 1 FROM public.tasks t WHERE t.project_id=$1 AND t.current_assignee_id=e.employee_id AND t.status NOT IN('DONE','CLOSED','CANCELLED'))
  AND NOT EXISTS(SELECT 1 FROM public.assignments a JOIN public.tasks t ON t.task_id=a.task_id WHERE t.project_id=$1 AND a.employee_id=e.employee_id)`
 
