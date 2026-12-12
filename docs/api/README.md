@@ -9,11 +9,12 @@ Swagger lấy contract từ các nguồn canonical dưới đây qua [embed.go](
 | Xác thực | 5 | [Auth](auth.openapi.json) |
 | Tổ chức, tài khoản và hồ sơ | 16 | [OAP](organization-accounts-profile.openapi.json) |
 | Đề nghị hồ sơ | 5 | [PCA](profile-change-approval.openapi.json) |
-| Thông báo hồ sơ và kỹ năng | 2 | [PCA](profile-change-approval.openapi.json) |
+| Thông báo hồ sơ, kỹ năng và giao việc | 2 | [PCA](profile-change-approval.openapi.json) |
 | Hồ sơ hành chính HR | 3 | [PCA](profile-change-approval.openapi.json) |
 | Danh mục kỹ năng | 8 | [MSK](manual-skills.openapi.json) |
 | Năng lực và đề nghị kỹ năng | 6 | [MSK](manual-skills.openapi.json) |
 | Thiết lập dự án và đặc tả công việc | 13 | [PST](project-setup.openapi.json) |
+| Tra cứu, phân công thủ công và bắt đầu dự án | 10 | [MAS](manual-assignment.openapi.json) |
 
 Các mục mang mã DATN bên dưới ghi phạm vi và bằng chứng tại thời điểm bàn giao, không phải giới hạn của router hiện tại. Bằng chứng xuyên luồng mới nhất của từng miền được dẫn tại [bản đồ tài liệu](../README.md); spec hiển thị được không chứng minh DB hoặc browser đã được kiểm.
 
@@ -65,6 +66,16 @@ Harness in PID, tự dừng sau 20 phút. Để dừng sớm và cho cleanup đ�
 Origin/Cookie do trình duyệt quản lý. Để Swagger không chặn form vì ô Origin required bị trống, bootstrap điền origin hiện tại làm default trên object hiển thị; endpoint OpenAPI canonical vẫn nguyên nội dung nguồn. Đây không phải quyền sửa Origin gửi đi. Bootstrap bỏ hai header này khỏi request do Swagger xây dựng, không giả lập nguồn và không sửa middleware. CSRF phải khớp phiên mới nhất; sau mỗi login lấy token mới và thay giá trị Authorize cũ. Authorization chỉ trong bộ nhớ trang; `persistAuthorization=false`. Response/body có thể còn hiển thị khi trang mở: đóng/reload trang trước chia sẻ máy/ảnh, không chia sẻ credential/token thật. Thử request làm thay đổi dữ liệu thật trong DB đích.
 
 UI tiếng Anh là giao diện gốc của Swagger; hướng dẫn và mô tả nghiệp vụ bằng tiếng Việt. UI không có tài khoản tự cấp, không tự mở quyền nghiệp vụ, không tự fetch spec ngoài. `requestInterceptor` chỉ cho contract local và các operation auth/danh mục đã công bố cùng origin, gồm PATCH/DELETE item hợp lệ; `validatorUrl=null`, `queryConfigEnabled=false`, không Petstore/validator/CDN khi chạy.
+
+## API tra cứu và phân công thủ công — DATN-77
+
+Nhóm MAS tại `/docs/manual-assignment.openapi.json` công bố đúng các dependency đã lắp trong router. Ứng dụng đầy đủ có 68 operation: 58 operation hiện có và 10 MAS. Quyền PM/PTCM được kiểm theo trách nhiệm dự án hiện hành; vai trò Admin/Giám đốc riêng không cấp quyền phân công.
+
+Đọc assignment-context và candidates để lấy dấu dữ liệu nền, gửi nháp tới preview rồi xác nhận tối đa 20 task cùng dự án. Confirm dùng `Idempotency-Key` UUIDv4 chữ thường; lần đầu và replay hợp lệ trả 201. Tra kết quả gửi key trong body tới `assignment-results`; 404 `RESULT_NOT_FOUND` vẫn là chưa rõ kết quả, không chứng minh rollback hoặc cho phép tự đổi key. Preview và lookup cũng cần Origin/CSRF.
+
+PM Start chuyển dự án sang IN_PROGRESS nhưng task vẫn ASSIGNED; GET project dùng đối soát khi mất phản hồi. My-tasks chỉ đọc việc chính chủ, chưa có thao tác thực hiện. Thông báo dùng canonical PCA với ba cặp tài nguyên hồ sơ/kỹ năng/task; read không cấp quyền mở tài nguyên.
+
+[Lệnh kiểm, bằng chứng HTTP/PostgreSQL và giới hạn](../../scripts/authdb/evidence/mas.md#datn-77--mas-t06--mười-api-mas).
 
 ## DATN-52 — tám API danh mục kỹ năng
 

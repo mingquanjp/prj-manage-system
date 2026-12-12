@@ -62,5 +62,5 @@ func notificationSwaggerSpec() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return selectedSwaggerDocument(doc, "TaskAssign — Thông báo hồ sơ và kỹ năng", "Hai API đọc và đánh dấu thông báo chính chủ; luồng tạo thông báo kỹ năng được triển khai cùng nghiệp vụ gửi và duyệt đề nghị.")
+	return selectedSwaggerDocument(doc, "TaskAssign — Thông báo hồ sơ, kỹ năng và giao việc", "Hai API đọc và đánh dấu thông báo chính chủ; quyền tài nguyên được kiểm riêng khi mở hồ sơ, kỹ năng hoặc công việc.")
 }

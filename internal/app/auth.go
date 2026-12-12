@@ -10,6 +10,7 @@ import (
 	"ai-staffing/internal/notify/gmail"
 	"ai-staffing/internal/repository/postgres"
 	"ai-staffing/internal/service/auth"
+	"ai-staffing/internal/service/manualassignment"
 	"ai-staffing/internal/service/notification"
 	"ai-staffing/internal/service/organization"
 	"ai-staffing/internal/service/profilechange"
@@ -125,5 +126,34 @@ func applicationServices(cfg *config.Config, pool *pgxpool.Pool, clock auth.Cloc
 		return httptransport.AuthServices{}, err
 	}
 	services.ProjectStructure = projectstructure.NewService(structure)
+	readsMAS, err := postgres.NewManualAssignmentReadRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.ManualAssignmentReads, err = manualassignment.NewReadService(readsMAS)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	assignments, err := postgres.NewManualAssignmentRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.ManualAssignments = manualassignment.NewConfirmService(assignments)
+	start, err := postgres.NewManualAssignmentStartRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.ManualAssignmentStart, err = manualassignment.NewStartService(start)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	tasks, err := postgres.NewMyTasksRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.MyTasks, err = manualassignment.NewMyTasksService(tasks)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
 	return services, nil
 }

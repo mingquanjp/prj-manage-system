@@ -17,6 +17,7 @@ function walk(v){if(!v||typeof v!=='object')return;if(v.$ref)resolve(v);Object.v
 // Kiểm tập JSON Schema đang dùng cho fixtures; không là OAS validator tổng quát hoặc runtime proof.
 function valid(s,v){
  s=resolve(s)
+ if(s.if&&valid({...s.if,type:"object"},v)&&s.then&&!valid({...s.then,type:"object"},v))return false
  if(s.allOf&&!s.allOf.every(x=>valid(x,v)))return false
  if(s.oneOf&&s.oneOf.filter(x=>valid(x,v)).length!==1)return false
  if(Object.hasOwn(s,'const')&&v!==s.const)return false
@@ -173,5 +174,19 @@ test('bộ ticket có12 task, WBS1:1 và17 cạnh dependency không vòng lặp,
   const actual=[...body.match(/^- Blocks: (.+)\.$/m)[1].matchAll(/PCA-T\d{2}/g)].map(x=>x[0]).sort()
   const expected=[...graph].filter(([,deps])=>deps.includes(key)).map(([k])=>k).sort()
   assert.deepEqual(actual,expected)
+ }
+})
+
+// Kiểm từng cặp để loại TASK không bị nhận nhầm thành resource kỹ năng.
+test('notification từ chối mọi cặp type/resource sai giữa hồ sơ, kỹ năng và task',()=>{
+ const n=schema('Notification')
+ const item={notification_id:1,resource_id:2,message:'Thông báo',created_at:'2026-12-12T00:00:00Z',read_at:null}
+ for(const type of n.properties.notification_type.enum){
+  let expected='TASK'
+  if(type.startsWith('PROFILE_'))expected='PROFILE_CHANGE_REQUEST'
+  else if(type.startsWith('SKILL_'))expected='SKILL_CHANGE_REQUEST'
+  for(const resource of n.properties.resource_type.enum){
+   assert.equal(valid(n,{...item,notification_type:type,resource_type:resource}),resource===expected,`${type}/${resource}`)
+  }
  }
 })

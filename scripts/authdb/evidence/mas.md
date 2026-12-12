@@ -230,3 +230,55 @@ python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p
 Nhóm focused dùng `-run '^TestMASProjectStart'` hoặc `-run '^TestMASMyTask'` tại package repository. Không chạy suite DB song song. Giữ tài nguyên runner local; cleanup ở đây kiểm root/case DB, không nhận đã destroy container.
 
 Review nguồn độc lập và review chéo đã rà nghiệp vụ, khóa, transaction, projection, comment và giới hạn test. Kết quả runtime do agent chính chạy qua runner; source review/unit không thay HTTP/browser. Review evidence cuối được đối chiếu riêng với kết quả repository/cleanup. Chưa commit/push hoặc cập nhật Jira.
+
+## DATN-77 / MAS-T06 — Mười API MAS
+
+Nguồn: `main` sau PR #105 (`2c0602f3f301cf800e9a862122b57d206269cc25`), diff DATN-77 chưa commit. Kiểm ngày 12/12/2026. Canonical MAS giữ 10 method/path; quyền và transaction dùng đầu ra DATN-74/75/76. HTTP, DTO, composition và Swagger được nối trong task này; không có migration hoặc dependency mới.
+
+### Phạm vi và đầu ra
+
+- Production/localdev dùng composition chung. Router giữ 58 operation cũ, thêm 10 MAS; Swagger dev chọn đúng dependency được lắp, production không mở docs.
+- Actor từ phiên thường; PM/PTCM theo trách nhiệm hiện hành. Directory chỉ trả dữ liệu nghề nghiệp; my-tasks chỉ mở lượt giao chính chủ, không cấp quyền workspace.
+- Confirm trả 201 cho lần đầu/replay hợp lệ. Lookup trả 200 cho record còn hạn; 404 `RESULT_NOT_FOUND` không chứng minh rollback. Key chỉ ở header Confirm/body lookup, không URL/log. Start đối soát bằng GET project.
+- PCA canonical hỗ trợ tường minh ba cặp hồ sơ/kỹ năng/task. Writer Confirm thật tạo TASK_ASSIGNED/TASK; read không thay quyền tài nguyên. UI tiếp nhận thuộc DATN-78–80.
+
+### Ma trận HTTP và PostgreSQL
+
+| Ca | Test và mức bằng chứng |
+| --- | --- |
+| 10 operation, quyền dữ liệu và luồng ghi | `TestMASApplicationPostgresTenOperationsAndNotifications`: fixture dự án/task dựng qua HTTP PST; GET context/candidates, preview không ghi, Confirm thật, replay/lookup/conflict/expired, own list/detail, PM Start và history actor. |
+| Thông báo trộn | Cùng test trên: hai TASK event từ Confirm thật cùng profile/skill event dựng bằng fixture chỉ để kiểm đọc hỗn hợp và own-read. Không nhận hai fixture đó là bằng chứng writer hồ sơ/kỹ năng mới. Regression writer cũ thuộc suite hiện có. |
+| Request/security | `TestMASApplicationPostgresGuardsAndStrictRequests`: PM/PTCM/Admin/nhân viên/limited, query/key/media/Origin/CSRF sai, JSON thừa/trùng/UTF-8/NUL; socket chunked không Content-Length, 65536/65537 byte cho preview và Confirm. |
+| Batch và rollback | `TestMASApplicationPostgresBatchFailureAndDatabaseRollback`: stale theo index request gốc, task ngoài phạm vi trả 404 chung không items, trigger lỗi notification rollback assignment/task/history/ledger/thông báo. |
+| Commit chưa rõ | `TestMASApplicationPostgresCommitUnknownAndReconciliation`: Confirm và Start commit trên PG thật rồi wrapper driver trả EOF; HTTP503 COMMIT_OUTCOME_UNKNOWN, không retry, đối soát qua router production. Đây là fault kiểm soát, không phải cắt mạng vật lý. |
+| Timeout DB | `TestMASApplicationPostgresDatabaseTimeout`: connection khác khóa bảng task; request chờ đến thời hạn repository và trả503, không ghi. Không nhận là DB vật lý outage. |
+| HTTP/unit/Swagger | `TestManualAssignmentHTTP*`, cancellation matrix có MAS, `TestManualAssignmentSwagger*` và inventory: DTO/mã lỗi, null/field/key/query, lỗi hủy thuần so với DB/commit chưa rõ, 16 tổ hợp dependency, route/Swagger68. Fake service chỉ kiểm HTTP, không thay PG. |
+
+Các race hai connection/barrier của Confirm/Start/read tiếp tục dùng lại nguồn DATN-74–76 và được chạy regression repository. Task này không thay giao thức khóa hoặc nhận tests HTTP là race mới.
+
+### Kết quả và cách chạy
+
+Runner xác minh PostgreSQL18, owner `ai_staffing_test`, cluster `7705732357505970219`, root0 bảng public trước suite. Không đọc `.env`, không dùng DB localdev/Neon hoặc DATABASE_URL thay runner. Go1.27.4/Node26.14.0 trên darwin/arm64.
+
+- Go vet, unit toàn repo, build: PASS; kiểm lại package HTTP sau sửa tên helper: PASS0.566s.
+- Kiểm tĩnh: 78/78 PASS, không skip. Feature-plan10 operation implemented, 10 WBS/ticket, 13 cạnh và 10 Mermaid parse được; không thay kiểm ngữ nghĩa/visual/runtime. Harness668 nguồn PASS; diff check PASS.
+- PG regression tuần tự: PASS migrations65.000s, repository141.541s, HTTP17.675s, server52.329s, localdev1.147s, seed1.275s. Đây là regression các miền auth/OAP/PCA/MSK/PST/MAS, không phải chỉ compile hoặc route inventory.
+- Focused HTTP+PG trên bản test cuối: PASS15.121s, gồm assertion history rollback và own404 trên task đã giao. Cleanup/root và runner check: PASS; root0 bảng public, không còn DB case bỏ lại. Giữ cluster test local, không destroy container.
+- Vet integration cmd/server: PASS.
+
+Hai lượt focused trước bản cuối thất bại: fixture key hết hạn không giữ chính xác cửa sổ24h (18.497s), sau đó test Start giải mã JSON vào model không có JSON tags (16.188s). Fixture đã dịch created/expires cùng25giờ; test Start dùng DTO kiểm có tags. Transport Start dùng DTO tường minh theo canonical. Không sửa kết quả các lượt thất bại thành PASS hoặc coi lỗi fixture/decoder là lỗi transaction.
+
+Từ root source chạy Go và cổng static theo [tickets mục4](../../../docs/proposals/backend-manual-assignment-tickets.md#4-cổng-kiểm-theo-phạm-vi). Từ checkout giữ state runner sở hữu, chạy tuần tự:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./cmd/server -run '^TestMASApplicationPostgres' -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+### Review và giới hạn
+
+Tự review, review chéo implementer và một sub-agent độc lập đã đối chiếu quyền, DTO, parsing, lỗi, transaction boundary, convention và test. Đã bỏ tham số variadic không cần thiết ở đăng ký route, nhóm lại import và đặt tên helper theo mục đích. Review evidence đối chiếu riêng với log thực chạy; finding P3 về assertion history rollback đã bổ sung truy vấn và kiểm lại focused. Kết quả cuối đã có PG/cleanup như trên.
+
+Không kiểm browser hoặc nối UI ở task này. Không kiểm HTTPS/Neon/deploy/pentest, mọi dạng lỗi mạng hoặc outage vật lý. Các trạng thái execution đọc được trong canonical không đồng nghĩa đã có API thực hiện. Không commit/push/merge hoặc thay đổi Jira.

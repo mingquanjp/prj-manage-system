@@ -99,20 +99,25 @@ test('key chỉ submit; role mutation và conflict theo từng thao tác', () =>
   }
 })
 
-test('notification canonical hỗ trợ đúng các cặp hồ sơ/kỹ năng cho đọc và đánh dấu đọc', () => {
+test('notification canonical giữ các cặp hồ sơ/kỹ năng và mở riêng cặp giao việc', () => {
   const notification = pca.components.schemas.Notification
   assert.deepEqual(notification.properties.notification_type.enum, [
     'PROFILE_CHANGE_SUBMITTED','PROFILE_CHANGE_APPROVED','PROFILE_CHANGE_REJECTED',
-    'SKILL_CHANGE_SUBMITTED','SKILL_CHANGE_APPROVED','SKILL_CHANGE_REJECTED',
+    'SKILL_CHANGE_SUBMITTED','SKILL_CHANGE_APPROVED','SKILL_CHANGE_REJECTED','TASK_ASSIGNED',
   ])
-  assert.deepEqual(notification.properties.resource_type.enum, ['PROFILE_CHANGE_REQUEST','SKILL_CHANGE_REQUEST'])
+  assert.deepEqual(notification.properties.resource_type.enum, ['PROFILE_CHANGE_REQUEST','SKILL_CHANGE_REQUEST','TASK'])
   assert.equal(notification.properties.notification_type['x-planned-values'], undefined)
   assert.equal(notification.properties.resource_type['x-planned-values'], undefined)
   assert.deepEqual(notification.allOf[0].if.properties.notification_type.enum, [
     'PROFILE_CHANGE_SUBMITTED','PROFILE_CHANGE_APPROVED','PROFILE_CHANGE_REJECTED',
   ])
   assert.equal(notification.allOf[0].then.properties.resource_type.const, 'PROFILE_CHANGE_REQUEST')
-  assert.equal(notification.allOf[0].else.properties.resource_type.const, 'SKILL_CHANGE_REQUEST')
+  assert.equal(notification.allOf.length, 3)
+  assert.deepEqual(notification.allOf[1].if.properties.notification_type.enum, ['SKILL_CHANGE_SUBMITTED','SKILL_CHANGE_APPROVED','SKILL_CHANGE_REJECTED'])
+  assert.equal(notification.allOf[1].then.properties.resource_type.const, 'SKILL_CHANGE_REQUEST')
+  assert.deepEqual(notification.allOf[2].if.properties.notification_type.enum, ['TASK_ASSIGNED'])
+  assert.equal(notification.allOf[2].then.properties.resource_type.const, 'TASK')
+  for (const pair of notification.allOf) assert.equal(pair.else, undefined)
   assert.equal(pca.paths['/api/notifications'].get['x-implementation-status'], 'implemented')
   assert.equal(pca.paths['/api/notifications/{id}/read'].post['x-implementation-status'], 'implemented')
 })
