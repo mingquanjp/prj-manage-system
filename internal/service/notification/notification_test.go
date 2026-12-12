@@ -57,7 +57,7 @@ func TestProjectionFailsClosedAndErrorPreserved(t *testing.T) {
 	}
 }
 
-func TestProjectionAcceptsProfileAndSkillTypes(t *testing.T) {
+func TestProjectionAcceptsProfileSkillAndTaskTypes(t *testing.T) {
 	now := time.Now()
 	items := []Item{}
 	for _, family := range []string{"PROFILE", "SKILL"} {
@@ -65,10 +65,11 @@ func TestProjectionAcceptsProfileAndSkillTypes(t *testing.T) {
 			items = append(items, Item{ID: len(items) + 1, Type: family + "_CHANGE_" + event, ResourceType: family + "_CHANGE_REQUEST", ResourceID: 7, Message: "Có cập nhật đề nghị.", CreatedAt: now})
 		}
 	}
-	r := &stub{page: Page{Page: 1, PageSize: 20, Total: 6, UnreadCount: 6, Items: items}}
+	items = append(items, Item{ID: 7, Type: "TASK_ASSIGNED", ResourceType: "TASK", ResourceID: 9, Message: "Bạn được giao công việc mới.", CreatedAt: now})
+	r := &stub{page: Page{Page: 1, PageSize: 20, Total: 7, UnreadCount: 7, Items: items}}
 	p, err := NewService(r).List(t.Context(), ListQuery{ActorID: 1})
-	if err != nil || len(p.Items) != 6 || p.Total != 6 || p.UnreadCount != 6 {
-		t.Fatal("projection trộn hồ sơ và kỹ năng bị chặn")
+	if err != nil || len(p.Items) != 7 || p.Total != 7 || p.UnreadCount != 7 {
+		t.Fatal("projection trộn hồ sơ, kỹ năng và công việc bị chặn")
 	}
 }
 
@@ -79,6 +80,11 @@ func TestProjectionRejectsInvalidTypeResourcePairs(t *testing.T) {
 		{"SKILL_CHANGE_REJECTED", "EMPLOYEE"},
 		{"SKILL_CHANGE_OTHER", "SKILL_CHANGE_REQUEST"},
 		{"TASK_EVENT", "SKILL_CHANGE_REQUEST"},
+		{"TASK_ASSIGNED", "SKILL_CHANGE_REQUEST"},
+		{"TASK_ASSIGNED", "PROFILE_CHANGE_REQUEST"},
+		{"TASK_ASSIGNED", "EMPLOYEE"},
+		{"SKILL_CHANGE_APPROVED", "TASK"},
+		{"TASK_APPROVED", "TASK"},
 		{"", "SKILL_CHANGE_REQUEST"},
 		{"SKILL_CHANGE_SUBMITTED", ""},
 	} {
