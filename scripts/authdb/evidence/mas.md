@@ -138,3 +138,41 @@ python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p
 Regression đầy đủ và kiểm cleanup theo [runbook runner](../README.md#regression-và-head-hiện-hành). Không chạy suite DB song song. Các fixture tổng tải là writer kiểm soát chỉ dùng kiểm đọc; chúng không thay bằng chứng transaction confirm.
 
 Ticket này chưa nối HTTP/UI MAS. Canonical và Swagger tiếp tục giữ trạng thái planned; không nhận FR-042 toàn bộ, CV, lịch sử thực hiện hoặc điểm gợi ý. Migration/head 9 giữ nguyên. Bản chung của DATN-74 là đầu vào của DATN-75; khi bàn giao Git, PR xác nhận cần dùng đúng bản đọc này.
+
+## DATN-75 / MAS-T04 — Xác nhận nguyên tử và tra kết quả
+
+Ngày kiểm: 12/12/2026. Nguồn: main `c2b5cf54159ea1d53a335d738a79824acf2dabcf` cộng diff DATN-74 và `feature/DATN-75-assignment-confirm`. Các nguồn dùng chung của DATN-74 trong bản ghép giống từng byte với nhánh đọc; DATN-75 bổ sung phần xác nhận và thông báo bên dưới. Không đổi migration, HTTP router, composition root hoặc UI.
+
+### Contract cho consumer
+
+[Confirm service](../../../internal/service/manualassignment/confirm.go) nhận 1–20 dòng, key UUIDv4 lowercase và dựng hash từ đúng payload chuẩn hóa; kết quả chỉ được trả sau commit đã xác nhận hoặc ledger hợp lệ. [Adapter](../../../internal/repository/postgres/manual_assignment_confirm.go) hợp nhất khóa users/employees theo ID rồi project, catalog, group/task và dữ liệu phụ thuộc. Actor/PTCM được kiểm trước ledger; replay hợp lệ được tra trước stale và eligibility của lượt giao mới.
+
+Assignment MANUAL, task ASSIGNED/current/first_assigned_at, lịch sử actor user, thông báo recipient user và kết quả key đầy đủ lưu cùng transaction. Không tạo audit trùng. `Result` dùng READ COMMITTED, đợi khóa actor rồi đọc ledger bằng statement mới; `ErrResultNotFound` vẫn có nghĩa chưa xác định. `ErrCommitUnknown` không cho phép báo thành công, suy rollback hoặc tự gửi lại. Các lỗi DB/timeout giữ riêng với cancellation của caller.
+
+Validator thông báo mở đúng `TASK_ASSIGNED/TASK`; [test mixed types](../../../internal/repository/postgres/manual_assignment_notification_integration_test.go) giữ đọc/count/filter/own-read cùng hồ sơ và kỹ năng. Đây là fixture kiểm bên đọc; tác động writer được kiểm riêng bằng Confirm thật. Canonical PCA/Swagger chưa kích hoạt sự kiện mới; phần HTTP thuộc MAS-T06.
+
+### Ma trận PG
+
+| Phần | Test và kết quả cần đối chiếu |
+| --- | --- |
+| MAS-DB06 | `TestMASConfirmBatchAndImmutableReplay`, `TestMASConfirmValidationRightsAndStale`, `TestMASConfirmMandatoryReasonBoundaries`: batch 1/20, từ chối 21/trùng/ngoài phạm vi, quyền, absence/stale và lý do sau trim. Đọc Context sau Confirm thật đối chiếu assignment/người/thời điểm, không còn cho giao đầu. |
+| Nguyên tử | `TestMASConfirmWriteFaultsRollbackWholeBatch`: fault ở assignment/task/history/notification của dòng thứ hai và ledger cuối; rollback cả dòng đầu. |
+| MAS-DB07 | `TestMASConfirmCommitOutcomesAndResultNotFound`, `TestMASResultWaitsConfirmOrRemainsUnknown`: rollback đã xác định, mất xác nhận commit, lookup trước/sau actor lock; replay trả ID/thời điểm cũ, hash khác conflict và key hết 24 giờ không được dùng lại. |
+| MAS-DB08 | `TestMASConfirmRacesActualAdapters`: cùng/khác key, cùng người xuyên dự án và race với PST appoint/edit, MSK Submit/Approve thật; hai thứ tự bằng hai connection/barrier, có quan sát lock PG, không sleep ngẫu nhiên. |
+| Recheck | `TestMASConfirmRechecksActorTargetAndTimeout`: actor/target đổi cờ, trạng thái hoặc linkage sau khi chờ khóa; writer kiểm soát. Timeout khóa và hủy caller giữ đúng loại lỗi, không ghi một phần. |
+| MAS-DB09 phần thông báo | `TestMASNotificationMixedReadAndSnapshot`, `TestMASNotificationTaskReadFaults`: mixed types, count/snapshot, own-read và đọc lặp; mất xác nhận read được đối soát DB. |
+
+Các ca trong ma trận đều nằm trong lượt PG đầy đủ của bản ghép đã ghi tại [DATN-74](#datn-74--mas-t03--tra-cứu-nghề-nghiệp-và-preview-tải), sau bản sửa cuối; không lấy kết quả unit thay transaction PG. Unit kiểm phân loại lỗi DB, deadline và commit chưa rõ; 12 ca tại biên actor/project kiểm riêng lỗi driver đi cùng cancellation. Kiểm tĩnh và Go trên hai nhánh đều đạt; chưa chạy CI remote vì chưa commit/push.
+
+### Chạy lại và tiếp nhận
+
+Từ checkout giữ state runner, sau `check` đã xác nhận PG18/owner, chạy tuần tự:
+
+```sh
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Fixture dùng ID user khác employee. Trigger và wrapper commit gây lỗi có kiểm soát; không phải bằng chứng outage vật lý hoặc mọi lỗi mạng. Hai nhánh đã tự review và được review chéo/độc lập về nghiệp vụ, transaction, convention và bằng chứng; nguồn review không thay PG runtime. Mapper actor/project giữ lỗi driver tại biên MAS thay vì chuyển qua mapper PST; 12 ca unit dùng DB giả kiểm riêng Context/Confirm với lỗi kết nối và cancellation. Predicate giao đầu dùng chung, doc comment và ca đối chiếu Context đã được kiểm lại.
+
+Đầu ra cho MAS-T05/T06 là ports/result/error, thứ tự khóa, fingerprint và fixture. PM Start/my-tasks, HTTP/body/CSRF, browser và công bố sự kiện TASK thuộc các ticket tiếp nhận; chưa ghi nhận đạt từ các test này. Không thay/thu hồi phân công, công thức gợi ý hoặc cấp quyền mới; chưa kiểm Neon/HTTPS/deploy. Không tự chuyển Jira Done hoặc thao tác Git.
