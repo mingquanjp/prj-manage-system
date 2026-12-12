@@ -35,19 +35,19 @@ func TestPSTEmptyDownUpAndHistoricalSchema(t *testing.T) {
 	m := db.OpenMigrator(t, migrations.FS)
 	authdb.Require(t, "nâng tới mốc MSK", m.Migrate(migrations.MSKVersion))
 	before := pstSchemaSnapshot(t, db)
-	authdb.Require(t, "nâng PST rỗng", m.Up())
+	authdb.Require(t, "nâng PST rỗng", m.Migrate(migrations.PSTVersion))
 	head(t, m, migrations.PSTVersion)
 	assertPSTPresent(t, db, true)
 	assertMSKPresent(t, db, true)
 	assertPCAPresent(t, db, true)
-	if !errors.Is(m.Up(), migrate.ErrNoChange) {
-		t.Fatal("up head phải không thay đổi")
+	if !errors.Is(m.Migrate(migrations.PSTVersion), migrate.ErrNoChange) {
+		t.Fatal("nâng lại tới mốc PST phải không thay đổi")
 	}
 	authdb.Require(t, "down trên DB case D04 rỗng", m.Steps(-1))
 	head(t, m, migrations.MSKVersion)
 	assertPSTPresent(t, db, false)
 	sameJSON(t, before, pstSchemaSnapshot(t, db))
-	authdb.Require(t, "nâng PST lại", m.Up())
+	authdb.Require(t, "nâng PST lại", m.Migrate(migrations.PSTVersion))
 	head(t, m, migrations.PSTVersion)
 	assertPSTPresent(t, db, true)
 }
@@ -56,7 +56,7 @@ func TestPSTUpgradePreservesExistingDomainsAndActorLinkage(t *testing.T) {
 	db, m := pstLegacy(t)
 	before := mskPreservedSnapshot(t, db, false)
 	raw := mskRawSnapshot(t, db)
-	authdb.Require(t, "nâng PST khi chỉ các miền trước có dữ liệu", m.Up())
+	authdb.Require(t, "nâng PST khi chỉ các miền trước có dữ liệu", m.Migrate(migrations.PSTVersion))
 	head(t, m, migrations.PSTVersion)
 	sameJSON(t, before, mskPreservedSnapshot(t, db, false))
 	sameJSON(t, raw, mskRawSnapshot(t, db))
@@ -90,7 +90,7 @@ const pstTaskInsert = `INSERT INTO tasks(task_id,project_id,task_group_id,task_c
 
 func TestPSTConstraintsDatesUnicodeAndForeignKeys(t *testing.T) {
 	db, m := pstLegacy(t)
-	authdb.Require(t, "nâng PST", m.Up())
+	authdb.Require(t, "nâng PST", m.Migrate(migrations.PSTVersion))
 	assertPSTPresent(t, db, true)
 	exec(t, db.Conn, pstProjectInsert)
 	exec(t, db.Conn, pstGroupInsert)
@@ -207,7 +207,7 @@ func TestPSTPreflightRefusesDataDriftAndDependenciesBeforeDirty(t *testing.T) {
 			exec(t, db.Conn, tc.statement)
 			before := pstDataSnapshot(t, db)
 			schema := pstSchemaSnapshot(t, db)
-			if err := m.Up(); err == nil || !strings.HasPrefix(err.Error(), "PST:") {
+			if err := m.Migrate(migrations.PSTVersion); err == nil || !strings.HasPrefix(err.Error(), "PST:") {
 				t.Fatal("preflight phải từ chối bằng lỗi đã rút gọn trước dirty")
 			}
 			head(t, m, migrations.MSKVersion)
@@ -237,7 +237,7 @@ func TestPSTLegacyGraphRefusalPreservesEveryDataKind(t *testing.T) {
  INSERT INTO task_status_history(task_id,changed_by_employee_id,old_status,new_status,change_source,note)
  VALUES(1,202,NULL,'ASSIGNED','MANUAL','Lịch sử cũ')`)
 	before := pstDataSnapshot(t, db)
-	if m.Up() == nil {
+	if m.Migrate(migrations.PSTVersion) == nil {
 		t.Fatal("không được tự mapping dự án legacy")
 	}
 	head(t, m, migrations.MSKVersion)
@@ -261,7 +261,7 @@ func TestPSTDownRefusesDataAndUnreviewedDependency(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, m := pstLegacy(t)
-			authdb.Require(t, "nâng PST", m.Up())
+			authdb.Require(t, "nâng PST", m.Migrate(migrations.PSTVersion))
 			exec(t, db.Conn, tc.statement)
 			before := pstDataSnapshot(t, db)
 			schema := pstSchemaSnapshot(t, db)
@@ -292,7 +292,7 @@ func TestPSTDDLFailureAndPostPreflightGuard(t *testing.T) {
 				exec(t, db.Conn, `SELECT pg_advisory_lock(638064)`)
 				defer db.Conn.Exec(context.Background(), `SELECT pg_advisory_unlock(638064)`)
 				result := make(chan error, 1)
-				go func() { result <- broken.Up() }()
+				go func() { result <- broken.Migrate(migrations.PSTVersion) }()
 				// Connection thứ hai chỉ ghi khi PG xác nhận preflight đã qua và DDL đang chờ.
 				for {
 					var waiting bool
@@ -316,7 +316,7 @@ func TestPSTDDLFailureAndPostPreflightGuard(t *testing.T) {
 					t.Fatal("guard DDL không kết thúc")
 				}
 			} else {
-				upErr = broken.Up()
+				upErr = broken.Migrate(migrations.PSTVersion)
 			}
 			if upErr == nil {
 				t.Fatal("fault hoặc guard phải từ chối migration")
@@ -328,7 +328,7 @@ func TestPSTDDLFailureAndPostPreflightGuard(t *testing.T) {
 			assertPCADirty(t, db, migrations.PSTVersion)
 			retry := db.OpenMigrator(t, migrations.FS)
 			var dirty migrate.ErrDirty
-			if !errors.As(retry.Up(), &dirty) || dirty.Version != migrations.PSTVersion {
+			if !errors.As(retry.Migrate(migrations.PSTVersion), &dirty) || dirty.Version != migrations.PSTVersion {
 				t.Fatal("DB dirty phải chặn retry, không force version")
 			}
 		})
@@ -337,7 +337,7 @@ func TestPSTDDLFailureAndPostPreflightGuard(t *testing.T) {
 
 func TestPSTDownDDLFailureRollsBack(t *testing.T) {
 	db, m := pstLegacy(t)
-	authdb.Require(t, "nâng PST", m.Up())
+	authdb.Require(t, "nâng PST", m.Migrate(migrations.PSTVersion))
 	m.Close(t)
 	before := pstDataSnapshot(t, db)
 	schema := pstSchemaSnapshot(t, db)
@@ -354,7 +354,7 @@ func TestPSTDownDDLFailureRollsBack(t *testing.T) {
 
 func TestPSTDownPostPreflightGuard(t *testing.T) {
 	db, m := pstLegacy(t)
-	authdb.Require(t, "nâng PST", m.Up())
+	authdb.Require(t, "nâng PST", m.Migrate(migrations.PSTVersion))
 	m.Close(t)
 	schema := pstSchemaSnapshot(t, db)
 	blocked := db.OpenMigrator(t, pstFaultSource(t, "000008_project_setup.down.sql", "after preflight"))

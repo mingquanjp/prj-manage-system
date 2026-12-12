@@ -17,6 +17,12 @@ func seedCase(t *testing.T) *authdb.Case {
 	m := db.OpenMigrator(t, migrations.FS)
 	authdb.Require(t, "migrate schema seed đích", m.Up())
 	m.Close(t)
+	var version int
+	var dirty bool
+	authdb.Require(t, "head schema seed", db.Conn.QueryRow(t.Context(), `SELECT version,dirty FROM schema_migrations`).Scan(&version, &dirty))
+	if version != migrations.MASVersion || dirty {
+		t.Fatal("seed cần schema phân công hiện hành sạch")
+	}
 	return db
 }
 

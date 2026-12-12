@@ -1,12 +1,13 @@
 # PostgreSQL test — cách chạy, guard và bằng chứng
 
-Runner này dùng cho auth, OAP, PCA, MSK và PST. Bắt đầu ở phần vận hành bên dưới; chỉ mở evidence của miền đang làm. Không dùng DB test thay môi trường ứng dụng lâu dài hoặc DB thật.
+Runner này dùng cho auth, OAP, PCA, MSK, PST và MAS. Bắt đầu ở phần vận hành bên dưới; chỉ mở evidence của miền đang làm. Không dùng DB test thay môi trường ứng dụng lâu dài hoặc DB thật.
 
 ## Tra bằng chứng theo miền
 
 | Miền | Lịch sử kiểm và bàn giao |
 | --- | --- |
 | Giao diện mới — 10/12/2026 | [Evidence](evidence/ui-2026-12-10.md) |
+| MAS — tra cứu và phân công thủ công | [Evidence](evidence/mas.md) |
 | PST — thiết lập dự án và công việc | [Evidence](evidence/pst.md) |
 | MSK — kỹ năng thủ công | [Evidence](evidence/msk.md) |
 | PCA — đề nghị và quản trị hồ sơ | [Evidence](evidence/pca.md) |
@@ -82,11 +83,11 @@ Unit tests dùng Docker giả, không là bằng chứng PostgreSQL thật. Bằ
 
 ## Regression và head hiện hành
 
-Head của source tại mốc 10/12 là `000008`; các số head cũ trong evidence chỉ có hiệu lực ở snapshot đó. Xác minh lại phiên bản/owner/drift trước mỗi đợt migration, không force version hoặc dùng `DATABASE_URL`/`.env`/Neon thay runner.
+Head hiện hành của source là `000009` (DATN-73). Migration này giữ dữ liệu PST hợp lệ nhưng dừng khi có dữ liệu phân công legacy chưa được mapping; điều kiện nâng/down và bằng chứng ở [MAS](evidence/mas.md). Các số head cũ trong evidence chỉ có hiệu lực ở snapshot đó. Xác minh lại phiên bản/owner/drift trước mỗi đợt migration, không force version hoặc dùng `DATABASE_URL`/`.env`/Neon thay runner.
 
 ```sh
 python3 scripts/authdb/manage.py check
-python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
 python3 scripts/authdb/manage.py run -- go test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
 ```
 
