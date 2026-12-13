@@ -133,7 +133,8 @@ Down chỉ trên DB case hy sinh, nêu mất cấp bậc/address/audit và seque
 
 | Method/path | Ai được dùng | Input chính | Thành công |
 |---|---|---|---|
-| GET /api/departments, /api/positions, /api/job-levels | HR hoặc Admin có phiên thường | page, page_size, q | 200 danh sách id/name + pagination; đọc chỉ phục vụ quản trị/tạo mới |
+| GET /api/departments, /api/positions | HR/Admin hoặc người đang là PM/PTCM của ít nhất một dự án, có phiên thường | page, page_size, q | 200 danh sách id/name + pagination; PM/PTCM dùng để lọc tra cứu nghề nghiệp/chọn ứng viên, không được mutation hoặc mở quản trị danh mục |
+| GET /api/job-levels | HR hoặc Admin có phiên thường | page, page_size, q | 200 danh sách id/name + pagination; đọc phục vụ quản trị/tạo mới |
 | POST các collection danh mục trên | HR | name | 201 mục mới; Location tương ứng |
 | PATCH /api/{collection}/{id} | HR | name, expected_before_name | 200 cùng ID/tên hiện hành |
 | DELETE /api/{collection}/{id} | HR | expected_before_name, truyền JSON theo contract được duyệt | 204 không body; item còn tham chiếu 409 |

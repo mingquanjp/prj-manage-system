@@ -18,7 +18,7 @@ Giữ đích sau login, cổng đổi mật khẩu, nền trung tính/điểm nh
 
 ## 2. Tra cứu độc lập
 
-Tái sử dụng bố cục PersonnelDirectory với adapter async riêng. Danh sách gồm mã/tên, công tác có thể null, số task, tổng giờ ước lượng đang nhận và số dự án có việc. Bộ lọc q, department_id, position_id, skill_id, min_level, min_years; hai điều kiện min cần skill_id. Picker danh mục tải đủ trang hoặc tìm kiếm server, không coi100 mục đầu là toàn bộ danh mục.
+Tái sử dụng bố cục PersonnelDirectory với adapter async riêng. Danh sách gồm mã/tên, công tác có thể null, số task, tổng giờ ước lượng đang nhận và số dự án có việc. Bộ lọc q, department_id, position_id, skill_id, min_level, min_years; hai điều kiện min cần skill_id. Picker danh mục tải đủ trang hoặc tìm kiếm server, không coi100 mục đầu là toàn bộ danh mục. GET phòng ban và vị trí cho phép HR/Admin hoặc người đang giữ trách nhiệm PM/PTCM của ít nhất một dự án, theo chốt tiếp nối DATN-78; server kiểm lại trách nhiệm trong snapshot đọc. Quyền này chỉ phục vụ chọn bộ lọc, không mở menu quản trị, mutation danh mục hoặc GET cấp bậc. Contract hai GET ở [canonical OAP](../api/organization-accounts-profile.openapi.json).
 
 Chi tiết dùng GET directory detail, phân trang kỹ năng chính thức riêng. Hiển thị bốn mức và years: null là "Chưa cung cấp",0 là "0 năm". Dữ liệu lịch sử còn hợp lệ giữ nguyên giá trị, không ép giới hạn input mới hoặc hiển thị note riêng tư. Kết quả thực hiện/CV ghi "Chưa hỗ trợ", không ghi0 đóng góp hoặc dựng nút tệp.
 

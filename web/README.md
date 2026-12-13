@@ -8,9 +8,9 @@ Phạm vi gồm 21 file UI production; API, quyền, validation và luồng lưu
 
 Chạy `pnpm dev` tại `web/`, mở <http://127.0.0.1:5174/login>. Tài khoản và cách dọn xem [runbook local](../docs/api/demo-accounts.md). Kết quả kiểm frontend, browser/PG, review và các ca chưa kiểm được ghi tại [evidence giao diện mới](../scripts/authdb/README.md#review-giao-diện-mới--10122026).
 
-## Đợt tiếp nối17/12 — MAS (thiết kế)
+## Đợt tiếp nối17/12 — MAS
 
-URL/phạm vi tra cứu nghề nghiệp và phân công thủ công được Quân xác nhận11/12; [brief UI MAS](../docs/design/manual-assignment-ui.md) giữ nguồn thiết kế duy nhất, [proposal](../docs/proposals/backend-manual-assignment.md) giữ nghiệp vụ và WBS. Chưa có UI/API MAS chạy thật; không dùng prototype thay bằng chứng.
+URL/phạm vi tra cứu nghề nghiệp và phân công thủ công được Quân xác nhận11/12; [brief UI MAS](../docs/design/manual-assignment-ui.md) giữ nguồn thiết kế duy nhất, [proposal](../docs/proposals/backend-manual-assignment.md) giữ nghiệp vụ và WBS. Mười API MAS đã được nối tại DATN-77. DATN-78 bổ sung tra cứu nghề nghiệp server tại `/personnel`; phân công trong dự án thuộc DATN-79. Phạm vi và kết quả từng tầng được ghi tại [evidence MAS](../scripts/authdb/evidence/mas.md); prototype không thay bằng chứng server.
 
 ## Hiện trạng
 
@@ -155,6 +155,8 @@ Không tạo file kế hoạch mới khi một mục ngắn đủ dùng. Hướn
 
 
 ## Sổ công việc
+
+DATN-78 nối tra cứu nghề nghiệp theo [brief MAS](../docs/design/manual-assignment-ui.md#2-tra-cứu-độc-lập), dùng API và quyền hiện hành. Ngoài phạm vi: hồ sơ hành chính, CV/kết quả thực hiện, gợi ý nhân sự. Tiêu chí: lọc/phân trang/chi tiết, dọn dữ liệu mất quyền, bàn phím và màn 375 px; adapter tests và browser/PG được ghi riêng tại evidence MAS.
 
 Brief và kết quả các đợt đã bàn giao nằm tại [lịch sử frontend](HISTORY.md). Tra theo ticket hoặc ngày; hướng dẫn sử dụng hiện hành nằm ở các mục phía trên.
 

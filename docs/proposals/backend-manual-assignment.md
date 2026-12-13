@@ -214,7 +214,7 @@ Migration dự kiến 000009 kiểm preflight trước dirty và guard lại dư
 
 ### 6.2. API, quyền và nguồn contract
 
-[Canonical MAS](../api/manual-assignment.openapi.json) giữ 10 thao tác planned và DTO/lỗi chi tiết. Bảng dưới nối từng nhóm API với use case; không thay canonical.
+[Canonical MAS](../api/manual-assignment.openapi.json) giữ 10 thao tác và DTO/lỗi chi tiết; trạng thái triển khai đọc tại canonical và [evidence MAS](../../scripts/authdb/evidence/mas.md). Bảng dưới nối từng nhóm API với use case; không thay canonical.
 
 | Thao tác | Người được phép / đầu ra |
 | --- | --- |
@@ -232,6 +232,8 @@ Danh sách chọn task dùng GET tasks PST; đối soát Start dùng GET project
 Mọi response dùng no-store; API nghiệp vụ không cấp cookie mới. POST kiểm Origin/CSRF kể cả preview và tra kết quả. Body MAS tối đa 65536 byte thực đọc; auth/OAP/catalog vẫn 8192 byte. JSON kiểm UTF-8, NUL, khóa trùng và field ngoài allowlist; GET kiểm query theo canonical. Chỉ submit confirm dùng Idempotency-Key UUIDv4 chữ thường; key tra kết quả nằm trong body, không vào URL/log.
 
 Canonical PCA giữ response đang triển khai và đặt cặp TASK_ASSIGNED/TASK ở phần planned riêng. MAS-T04 mở backend đọc cùng thao tác ghi thông báo; MAS-T06 mới công bố response mở rộng khi service/DTO đã tương thích. Swagger chỉ xuất operation đã nối. Đợt này không thêm dependency.
+
+Chốt tiếp nối DATN-78: bộ lọc nghề nghiệp dùng GET `/api/departments` và `/api/positions`. Ngoài HR/Admin, phiên thường có trách nhiệm PM/PTCM hiện hành ở ít nhất một dự án được đọc ID/tên và phân trang của hai danh mục này. Server kiểm trách nhiệm cùng snapshot đọc; không cấp quyền sửa danh mục, đọc cấp bậc hoặc mở màn quản trị. [Canonical OAP](../api/organization-accounts-profile.openapi.json) giữ contract hai GET.
 
 ### 6.3. Đọc dữ liệu, lập nháp và preview
 

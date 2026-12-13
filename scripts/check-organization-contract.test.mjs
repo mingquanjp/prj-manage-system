@@ -53,9 +53,10 @@ test('mọi route cần phiên thường, mutation AND cookie/CSRF cùng Origin 
   }
 })
 
-test('quyền HR mutation, Admin create/list/preview và self không có bypass Admin', () => {
+test('quyền HR mutation, đọc phòng ban/vị trí theo trách nhiệm dự án và self không có bypass Admin', () => {
   for (const type of ['departments', 'positions', 'job-levels']) {
-    assert.deepEqual(operation(`/api/${type}`, 'get')['x-required-system-roles'], ['HR', 'ADMIN'])
+    if (type === 'job-levels') assert.deepEqual(operation(`/api/${type}`, 'get')['x-required-system-roles'], ['HR', 'ADMIN'])
+    else assert.equal(operation(`/api/${type}`, 'get')['x-required-system-roles'], undefined)
     assert.deepEqual(operation(`/api/${type}`, 'post')['x-required-system-roles'], ['HR'])
     for (const method of ['patch', 'delete']) assert.deepEqual(operation(`/api/${type}/{id}`, method)['x-required-system-roles'], ['HR'])
   }

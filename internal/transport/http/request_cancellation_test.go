@@ -47,6 +47,7 @@ func TestRequestCancellationErrorMapping(t *testing.T) {
 		{"notification", writeNotificationError, n.ErrPersistence, n.ErrUnavailable, n.ErrCommitUnknown, 500, "INTERNAL_ERROR"},
 		{"profile request", writeProfileChangeError, pc.ErrPersistence, pc.ErrUnavailable, pc.ErrCommitUnknown, 503, "SERVICE_UNAVAILABLE"},
 		{"self profile", writeProfileError, org.ErrPersistence, org.ErrUnavailable, nil, 0, ""},
+		{"organization catalog", writeCatalogError, org.ErrPersistence, org.ErrUnavailable, org.ErrCommitUnknown, 500, "INTERNAL_ERROR"},
 	} {
 		type errorCase struct {
 			name    string
@@ -75,7 +76,7 @@ func TestRequestCancellationErrorMapping(t *testing.T) {
 				errorCase{"commit chưa rõ ghép hủy", "canceled", fmt.Errorf("PRIVATE_MARKER: %w", errors.Join(mapper.unknown, context.Canceled)), mapper.unknownStatus, mapper.unknownCode, false},
 			)
 			timeoutCode := mapper.unknownCode
-			if mapper.name == "notification" {
+			if mapper.name == "notification" || mapper.name == "organization catalog" {
 				timeoutCode = "SERVICE_UNAVAILABLE"
 			}
 			cases = append(cases, errorCase{"commit chưa rõ ghép timeout", "canceled", errors.Join(mapper.unknown, context.DeadlineExceeded), 503, timeoutCode, false})
@@ -136,6 +137,7 @@ func TestCanceledRequestAbortsThroughRouter(t *testing.T) {
 	notifications := &notificationStub{err: context.Canceled}
 	requests := &pcaHTTPStub{err: context.Canceled}
 	profile := &profileStub{err: context.Canceled}
+	organizationCatalog := &catalogStub{err: context.Canceled}
 	for _, tc := range []struct {
 		path   string
 		router http.Handler
@@ -143,6 +145,7 @@ func TestCanceledRequestAbortsThroughRouter(t *testing.T) {
 	}{
 		{"/api/auth/me", skillCatalogHTTPRouter(t, authActor, &skillCatalogStub{}), nil},
 		{"/api/skills", skillCatalogHTTPRouter(t, skillDirector(), catalog), &catalog.calls},
+		{"/api/departments", catalogHTTPRouter(t, catalogHR(), organizationCatalog, "prod"), &organizationCatalog.calls},
 		{"/api/notifications", notificationRouter(t, notifications, "prod"), &notifications.calls},
 		{"/api/profile-change-requests?scope=self", pcaHTTPRouter(t, catalogHR(), requests), &requests.calls},
 		{"/api/employees/25", profileHTTPRouter(t, catalogHR(), profile, "prod"), &profile.calls},
