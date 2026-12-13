@@ -3,7 +3,9 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"testing"
 	"time"
 
@@ -59,5 +61,44 @@ func TestCatalogPersistenceClassification(t *testing.T) {
 		if !errors.Is(catalogError(tc.err, spec), tc.want) {
 			t.Fatal("SQLSTATE/constraint map sai")
 		}
+	}
+}
+
+func TestCatalogCancellationPreservesStorageFailure(t *testing.T) {
+	spec, _ := catalogSpecification(org.Departments)
+	for _, tc := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{"hủy thuần", context.Canceled, context.Canceled},
+		{"hủy được bọc", fmt.Errorf("driver: %w", context.Canceled), context.Canceled},
+		{"network chỉ bọc hủy", &net.OpError{Op: "read", Net: "tcp", Err: context.Canceled}, context.Canceled},
+		{"network bọc hủy lồng nhau", fmt.Errorf("driver: %w", &net.OpError{Op: "read", Net: "tcp", Err: fmt.Errorf("socket: %w", context.Canceled)}), context.Canceled},
+		{"network bọc timeout", &net.OpError{Op: "read", Net: "tcp", Err: context.DeadlineExceeded}, context.DeadlineExceeded},
+		{"network bọc lỗi SQL ghép hủy", &net.OpError{Op: "read", Net: "tcp", Err: errors.Join(context.Canceled, &pgconn.PgError{Code: "23514"})}, org.ErrPersistence},
+		{"network bọc EOF ghép hủy", fmt.Errorf("driver: %w", &net.OpError{Op: "read", Net: "tcp", Err: errors.Join(context.Canceled, io.ErrUnexpectedEOF)}), org.ErrUnavailable},
+		{"lỗi SQL ghép hủy", errors.Join(context.Canceled, &pgconn.PgError{Code: "23514"}), org.ErrPersistence},
+		{"mất kết nối SQL ghép hủy", errors.Join(context.Canceled, &pgconn.PgError{Code: "08006"}), org.ErrUnavailable},
+		{"server dừng ghép hủy", errors.Join(context.Canceled, &pgconn.PgError{Code: "57P01"}), org.ErrUnavailable},
+		{"giới hạn kết nối ghép hủy", errors.Join(context.Canceled, &pgconn.PgError{Code: "53300"}), org.ErrUnavailable},
+		{"EOF ghép hủy", errors.Join(context.Canceled, io.ErrUnexpectedEOF), org.ErrUnavailable},
+		{"network ghép hủy", errors.Join(context.Canceled, &net.OpError{Op: "read", Net: "tcp", Err: io.ErrUnexpectedEOF}), org.ErrUnavailable},
+		{"lỗi lưu khác ghép hủy", errors.Join(context.Canceled, errors.New("storage failure")), org.ErrPersistence},
+		{"timeout ghép hủy", errors.Join(context.Canceled, context.DeadlineExceeded), context.DeadlineExceeded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := catalogError(tc.err, spec)
+			if !errors.Is(got, tc.want) {
+				t.Fatalf("phân loại = %v, muốn %v", got, tc.want)
+			}
+			if tc.want != context.Canceled && errors.Is(got, context.Canceled) {
+				t.Fatal("lỗi DB hoặc timeout không được thành request hủy")
+			}
+			committed := catalogCommitError(tc.err, spec)
+			if !errors.Is(committed, org.ErrCommitUnknown) || !errors.Is(committed, tc.want) {
+				t.Fatal("mất xác nhận commit phải giữ kiểu kết quả chưa rõ")
+			}
+		})
 	}
 }

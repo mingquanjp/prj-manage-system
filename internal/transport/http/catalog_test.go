@@ -148,48 +148,65 @@ func TestCatalogHTTPBodyAndProtection(t *testing.T) {
 	}
 }
 func TestCatalogHTTPPermissionAndErrors(t *testing.T) {
-	for _, roles := range [][]string{{"HR"}, {"ADMIN"}, {"HR", "ADMIN", "DIRECTOR"}, {"DIRECTOR"}, {}} {
-		for _, method := range []string{"GET", "POST", "PATCH", "DELETE"} {
-			session := catalogHR()
-			session.principal.SystemRoles = roles
-			stub := &catalogStub{}
-			h := catalogHTTPRouter(t, session, stub, "prod")
-			path := "/api/positions"
-			body := `{"name":"A"}`
-			if method == "PATCH" {
-				path += "/7"
-				body = `{"name":"A","expected_before_name":"B"}`
-			}
-			if method == "DELETE" {
-				path += "/7"
-				body = `{"expected_before_name":"B"}`
-			}
-			want := 403
-			allowed := false
-			for _, role := range roles {
-				if role == "HR" || method == "GET" && role == "ADMIN" {
-					allowed = true
-				}
-			}
-			if allowed {
-				want = 200
-				if method == "POST" {
-					want = 201
+	for _, collection := range []string{"departments", "positions", "job-levels"} {
+		for _, roles := range [][]string{{"HR"}, {"ADMIN"}, {"HR", "ADMIN", "DIRECTOR"}, {"DIRECTOR"}, {}} {
+			for _, method := range []string{"GET", "POST", "PATCH", "DELETE"} {
+				session := catalogHR()
+				session.principal.SystemRoles = roles
+				stub := &catalogStub{}
+				h := catalogHTTPRouter(t, session, stub, "prod")
+				path := "/api/" + collection
+				body := `{"name":"A"}`
+				if method == "PATCH" {
+					path += "/7"
+					body = `{"name":"A","expected_before_name":"B"}`
 				}
 				if method == "DELETE" {
-					want = 204
+					path += "/7"
+					body = `{"expected_before_name":"B"}`
+				}
+				// Fake chỉ kiểm chuyển quyền đọc theo dự án xuống service, không chứng minh actor được phép.
+				allowed := method == "GET" && collection != "job-levels"
+				for _, role := range roles {
+					if role == "HR" || method == "GET" && role == "ADMIN" {
+						allowed = true
+					}
+				}
+				want := 403
+				if allowed {
+					want = 200
+					if method == "POST" {
+						want = 201
+					}
+					if method == "DELETE" {
+						want = 204
+					}
+				}
+				w := httptest.NewRecorder()
+				h.ServeHTTP(w, passwordChangeRequest(method, path, body))
+				code := ""
+				if want == 403 {
+					code = "FORBIDDEN"
+				}
+				assertCatalogHTTP(t, w, want, code)
+				if !allowed && stub.calls != 0 {
+					t.Fatal("quyền client vượt handler")
+				}
+				if allowed && method == "GET" && (stub.calls != 1 || stub.query.ActorID != 42) {
+					t.Fatal("GET phải chuyển actor từ phiên cho service kiểm quyền hiện hành")
 				}
 			}
-			w := httptest.NewRecorder()
-			h.ServeHTTP(w, passwordChangeRequest(method, path, body))
-			code := ""
-			if want == 403 {
-				code = "FORBIDDEN"
-			}
-			assertCatalogHTTP(t, w, want, code)
-			if !allowed && stub.calls != 0 {
-				t.Fatal("quyền client vượt handler")
-			}
+		}
+	}
+	for _, collection := range []string{"departments", "positions"} {
+		session := catalogHR()
+		session.principal.SystemRoles = nil
+		stub := &catalogStub{err: org.ErrForbidden}
+		w := httptest.NewRecorder()
+		catalogHTTPRouter(t, session, stub, "prod").ServeHTTP(w, passwordChangeRequest("GET", "/api/"+collection, ""))
+		assertCatalogHTTP(t, w, 403, "FORBIDDEN")
+		if stub.calls != 1 {
+			t.Fatal("quyền đọc theo dự án phải lấy từ service")
 		}
 	}
 	for _, tc := range []struct {

@@ -34,9 +34,12 @@ import { ServerPersonalSkills } from "../skills/ServerPersonalSkills"
 import { ServerSkillReviews } from "../skills/ServerSkillReviews"
 import { ServerSkillCatalogs } from "../skill-catalog/ServerSkillCatalogs"
 import { skillCatalogKindAt } from "../skill-catalog/skill-catalog-location"
-import { useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { ServerProjects } from "../projects/ServerProjects"
 import { ServerProjectWorkspace } from "../projects/ServerProjectWorkspace"
+import { createPersonnelAccess } from "./personnel-access"
+import { createPersonnelApi } from "../personnel/personnel-api"
+import { ServerPersonnelDirectory } from "../personnel/ServerPersonnelDirectory"
 import { ServerNotificationMenu } from "../notifications/ServerNotificationMenu"
 
 export function ServerWorkspace({
@@ -55,6 +58,25 @@ export function ServerWorkspace({
   const [projectDirty, setProjectDirty] = useState(false)
   const [notificationVersion, setNotificationVersion] = useState(0)
   const refreshNotifications = () => setNotificationVersion((version) => version + 1)
+  const personnelAccess = useMemo(() => {
+    const api = createPersonnelApi()
+    return createPersonnelAccess(session, (signal) =>
+      api.list({ q: "", page: 1, pageSize: 1 }, signal),
+    )
+  }, [session])
+  const access = useSyncExternalStore(personnelAccess.subscribe, personnelAccess.getSnapshot)
+  useEffect(() => {
+    const disconnect = personnelAccess.connect()
+    void personnelAccess.load()
+    return disconnect
+  }, [personnelAccess])
+  const directoryPage = location.pathname === "/personnel"
+  let directoryClass = "filter-chip"
+  let directoryCurrent: "page" | undefined
+  if (directoryPage) {
+    directoryClass += " filter-active"
+    directoryCurrent = "page"
+  }
   const home = serverHome(principal)
   const kind = catalogKindAt(location.pathname)
   const skillKind = skillCatalogKindAt(location.pathname)
@@ -135,6 +157,31 @@ export function ServerWorkspace({
           onDirtyChange={setProjectDirty}
         />
       )
+  } else if (directoryPage) {
+    if (access.phase === "allowed") {
+      content = <ServerPersonnelDirectory session={session} onAccessDenied={personnelAccess.deny} />
+    } else {
+      let description = "Đang kiểm tra quyền tra cứu nhân sự…"
+      if (access.phase === "denied")
+        description = "Chỉ người đang quản lý dự án hoặc phụ trách chuyên môn được tra cứu nhân sự."
+      else if (access.phase === "error") description = access.message
+      content = (
+        <section className="space-y-4 rounded-xl border border-border bg-white p-6">
+          <h1 className="text-2xl font-semibold">Tra cứu nhân sự</h1>
+          <p role="status">{description}</p>
+          {access.phase !== "loading" && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                void personnelAccess.load()
+              }}
+            >
+              Kiểm tra lại quyền tra cứu
+            </Button>
+          )}
+        </section>
+      )
+    }
   } else if (personalSkillsPage) {
     content = (
       <ServerPersonalSkills
@@ -333,6 +380,25 @@ export function ServerWorkspace({
               <ReaderIcon aria-hidden="true" />
               Kỹ năng của tôi
             </Link>
+            {access.phase === "allowed" && (
+              <Link to="/personnel" className={directoryClass} aria-current={directoryCurrent}>
+                <IdCardIcon aria-hidden="true" /> Tra cứu nhân sự
+              </Link>
+            )}
+            {access.phase === "error" && (
+              <div className="space-y-2 px-3 text-xs text-muted-foreground">
+                <p role="status">{access.message}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    void personnelAccess.load()
+                  }}
+                >
+                  Kiểm tra lại quyền tra cứu
+                </Button>
+              </div>
+            )}
             {(canReviewServerProfiles(principal) ||
               canManageCatalogs(principal) ||
               canReviewServerSkills(principal) ||

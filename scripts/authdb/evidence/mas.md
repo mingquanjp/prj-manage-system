@@ -282,3 +282,44 @@ python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p
 Tự review, review chéo implementer và một sub-agent độc lập đã đối chiếu quyền, DTO, parsing, lỗi, transaction boundary, convention và test. Đã bỏ tham số variadic không cần thiết ở đăng ký route, nhóm lại import và đặt tên helper theo mục đích. Review evidence đối chiếu riêng với log thực chạy; finding P3 về assertion history rollback đã bổ sung truy vấn và kiểm lại focused. Kết quả cuối đã có PG/cleanup như trên.
 
 Không kiểm browser hoặc nối UI ở task này. Không kiểm HTTPS/Neon/deploy/pentest, mọi dạng lỗi mạng hoặc outage vật lý. Các trạng thái execution đọc được trong canonical không đồng nghĩa đã có API thực hiện. Không commit/push/merge hoặc thay đổi Jira.
+
+## DATN-78 / MAS-T07 — Tra cứu nghề nghiệp cho PM/PTCM
+
+Nguồn: main `067aa19625e14e9c768cda20b04f824f6788fd77` cộng diff chưa commit của `feature/DATN-78-professional-personnel-ui`. Lượt kiểm phiên 12/12/2026, browser hiển thị giờ địa phương sau 00:00 ngày13/12. Dữ liệu tổng hợp trên PostgreSQL18 do runner sở hữu; không dùng localdev/Neon. Chrome được kiểm qua API DOM và viewport; adapter tests không thay browser.
+
+### Phạm vi và bằng chứng
+
+- `/personnel` chỉ mở sau GET kiểm quyền server thành công, kể cả kết quả rỗng. Không suy trách nhiệm dự án từ role hoặc trang đầu danh sách project. URL trực tiếp ngoài quyền dừng tại thông báo, không lặp GET403/kiểm phiên.
+- GET phòng ban/vị trí nhận thêm PM/PTCM hiện hành theo chốt của Quân; giữ ID/tên/phân trang, không mở mutation, cấp bậc hoặc menu quản trị. Kiểm quyền và dữ liệu cùng snapshot đọc.
+- List/detail nghề nghiệp riêng, bộ lọc và trang kỹ năng độc lập; không có note kỹ năng, liên hệ hành chính hoặc dữ liệu CV giả. FR-042 vẫn Partial.
+
+| Ca | Kết quả và tầng kiểm |
+| --- | --- |
+| D78-B01 — tra cứu/chi tiết | Browser + API/PG: PTCM tìm nhân viên, chọn phòng125 ở picker nhiều trang và nhận kết quả rỗng; danh sách có trang2. Chi tiết nhân viên có25 kỹ năng, trang2 có5 mục. Mở/đóng giữ query; Escape trả focus về trigger hoặc heading khi trigger đã rời DOM. |
+| D78-B02 — giá trị hiển thị | Browser: phòng/cấp bậc NULL hiển thị Chưa cung cấp; số năm NULL, `0.0`, `88.8` được phân biệt, không cắt dữ liệu lịch sử. Vị trí bắt buộc vẫn lấy giá trị thật; không nới constraint để dựng fixture. Sau phân công, tải đổi từ0 thành1 việc/2.50giờ, rồi4 việc/10.00giờ và1 dự án. |
+| D78-B03 — quyền | Browser: PM thuần đọc được picker126 lựa chọn và directory; Admin-only/HR-only mở URL trực tiếp bị chặn, menu tra cứu không hiện. Thu hồi PTCM + me503 dọn chi tiết/danh sách, không khôi phục người cũ. HTTP+PG kiểm thêm outsider, limited, dự án đóng và chuyển trách nhiệm. |
+| D78-B04 — màn nhỏ | Chrome viewport thực `innerWidth=375`, document width375 và dialog width375; không tràn ngang trang. Detail đọc được, Escape/Đóng có đích focus. Không suy mọi thiết bị từ một viewport. |
+| Adapter/resource | 10 tests personnel và4 tests capability: query/DTO/Unicode/năm, picker đủ trang, detail404, abort/phản hồi muộn và dọn trước me503. HTTP giả chỉ chứng minh logic frontend. |
+
+### Kiểm thực chạy
+
+- `pnpm check`: PASS354 FE tests,15 harness tests; lint/format/typecheck/build đạt, không skip. Vite vẫn cảnh báo chunk trên500KiB; không đổi ngưỡng để làm xanh.
+- `go vet ./...`, `go test ./... -count=1`, `go build ./...`: PASS.
+- `TestCatalogApplicationProjectResponsibilityRead` qua runner: PASS3.639s. Test dùng API dự án tạo trách nhiệm thật; GET/deny không sinh audit. Không dùng global role giả cho PM/PTCM.
+- Regression PG tuần tự sáu package: migrations81.902s, repository151.099s, HTTP17.606s, server53.827s, localdev1.185s, seed1.909s. Source tại lượt này gồm quyền catalog; bản sửa log hủy tiếp nối được kiểm riêng bên dưới.
+- Cổng static MAS:78 tests PASS,10 operations implemented/10 WBS/13 phụ thuộc,10 sơ đồ parse được; harness676 nguồn tại lượt kiểm đầu. Không coi đây là bằng chứng runtime.
+- Browser dùng checkout kiểm ghép DATN-78/79 từ cùng main. Lượt harness đầu PASS971.42s:4 assignment/4 thông báo,1 lần mất phản hồi sau commit, không có dòng fault đã bị từ chối. Runner check giữ PG18/owner/root0bảng; root-empty PASS0.529s, không còn case bỏ lại.
+
+### Review và phần tiếp nối
+
+Review độc lập kiểm quyền/canonical, adapter/resource, convention và phân tầng bằng chứng. Hai vấn đề UI được sửa trước kiểm: mở detail không tải lại list và refresh nền giữ trang kỹ năng. Guard URL trực tiếp chỉ mount directory sau probe có quyền để tránh vòng403→me200→mount lại.
+
+Cách chạy lại dùng [runbook](../../../docs/api/auth-runbook.md), mục13 bổ sung tại DATN-79, khi có cả DATN-79; source78 riêng vẫn chạy `pnpm dev` với dự án tự tạo. Giới hạn: CV/kết quả thực hiện chưa nối; không phải hồ sơ HR hoặc toàn FR-042.
+
+### Kiểm tiếp nối — phân loại request catalog bị hủy
+
+GET bị hủy khi rời màn từng ghi INTERNAL_ERROR. Transport dùng helper hủy hiện có; repository chỉ coi chuỗi bọc thuần `context.Canceled` là hủy, kể cả lớp bọc network. SQLSTATE, EOF/network thật, lỗi ghép và deadline giữ phân loại riêng; mất xác nhận commit vẫn có kiểu unknown, không bị hạ thành log DEBUG.
+
+Sau bản sửa cuối: `go vet ./...`, `go test ./... -count=1`, `go build ./...` PASS. Regression unit kiểm wrapper thường/network, lỗi DB ghép hủy, timeout và commit unknown. Qua runner, chạy tuần tự `go test -tags=integration -p 1 ./internal/repository/postgres ./internal/transport/http ./cmd/server -run 'Catalog|CanceledRequest' -count=1 -timeout=5m`: PASS16.961s/0.518s/15.649s. Đây là delta sau regression sáu package phía trên; không nhận là lượt chạy lại toàn suite đó.
+
+Review độc lập cuối ngày13/12 không phát hiện thêm finding. Kiểm tập trung14 FE tests PASS; Go unit nhóm Catalog/CanceledRequest/RequestCancellation PASS ở repository0.235s và HTTP0.650s. Đây là kiểm nguồn/unit, không thay lượt PG phía trên. Bản ghép cuối với DATN-79 chạy `pnpm check` PASS376 FE tests và15 harness tests, không skip; sau browser bổ sung, root-empty PASS0.521s xác nhận root0 bảng và không còn DB case.

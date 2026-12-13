@@ -35,15 +35,11 @@
           "Organization"
         ],
         "summary": "Danh sách phòng ban",
-        "description": "HR/Admin đọc danh mục để quản trị hoặc chọn dữ liệu tạo hồ sơ. Sắp id tăng dần; không tự có quyền mutation.",
+        "description": "HR/Admin đọc danh mục để quản trị hoặc chọn dữ liệu tạo hồ sơ. PM/PTCM đang có trách nhiệm trong ít nhất một dự án cũng được đọc ID/tên để lọc tra cứu nghề nghiệp và chọn ứng viên; kiểm trách nhiệm hiện hành phía server, không phụ thuộc trạng thái dự án. Sắp id tăng dần; quyền đọc không cấp quyền mutation hoặc mở màn quản trị danh mục.",
         "security": [
           {
             "cookieAuth": []
           }
-        ],
-        "x-required-system-roles": [
-          "HR",
-          "ADMIN"
         ],
         "x-requires-business-session": true,
         "x-reject-unknown-query": true,
@@ -363,15 +359,11 @@
           "Organization"
         ],
         "summary": "Danh sách vị trí",
-        "description": "HR/Admin đọc danh mục để quản trị hoặc chọn dữ liệu tạo hồ sơ. Sắp id tăng dần; không tự có quyền mutation.",
+        "description": "HR/Admin đọc danh mục để quản trị hoặc chọn dữ liệu tạo hồ sơ. PM/PTCM đang có trách nhiệm trong ít nhất một dự án cũng được đọc ID/tên để lọc tra cứu nghề nghiệp và chọn ứng viên; kiểm trách nhiệm hiện hành phía server, không phụ thuộc trạng thái dự án. Sắp id tăng dần; quyền đọc không cấp quyền mutation hoặc mở màn quản trị danh mục.",
         "security": [
           {
             "cookieAuth": []
           }
-        ],
-        "x-required-system-roles": [
-          "HR",
-          "ADMIN"
         ],
         "x-requires-business-session": true,
         "x-reject-unknown-query": true,

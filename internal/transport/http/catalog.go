@@ -68,7 +68,8 @@ func catalogHandler(s catalogUseCase, p authProtection, kind org.CatalogKind, me
 			writeCatalogError(w, r, org.ErrUnauthenticated)
 			return
 		}
-		allowed := false
+		// Trách nhiệm PM/PTCM được kiểm tại repository trong cùng snapshot đọc danh mục.
+		allowed := method == http.MethodGet && (kind == org.Departments || kind == org.Positions)
 		for _, role := range session.principal.SystemRoles {
 			if role == "HR" || (method == http.MethodGet && role == "ADMIN") {
 				allowed = true
@@ -129,6 +130,7 @@ func catalogHandler(s catalogUseCase, p authProtection, kind org.CatalogKind, me
 			return
 		}
 		if err != nil {
+			abortCanceledRequest(r, err)
 			writeCatalogError(w, r, org.ErrValidation)
 			return
 		}
@@ -222,6 +224,9 @@ func decodeCatalogBody(body []byte, method string) (map[string]string, bool) {
 	return nil, false
 }
 func writeCatalogError(w http.ResponseWriter, r *http.Request, err error) {
+	if !errors.Is(err, org.ErrCommitUnknown) {
+		abortCanceledRequest(r, err)
+	}
 	status, code, message := 500, "INTERNAL_ERROR", "Không thể xử lý yêu cầu danh mục."
 	switch {
 	case errors.Is(err, org.ErrCommitUnknown):
