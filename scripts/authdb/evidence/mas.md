@@ -282,3 +282,42 @@ python3 scripts/authdb/manage.py run -- go -C <source> test -tags=integration -p
 Tự review, review chéo implementer và một sub-agent độc lập đã đối chiếu quyền, DTO, parsing, lỗi, transaction boundary, convention và test. Đã bỏ tham số variadic không cần thiết ở đăng ký route, nhóm lại import và đặt tên helper theo mục đích. Review evidence đối chiếu riêng với log thực chạy; finding P3 về assertion history rollback đã bổ sung truy vấn và kiểm lại focused. Kết quả cuối đã có PG/cleanup như trên.
 
 Không kiểm browser hoặc nối UI ở task này. Không kiểm HTTPS/Neon/deploy/pentest, mọi dạng lỗi mạng hoặc outage vật lý. Các trạng thái execution đọc được trong canonical không đồng nghĩa đã có API thực hiện. Không commit/push/merge hoặc thay đổi Jira.
+
+## DATN-79 / MAS-T08 — UI phân công thủ công trong dự án
+
+Nguồn: main `067aa19625e14e9c768cda20b04f824f6788fd77` cộng diff chưa commit của `feature/DATN-79-manual-assignment-ui`; browser ghép thêm DATN-78 để dùng quyền GET phòng ban/vị trí vừa chốt. Phiên kiểm 12/12/2026 kéo qua giờ địa phương13/12. Không lấy source một nhánh độc lập chưa có prerequisite làm bằng chứng hai nhánh đã tích hợp.
+
+### Ca đã kiểm
+
+| Ca | Kết quả và tầng kiểm |
+| --- | --- |
+| D79-B01 — chọn batch | Browser + API/PG: ban đầu0, chọn tất cả20 việc đủ điều kiện trang1, sang trang2 vẫn20. Chọn việc thứ21 bị chặn và không cắt nháp. Công việc đã giao sau reload bị khóa chọn dù vẫn nằm trong danh sách. |
+| D79-B02 — đối chiếu | Browser: giữ nhân viên đã chọn khi chuyển sang trang2 ứng viên. Adapter/resource tests xác nhận lookup đúng `employee_id`, page1 và không thay fingerprint nền. Thiếu mandatory cho xem preview nhưng không xác nhận khi chưa có lý do; sửa lý do làm preview cũ mất hiệu lực. |
+| D79-B03 — ghi và tải | Browser với writer Confirm thật: task MAS-01 trả assignment#1; reload hiển thị Đã phân công/đã có người nhận. Directory đối chiếu1 việc/2.50giờ/1 dự án. Preview hiển thị tải hiện hành và sau toàn bộ nháp; tính không ghi của preview được kiểm HTTP/PG tại DATN-77, không suy từ chữ trên màn hình. |
+| D79-B04 — mất phản hồi | Harness đóng socket sau commit thật ở MAS-02: UI khóa nháp; tra kết quả tìm đúng assignment#2. Ngắt trước handler ở MAS-03: lookup404 vẫn unknown, không sửa nháp; chỉ thao tác gửi lại thủ công mới lưu assignment#3. Tests riêng so đúng payload/key của lần gửi lại. Không suy fault socket này bao phủ mọi lỗi mạng. |
+| D79-B05 — hai tab | Hai tab cùng đọc/chọn/preview MAS-04. Một tab lưu assignment#4; tab kia nhận công việc đã phân công cùng thông tin dòng cần kiểm tra. Không có lượt giao thứ hai; snapshot không bị tự thay bằng dữ liệu mới. |
+| D79-B06 — lỗi PG | Chọn người thiếu mandatory, giải thích `MAS_UI_DB`, preview rồi confirm. Trigger PG gây lỗi ghi có kiểm soát; UI không success, giữ unknown và lookup chưa thấy. Cleanup xác nhận không có assignment của marker lỗi; tổng4 assignment khớp4 notification. |
+| D79-B07 — thu hồi quyền | Browser phát hiện PST GET tasks trả404 che quyền còn giữ PII/nháp. Đã sửa và kiểm lại: protected GET404 dọn cả nháp/key/candidate và thông tin dự án cha trước kiểm phiên; me503 chỉ còn màn Chưa thể xác nhận phiên. Resource tests kiểm phản hồi GET muộn không khôi phục dữ liệu. Lookup404 RESULT_NOT_FOUND giữ quy tắc riêng. |
+| D79-B08 — màn nhỏ/focus | Viewport thực375, document width375, dialog xác nhận width343. Bảng cuộn trong vùng; summary hiển thị được người/task/tải và nút thao tác. Sau confirm thành công, focus về heading khi trigger đã unmount. Không suy mọi thiết bị từ375px. |
+| Quyền PM | Browser: PM hiện hành tra cứu được ở DATN-78 nhưng URL phân công không có thao tác khi không kiêm PTCM. Quyền client không thay kiểm server. |
+| D79-B09 — giữ/bỏ nháp | Agent-desktop trên Chrome + backend/PG thật: Back có nháp mở xác nhận; hủy giữ lựa chọn, chấp nhận về workspace và mở lại không còn nháp. Đổi bộ lọc: hủy giữ lựa chọn/bộ lọc đã áp dụng; chấp nhận chỉ còn MAS-27 và bỏ nháp cũ. Hộp Bỏ nháp: hủy giữ checkbox và focus trigger; chấp nhận xóa nháp, focus heading. Escape đóng hộp và giữ nháp/focus trigger. |
+| D79-B10 — limited và logout | Agent-desktop: đã có MAS-27 trong nháp, bật limited kèm me503 rồi GET tải lại; chỉ còn màn Chưa thể xác nhận phiên, không còn task/nháp. Khôi phục rồi reload không phục hồi lựa chọn. Logout và Back vẫn ở login, không hiện dữ liệu phiên cũ. |
+
+### Lệnh và kết quả
+
+- `pnpm check`: PASS362 FE tests,15 harness tests, lint/format/typecheck/build, không skip. Có21 tests tập trung của assignment:20/21, exact lookup, preview, Unicode/byte, lỗi/thời hạn/unknown và dọn phiên/quyền. Vite cảnh báo chunk trên500KiB; không tăng ngưỡng hoặc bỏ check.
+- Payload adapter kiểm đúng65536/65537 byte UTF-8 và lý do2000 code point; giới hạn người dùng nhập không đếm nhầm UTF-16. Browser không được nhận là đã nhập hết mọi tổ hợp biên này.
+- Cổng static cuối:78/78 tests PASS, không skip; feature-plan đối chiếu10 operation implemented,10 WBS,13 cạnh và10 sơ đồ parse được. Harness674 nguồn và `git diff --check` PASS. Kiểm này không thay bằng chứng browser/HTTP/PG.
+- `go vet ./...`, `go test ./... -count=1`, `go build ./...` PASS cho source79; harness có build tag được vet riêng trước lượt browser. Không đổi nghiệp vụ service/transaction hoặc migration.
+- Backend regression PG dùng source78 có quyền catalog mới: sáu package PASS trên nhánh `feature/DATN-78-professional-personnel-ui`:81.902/151.099/17.606/53.827/1.185/1.909s, theo thứ tự migrations/repository/HTTP/server/localdev/seed. API MAS và transaction Confirm giữ nguyên source đã kiểm ở DATN-77; đọc [phần đó](#datn-77--mas-t06--mười-api-mas) để tra mapping MAS-DB04–12, concurrency và lỗi commit.
+- Harness browser `TestManualAssignmentUIDemoServer`, build tags `integration,assignmentuidemo`, dùng DB case thực qua runner. Lượt đầu PASS971.42s, đối soát4 assignment/4 notification,1 lost response sau commit. Root-empty sau dọn PASS0.529s.
+- Bản ghép cuối sau sửa Back/dialog: `pnpm check` PASS376 FE tests và15 harness tests, lint/format/typecheck/build, không skip. Hai nhánh giữ cổng FE riêng nêu trên; số376 là kết quả bản ghép, không gán cho một nhánh.
+- Lượt agent-desktop bổ sung ngày13/12 dùng CLI1.4.0, Accessibility/Screen Recording đã cấp, Chrome test riêng được phép foreground. Harness source cuối PASS737.84s (package738.394s); không gửi Confirm trong lượt này, đối soát0 assignment/0 notification/0 assigned task. Root-empty PASS0.521s, kiểm cả root0 bảng và không còn `auth_case_*`; runner check xác nhận lại PG18/owner/cluster. Backend và Vite test đã dừng.
+
+### Findings và giới hạn
+
+Tự review và review độc lập đã sửa: giới hạn query HTML đếm UTF-16 thay code point, fallback focus sau confirm, và P2 protected GET404 không dọn nháp. Regression phân biệt lookup404 chưa rõ kết quả với404 che quyền workspace. Không thêm dependency/framework, role toàn cục hoặc nhánh nghiệp vụ gợi ý.
+
+Back dùng blocker của React Router trong server mode; demo giữ router hiện hành. Các hộp giữ/bỏ nháp dùng Dialog sẵn có, không thêm dependency. Lượt agent-desktop bổ sung khép các ca Back/filter/discard/limited/logout nêu trong bảng; review độc lập cuối không phát hiện thêm finding,25 tests tập trung PASS (21 assignment và4 location). Không nhận việc công cụ gửi click thành công là kết quả lưu. Màn375px và summary xác nhận đã được kiểm ở D79-B08; không gán kích thước375px cho các hộp bổ sung chỉ được kiểm trên cửa sổ desktop. Lỗi DB/timeout/commit chưa rõ giữ bằng chứng HTTP/PG và test phân loại; không suy từ việc terminal không có log lỗi.
+
+Cách chạy/dữ liệu/fault/dọn nằm tại [runbook mục13](../../../docs/api/auth-runbook.md#13-datn-7879--tra-cứu-nghề-nghiệp-và-phân-công-thủ-công). Nháp và key chỉ ở bộ nhớ; reload không phục hồi ý định gửi cũ. PM Start, việc cá nhân và mở thông báo task thuộc DATN-80; engine/rank, thay/thu hồi phân công, CV và execution không nằm trong DATN-79. Không nhận toàn FR-045/046 hoặc D04 từ luồng giao đầu.

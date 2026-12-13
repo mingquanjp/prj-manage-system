@@ -559,3 +559,78 @@ Kết quả từng tầng, lệnh thực chạy và cleanup tại [ma trận PST
 | FR-059/060 | Regression hồ sơ/kỹ năng qua tests hiện có | Không có sự kiện thông báo dự án mới, chưa nhận toàn notifications |
 
 FR-030/033–036/040–041, tra cứu ứng viên/phân công/execution và engine chưa được nghiệm thu từ đợt này. Không tạo dữ liệu ASSIGNED giả để nhận PM Start. Lịch sử actor đã đối soát qua PG; chưa mở UI đọc audit/history riêng.
+
+## 13. DATN-78/79 — Tra cứu nghề nghiệp và phân công thủ công
+
+Dùng source có cả DATN-78 và DATN-79. UI server mở `/personnel` cho người có trách nhiệm PM/PTCM và `/projects/{id}/assignments` cho PTCM hiện hành. Quyền được kiểm từ API, không chọn vai trò mô phỏng. [Brief MAS](../design/manual-assignment-ui.md) giữ quy tắc; [evidence MAS](../../scripts/authdb/evidence/mas.md) giữ kết quả và giới hạn đã kiểm.
+
+### Chạy với dữ liệu tự tạo
+
+Tại `web/`, chạy `pnpm dev` và dùng [bảy tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). Tiếp tục flow dự án ở mục12: Giám đốc tạo dự án chọn PM → PM chỉ định PTCM → PTCM tạo nhóm và task có kỹ năng. PM/PTCM có menu tra cứu sau khi API xác nhận trách nhiệm. Trong workspace, PTCM mở **Phân công công việc** để chọn task/người, xem tải và xác nhận. Không có dự án hoặc lượt giao dựng sẵn trong `pnpm dev`.
+
+### Chạy lại bộ ca có fixture và fault
+
+Bộ này dùng DB case PG18 riêng qua runner đã sở hữu; không dùng DB localdev, `.env` hoặc Neon. Dừng lượt localdev đang dùng cổng5174 trước khi chạy. Không chạy suite DB khác cùng harness.
+
+Terminal backend, tại checkout giữ state runner:
+
+```sh
+# Đặt tới checkout chứa cả hai ticket; không đặt tới checkout runner cũ.
+MAS_UI_SOURCE=/duong-dan/toi/checkout-hien-hanh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$MAS_UI_SOURCE" test -tags=integration,assignmentuidemo -p 1 ./cmd/server -run '^TestManualAssignmentUIDemoServer$' -count=1 -v -timeout=55m
+```
+
+Terminal frontend, tại `web/` của cùng checkout:
+
+```sh
+VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Chờ `Assignment UI ready: 18080`, rồi mở <http://127.0.0.1:5174/login>. Giữ đúng host `127.0.0.1`; không trộn cookie/Origin với `localhost` hoặc backend8080. Harness in project ID và PID hiện chạy, không dùng lại PID của lần trước.
+
+| Tài khoản fixture | Công dụng |
+| --- | --- |
+| `ptcm@example.invalid` | PTCM dự án MAS-UI, thao tác phân công và tra cứu |
+| `pm@example.invalid` | Tra cứu nghề nghiệp, đọc dự án; không phân công khi chưa kiêm PTCM |
+| `employee@example.invalid` | Có kỹ năng chính thức; nhận công việc trong ca kiểm |
+| `director@example.invalid`, `hr@example.invalid`, `admin@example.invalid` | Kiểm không có quyền tra cứu/phân công chỉ nhờ role hệ thống |
+| `limited@example.invalid` | Chỉ được đổi mật khẩu/đăng xuất theo cổng phiên hạn chế |
+
+Mật khẩu fixture ban đầu là `12345678`, chỉ dùng cho dữ liệu tổng hợp của harness. Không đổi/lưu vào trình quản lý mật khẩu. Có27 task, hơn100 lựa chọn danh mục và25 kỹ năng chính thức của nhân viên. Năm lịch sử `88.8` chỉ kiểm đọc bảo toàn dữ liệu cũ; nhập bộ lọc mới vẫn tối đa60.
+
+### Thao tác và kết quả cần thấy
+
+1. **Tra cứu:** đăng nhập PM hoặc PTCM, mở Tra cứu nhân sự. Thử tìm/lọc, trang sau, chọn danh mục cuối picker. Mở nhân viên → phân trang kỹ năng → Escape/Đóng; bộ lọc danh sách giữ nguyên. NULL khác0, tải là tổng ước lượng việc còn mở; CV/kết quả thực hiện ghi Chưa hỗ trợ.
+2. **Chọn việc:** bằng PTCM, mở dự án MAS-UI → Phân công công việc. Chọn tất cả đủ điều kiện trên trang1, sang trang2: tổng vẫn20; thêm việc thứ21 phải bị chặn và giữ nguyên lựa chọn. Đổi bộ lọc có nháp phải hỏi bỏ; hủy giữ nháp.
+3. **Đối chiếu:** chọn một task, mở task trong nháp và chọn nhân viên. Chuyển trang ứng viên không mất người đã chọn. Người thiếu kỹ năng bắt buộc cần lý do riêng cho task đó; thiếu kỹ năng tham khảo không bắt buộc giải thích.
+4. **Xem tải:** xem tác động của toàn bộ nháp. Chưa xác nhận thì chưa có lượt giao. Đổi người/lý do làm preview hết hiệu lực; phải xem lại. Không tự chọn người hoặc chia batch.
+5. **Xác nhận:** đọc bảng tóm tắt rồi xác nhận một lần. Thành công có mã phân công; reload thấy task Đã phân công/đặc tả khóa. Tra cứu lại nhân viên để đối chiếu tải tăng đúng tổng task, số dự án không nhân theo số dòng.
+6. **Hai tab:** chuẩn bị cùng task ở hai tab trước khi lưu. Chỉ một tab thành công; tab còn lại báo công việc đã giao hoặc dữ liệu cũ, không ghi đè. Người dùng chủ động bỏ/tải lại nháp sau lỗi đã xác định.
+7. **Phiên và giao diện:** thử URL trực tiếp bằng tài khoản ngoài quyền/limited; logout và Back không khôi phục dữ liệu. Kiểm Tab, Escape, nút đóng, xác nhận bỏ nháp và màn375px. Nội dung bảng cuộn trong vùng riêng.
+
+### Fault chỉ trong harness
+
+Signal gửi tới **PID vừa in bởi harness**, sau khi xác minh đúng tiến trình test. Mỗi signal bật/tắt hoặc chỉ tác động đúng lần gửi kế tiếp:
+
+| Signal / dữ liệu | Ca kiểm |
+| --- | --- |
+| `SIGUSR2` | Chuyển trách nhiệm PTCM sang tài khoản PM, đồng thời `/auth/me` trả503. Tải lại dữ liệu: phải dọn ngay nội dung/nháp ngoài quyền. Gửi lần nữa khôi phục. |
+| `SIGHUP` | Bật/tắt limited của PTCM kèm me503; nghiệp vụ không được giữ dữ liệu cũ. |
+| `SIGALRM` | Bật/tắt503 cho GET nghề nghiệp/dự án; UI hiển thị lỗi, không thay bằng dữ liệu demo. |
+| `SIGQUIT` | Làm mất phản hồi confirm kế tiếp **sau commit thật**. UI khóa nháp; Kiểm tra kết quả phải tìm được đúng mã lượt giao. |
+| `SIGWINCH` | Ngắt confirm kế tiếp trước handler. Tra kết quả chưa thấy vẫn là chưa rõ, không mở nháp/key mới. Chỉ nút gửi lại thủ công giữ cùng yêu cầu cũ. |
+| Lý do `MAS_UI_DB` | Trigger PG từ chối ghi; không có phân công/thông báo thành công. Đây là fault có kiểm soát, không phải outage vật lý. |
+
+Khi chưa xác định kết quả, giữ tab để **Kiểm tra kết quả**. Không thấy record chưa chứng minh rollback; không đổi người, key hoặc lập batch mới. Reload/logout làm mất nháp/key trong bộ nhớ, trạng thái Đã phân công sau đó không chứng minh batch cũ thuộc lần gửi của mình.
+
+Dừng backend bằng `kill -USR1 <PID-harness>` và chờ test/cleanup PASS, rồi Ctrl+C Vite. Kiểm lại runner và root-empty theo [hướng dẫn PG](../../scripts/authdb/README.md). Không dùng down/reset hoặc xóa DB khác để làm sạch. PM Start, MyTasks và mở thông báo task trên UI thuộc DATN-80; không nhận hoàn thành các phần đó từ hai màn này.
+
+
+### Chọn lượt kiểm để tránh chạy trùng
+
+- Khi sửa adapter/resource, chạy các test ngay tại feature; chúng kiểm payload, byte, nháp và phản hồi cũ mà không cần mở browser. Sau khi ghép thay đổi, chạy `pnpm check` một lần trên bản cuối.
+- Khi sửa API/quyền, chạy HTTP+PG tập trung qua runner trước. Ví dụ nhóm `TestCatalogApplicationProjectResponsibilityRead|TestMASApplicationPostgres` trong `./cmd/server`; chạy tuần tự, không để browser harness cùng dùng cluster. Cổng regression đầy đủ vẫn thực hiện theo phạm vi ticket trước bàn giao.
+- Một lượt browser dùng chung fixture cho tra cứu → chọn người → preview → confirm → reload/đối soát. Dùng agent-desktop cho tương tác, dialog, focus và phiên; đọc trạng thái mới sau thao tác. Biên payload, rollback và race dùng test đúng tầng, không nhập lại mọi tổ hợp qua UI.
+- Dùng ref mới, ưu tiên control có tên. Với bảng AX có hàng/cột lặp, lấy checkbox từ snapshot đầy đủ rồi thao tác ngay; khi stale thì quan sát lại. Không retry Confirm chỉ vì công cụ chưa xác minh được click. Hộp cảnh báo mật khẩu fixture của Chrome phải được đóng trước khi thao tác ứng dụng.
+- Ghi source, ca đã chạy và cleanup trong evidence. Chỉ chạy lại phần bị ảnh hưởng khi source đổi; không dùng kết quả trước sửa để xác nhận phần mới. Giữ cửa sổ Chrome test ổn định, chỉ foreground khi đã được cho phép.
