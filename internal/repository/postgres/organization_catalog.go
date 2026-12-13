@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"strings"
 	"time"
 
-	"ai-staffing/internal/service/auth"
 	org "ai-staffing/internal/service/organization"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -64,7 +65,19 @@ func (r *CatalogRepository) ListCatalog(ctx context.Context, q org.ListCatalogQu
 		return org.CatalogPage{}, catalogError(err, spec)
 	}
 	defer rollbackAuthTransaction(ctx, tx)
-	if err = checkCatalogActor(ctx, tx, q.ActorID, false); err != nil {
+	err = checkCatalogActor(ctx, tx, q.ActorID, false)
+	if errors.Is(err, org.ErrForbidden) && (q.Kind == org.Departments || q.Kind == org.Positions) {
+		var hasProject bool
+		queryErr := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.projects p JOIN public.employees e
+ ON p.pm_employee_id=e.employee_id OR p.technical_lead_employee_id=e.employee_id WHERE e.user_id=$1)`, q.ActorID).Scan(&hasProject)
+		if queryErr != nil {
+			return org.CatalogPage{}, catalogError(queryErr, spec)
+		}
+		if hasProject {
+			err = nil
+		}
+	}
+	if err != nil {
 		return org.CatalogPage{}, err
 	}
 	// Escape cả ký tự escape trước %, _; giá trị luôn là parameter.
@@ -254,16 +267,27 @@ func catalogError(err error, spec catalogSpec) error {
 			if spec.fk != "" && pgErr.ConstraintName == spec.fk {
 				return org.ErrCatalogInUse
 			}
-		case "55P03", "40P01", "57014":
+		case "55P03", "40P01", "57014", "57P01", "57P02", "57P03", "53300":
 			return org.ErrUnavailable
 		}
-	}
-	switch e := authPersistenceError(err); e {
-	case context.Canceled, context.DeadlineExceeded:
-		return e
-	case auth.ErrUnavailable:
-		return org.ErrUnavailable
-	default:
+		if strings.HasPrefix(pgErr.Code, "08") {
+			return org.ErrUnavailable
+		}
 		return org.ErrPersistence
 	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return context.DeadlineExceeded
+	}
+	// Lỗi ghép có thể chứa lỗi lưu khác; chỉ giữ hủy khi toàn chuỗi bọc cùng một lỗi.
+	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+		if cause == context.Canceled {
+			return context.Canceled
+		}
+	}
+	var connectErr *pgconn.ConnectError
+	var networkErr *net.OpError
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.As(err, &connectErr) || errors.As(err, &networkErr) {
+		return org.ErrUnavailable
+	}
+	return org.ErrPersistence
 }
