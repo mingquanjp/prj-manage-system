@@ -76,3 +76,29 @@ test("query sai, lặp hoặc chứa dữ liệu ngoài allowlist không mở wo
   assert.equal(parseProjectLocation("/projects/1", "", "#task"), null)
   assert.equal(parseProjectLocation("/projects", "?q=" + "😀".repeat(150))?.kind, "list")
 })
+
+test("phân công dùng URL riêng, không nhận nháp hoặc query chưa hỗ trợ", () => {
+  assert.deepEqual(parseProjectLocation("/projects/7/assignments", ""), {
+    kind: "detail",
+    projectId: 7,
+    view: "assignments",
+  })
+  for (const path of [
+    "/projects/0/assignments",
+    "/projects/01/assignments",
+    "/projects/7/assignments/",
+    "/projects/2147483648/assignments",
+  ])
+    assert.equal(parseProjectLocation(path, ""), null)
+  for (const query of [
+    "?view=overview",
+    "?employee_id=4",
+    "?key=secret",
+    "?q=MAS",
+    "?page=2",
+    "?group_id=0",
+    "?group_id=1&group_id=2",
+    "?page_size=101",
+  ])
+    assert.equal(parseProjectLocation("/projects/7/assignments", query), null)
+})

@@ -3,7 +3,7 @@ import type { ProjectQuery } from "./project-api.ts"
 
 export type ProjectLocation =
   | { kind: "list"; query: ProjectQuery }
-  | { kind: "detail"; projectId: number; view: "overview" | "structure" }
+  | { kind: "detail"; projectId: number; view: "overview" | "structure" | "assignments" }
 
 function validId(value: string) {
   return /^[1-9]\d*$/.test(value) && Number(value) <= 2147483647
@@ -17,10 +17,11 @@ export function parseProjectLocation(
   if (hash) return null
   const params = new URLSearchParams(search)
   const isList = path === "/projects"
-  const match = /^\/projects\/([1-9]\d*)$/.exec(path)
+  const match = /^\/projects\/([1-9]\d*)(\/assignments)?$/.exec(path)
   if (!isList && (!match || !validId(match[1]))) return null
   let allowed = ["q", "status", "page", "page_size"]
   if (!isList) allowed = ["view", "task_id", "group_id", "q", "page", "page_size"]
+  if (match?.[2]) allowed = []
   if ([...params.keys()].some((key) => !allowed.includes(key) || params.getAll(key).length !== 1))
     return null
   const page = params.get("page") ?? "1"
@@ -45,6 +46,9 @@ export function parseProjectLocation(
     const query: ProjectQuery = { q, page: Number(page), pageSize: Number(pageSize) }
     if (status !== null) query.status = status as ProjectQuery["status"]
     return { kind: "list", query }
+  }
+  if (match?.[2]) {
+    return { kind: "detail", projectId: Number(match[1]), view: "assignments" }
   }
   const view = params.get("view") ?? "overview"
   if (view !== "overview" && view !== "structure") return null

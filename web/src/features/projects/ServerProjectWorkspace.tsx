@@ -7,6 +7,7 @@ import { createProjectApi, projectStatusLabels } from "./project-api"
 import { createProjectDetailResource } from "./project-resource"
 import { parseProjectLocation } from "./project-location"
 import { ServerProjectStructure } from "./ServerProjectStructure"
+import { ServerAssignments } from "../assignment/ServerAssignments"
 import { ServerProjectOverview } from "./ServerProjectOverview"
 import "./server-projects.css"
 
@@ -50,7 +51,7 @@ function ProjectWorkspaceContent({
   onDirtyChange,
 }: {
   projectId: number
-  view: "overview" | "structure"
+  view: "overview" | "structure" | "assignments"
   session: AuthSession
   busy: boolean
   onDirtyChange?: (dirty: boolean) => void
@@ -112,6 +113,17 @@ function ProjectWorkspaceContent({
         </p>
       </section>
     )
+  } else if (view === "assignments") {
+    content = (
+      <ServerAssignments
+        projectId={projectId}
+        session={session}
+        onDirtyChange={onDirtyChange}
+        onAccessDenied={() => {
+          resource.clear("Bạn không còn quyền mở dữ liệu phân công của dự án này.", true)
+        }}
+      />
+    )
   } else if (view === "structure") {
     content = (
       <ServerProjectStructure
@@ -135,12 +147,21 @@ function ProjectWorkspaceContent({
   let overviewCurrent: "page" | undefined
   let structureCurrent: "page" | undefined
   if (view === "overview") overviewCurrent = "page"
-  else structureCurrent = "page"
+  else if (view === "structure") structureCurrent = "page"
+  let assignmentsCurrent: "page" | undefined
+  if (view === "assignments") assignmentsCurrent = "page"
+  const principal = session.getSnapshot().principal
+  const canAssign =
+    project &&
+    project.technical_lead?.employee_id === principal?.employee_id &&
+    (project.status === "PLANNING" || project.status === "IN_PROGRESS")
   const params = new URLSearchParams(location.search)
   params.set("view", "overview")
-  const overview = `/projects/${projectId}?${params}`
+  let overview = `/projects/${projectId}?${params}`
+  if (view === "assignments") overview = `/projects/${projectId}`
   params.set("view", "structure")
-  const structure = `/projects/${projectId}?${params}`
+  let structure = `/projects/${projectId}?${params}`
+  if (view === "assignments") structure = `/projects/${projectId}?view=structure`
   return (
     <section className="server-project-workspace min-w-0 space-y-6">
       <Link to="/projects" className="project-breadcrumb-link">
@@ -167,6 +188,15 @@ function ProjectWorkspaceContent({
             {project.permissions.read_structure && (
               <Link to={structure} className="filter-chip" aria-current={structureCurrent}>
                 <ListBulletIcon aria-hidden="true" /> Nhóm và công việc
+              </Link>
+            )}
+            {canAssign && (
+              <Link
+                to={`/projects/${projectId}/assignments`}
+                className="filter-chip"
+                aria-current={assignmentsCurrent}
+              >
+                <ListBulletIcon aria-hidden="true" /> Phân công công việc
               </Link>
             )}
           </nav>
