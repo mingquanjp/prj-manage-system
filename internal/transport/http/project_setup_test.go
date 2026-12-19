@@ -85,7 +85,7 @@ func TestProjectHTTPErrorMapping(t *testing.T) {
 		{ps.ErrPasswordChangeRequired, 403, "PASSWORD_CHANGE_REQUIRED"}, {ps.ErrForbidden, 403, "FORBIDDEN"}, {ps.ErrNotFound, 404, "NOT_FOUND"},
 		{ps.ErrStale, 409, "STALE_DATA"}, {ps.ErrProjectNotEditable, 409, "PROJECT_NOT_EDITABLE"},
 		{ps.ErrTargetIneligible, 409, "TARGET_INELIGIBLE"}, {ps.ErrResponsibilityConflict, 409, "RESPONSIBILITY_CONFLICT"},
-		{ps.ErrProjectCodeConflict, 409, "PROJECT_CODE_CONFLICT"}, {ps.ErrGroupNameConflict, 409, "GROUP_NAME_CONFLICT"}, {ps.ErrTaskCodeConflict, 409, "TASK_CODE_CONFLICT"},
+		{ps.ErrProjectCodeConflict, 409, "PROJECT_CODE_CONFLICT"}, {ps.ErrGroupNameConflict, 409, "GROUP_NAME_CONFLICT"},
 		{ps.ErrSpecFrozen, 409, "SPEC_FROZEN"}, {ps.ErrReferenceConflict, 409, "REFERENCE_CONFLICT"},
 		{ps.ErrUnavailable, 503, "SERVICE_UNAVAILABLE"}, {ps.ErrCommitUnknown, 503, "COMMIT_OUTCOME_UNKNOWN"}, {ps.ErrPersistence, 500, "INTERNAL_ERROR"},
 	} {

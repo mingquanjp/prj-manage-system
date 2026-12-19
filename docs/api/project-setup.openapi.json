@@ -2002,7 +2002,6 @@
           }
         },
         "x-conflict-codes": [
-          "TASK_CODE_CONFLICT",
           "REFERENCE_CONFLICT",
           "PROJECT_NOT_EDITABLE"
         ],
@@ -2016,7 +2015,6 @@
               },
               "example": {
                 "task_group_id": 12,
-                "task_code": "PROFILE-01",
                 "task_name": "Xây dựng trang hồ sơ",
                 "description": "Tạo trang xem hồ sơ từ API; đầu ra là giao diện sử dụng được.",
                 "acceptance_criteria": "Hiển thị đúng người, có trạng thái tải/lỗi và giữ dữ liệu sau reload.",
@@ -2386,7 +2384,6 @@
         },
         "x-conflict-codes": [
           "STALE_DATA",
-          "TASK_CODE_CONFLICT",
           "REFERENCE_CONFLICT",
           "PROJECT_NOT_EDITABLE",
           "SPEC_FROZEN"
@@ -2402,7 +2399,6 @@
               "example": {
                 "expected_before_values": {
                   "task_group_id": 12,
-                  "task_code": "PROFILE-01",
                   "task_name": "Xây dựng trang hồ sơ",
                   "description": "Tạo trang xem hồ sơ từ API; đầu ra là giao diện sử dụng được.",
                   "acceptance_criteria": "Hiển thị đúng người, có trạng thái tải/lỗi và giữ dữ liệu sau reload.",
@@ -2419,7 +2415,6 @@
                 },
                 "changes": {
                   "task_group_id": 12,
-                  "task_code": "PROFILE-01",
                   "task_name": "Xây dựng trang hồ sơ",
                   "description": "Tạo trang xem hồ sơ từ API; đầu ra là giao diện sử dụng được.",
                   "acceptance_criteria": "Hiển thị đúng người, có trạng thái tải/lỗi và giữ dữ liệu sau reload.",
@@ -3166,12 +3161,6 @@
             "minimum": 1,
             "maximum": 2147483647
           },
-          "task_code": {
-            "type": "string",
-            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
-            "x-after-trim-minLength": 1,
-            "x-after-trim-maxLength": 30
-          },
           "task_name": {
             "type": "string",
             "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
@@ -3240,7 +3229,6 @@
         },
         "required": [
           "task_group_id",
-          "task_code",
           "task_name",
           "description",
           "acceptance_criteria",
@@ -3248,7 +3236,7 @@
           "priority",
           "requirements"
         ],
-        "description": "PTCM, project mở; group cùng project, skill còn tồn tại. Dates cùng null/không gửi hoặc đủ cặp trong ngày project; chụp ngày gốc. Tạo PENDING_ASSIGNMENT+requirements+history atomically; không assignee/status/actor."
+        "description": "PTCM, project mở; group cùng project, skill còn tồn tại. Dates cùng null/không gửi hoặc đủ cặp trong ngày project; chụp ngày gốc. Tạo PENDING_ASSIGNMENT+requirements+history atomically; không assignee/status/actor. Mã công việc do server cấp, không nhận task_code trong input."
       },
       "TaskSpecChanges": {
         "type": "object",
@@ -3258,12 +3246,6 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          },
-          "task_code": {
-            "type": "string",
-            "description": "Code point Unicode; input mới trim theo Go TrimSpace, cấm UTF-8 lỗi và NUL.",
-            "x-after-trim-minLength": 1,
-            "x-after-trim-maxLength": 30
           },
           "task_name": {
             "type": "string",
@@ -3307,14 +3289,14 @@
         },
         "required": [
           "task_group_id",
-          "task_code",
           "task_name",
           "description",
           "acceptance_criteria",
           "estimate_hours",
           "priority",
           "requirements"
-        ]
+        ],
+        "description": " Mã công việc do server cấp, không nhận task_code trong input."
       },
       "TaskSpecBefore": {
         "type": "object",
@@ -3324,9 +3306,6 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
-          },
-          "task_code": {
-            "type": "string"
           },
           "task_name": {
             "type": "string"
@@ -3361,7 +3340,6 @@
         },
         "required": [
           "task_group_id",
-          "task_code",
           "task_name",
           "description",
           "acceptance_criteria",
@@ -3369,7 +3347,7 @@
           "priority",
           "requirements"
         ],
-        "description": "Snapshot GET đầy đủ, bỏ task_req_id và labels, requirements so như tập theo skill_id; không normalize raw before."
+        "description": "Snapshot GET đầy đủ, bỏ task_req_id và labels, requirements so như tập theo skill_id; không normalize raw before. Mã công việc do server cấp, không nhận task_code trong input."
       },
       "TaskPatch": {
         "type": "object",
@@ -3411,7 +3389,10 @@
             "type": "string"
           },
           "task_code": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 41,
+            "readOnly": true,
+            "description": "Mã cũ giữ nguyên; công việc mới được server cấp mã dự án và số thứ tự. Không đổi mã khi sửa đặc tả."
           },
           "task_name": {
             "type": "string"
@@ -3509,7 +3490,10 @@
             "type": "string"
           },
           "task_code": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 41,
+            "readOnly": true,
+            "description": "Mã cũ giữ nguyên; công việc mới được server cấp mã dự án và số thứ tự. Không đổi mã khi sửa đặc tả."
           },
           "task_name": {
             "type": "string"
@@ -3783,7 +3767,6 @@
               "NOT_FOUND",
               "PROJECT_CODE_CONFLICT",
               "GROUP_NAME_CONFLICT",
-              "TASK_CODE_CONFLICT",
               "STALE_DATA",
               "PROJECT_NOT_EDITABLE",
               "SPEC_FROZEN",

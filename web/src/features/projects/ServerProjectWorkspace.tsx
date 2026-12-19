@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react"
 import { Link, useLocation } from "react-router"
 import { Button } from "@/components/ui/button"
 import type { AuthSession } from "../session/auth-session"
@@ -62,6 +62,7 @@ function ProjectWorkspaceContent({
     [session, projectId],
   )
   const state = useSyncExternalStore(resource.subscribe, resource.getSnapshot)
+  const startTrigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const disconnect = resource.connect()
     void resource.load()
@@ -78,7 +79,10 @@ function ProjectWorkspaceContent({
     }
   }, [resource])
   useEffect(() => {
-    if (view !== "overview") resource.closeAppointment()
+    if (view !== "overview") {
+      resource.closeAppointment()
+      resource.closeStart()
+    }
   }, [resource, view])
   const project = state.project
   let content: ReactNode
@@ -142,6 +146,7 @@ function ProjectWorkspaceContent({
         resource={resource}
         busy={busy || state.phase !== "ready"}
         onDirtyChange={onDirtyChange}
+        startTrigger={startTrigger}
       />
     )
   let overviewCurrent: "page" | undefined
@@ -177,9 +182,26 @@ function ProjectWorkspaceContent({
               <p className="font-mono text-xs text-muted-foreground">{project.project_code}</p>
               <h1 className="mt-2 break-words text-2xl font-semibold">{project.project_name}</h1>
             </div>
-            <span className="project-status" data-status={project.status}>
-              {projectStatusLabels[project.status]}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="project-status" data-status={project.status}>
+                {projectStatusLabels[project.status]}
+              </span>
+              {view === "overview" && resource.canStart() && !state.startUncertain && (
+                <Button
+                  ref={startTrigger}
+                  disabled={
+                    busy ||
+                    state.saving ||
+                    state.mustReload ||
+                    state.phase !== "ready" ||
+                    !!state.editor
+                  }
+                  onClick={() => resource.openStart()}
+                >
+                  Bắt đầu dự án
+                </Button>
+              )}
+            </div>
           </header>
           <nav aria-label="Nội dung dự án" className="project-view-tabs">
             <Link to={overview} className="filter-chip" aria-current={overviewCurrent}>

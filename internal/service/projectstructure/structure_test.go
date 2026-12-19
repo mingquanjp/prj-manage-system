@@ -11,7 +11,7 @@ import (
 )
 
 func validSpec() Spec {
-	return Spec{GroupID: 1, Code: "T01", Name: "Xây dựng API", Description: "Đầu ra", Criteria: "Kiểm nghiệm", Estimate: "1.50", Priority: "MEDIUM", Requirements: []RequirementValue{{SkillID: 2, Level: "BASIC", Weight: 1, Mandatory: false}}}
+	return Spec{GroupID: 1, Name: "Xây dựng API", Description: "Đầu ra", Criteria: "Kiểm nghiệm", Estimate: "1.50", Priority: "MEDIUM", Requirements: []RequirementValue{{SkillID: 2, Level: "BASIC", Weight: 1, Mandatory: false}}}
 }
 func requireValidation(t *testing.T, err error) {
 	t.Helper()
@@ -103,7 +103,7 @@ func TestGroupQueryAndNullableDescription(t *testing.T) {
 }
 func TestMaximumSpecPayloadFitsBody(t *testing.T) {
 	s := validSpec()
-	s.Code = strings.Repeat("<", 30)
+
 	s.Name = strings.Repeat("<", 150)
 	s.Description = strings.Repeat("<", 2000)
 	s.Criteria = strings.Repeat("<", 2000)

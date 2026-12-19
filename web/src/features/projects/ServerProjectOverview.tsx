@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react"
 import { Button } from "@/components/ui/button"
+import { FeedbackMessage, SuccessToast } from "@/components/feedback/FeedbackMessage"
 import { Dialog } from "@/components/ui/dialog"
 import { PersonIcon, Pencil1Icon } from "@radix-ui/react-icons"
 import { ServerProjectProgress } from "./ServerProjectProgress"
@@ -10,14 +11,17 @@ export function ServerProjectOverview({
   resource,
   busy,
   onDirtyChange,
+  startTrigger,
 }: {
   resource: ProjectDetailResource
   busy: boolean
   onDirtyChange?: (dirty: boolean) => void
+  startTrigger: RefObject<HTMLButtonElement | null>
 }) {
   const state = useSyncExternalStore(resource.subscribe, resource.getSnapshot)
   const [discard, setDiscard] = useState(false)
   const returnFocus = useRef<HTMLElement | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   const project = state.project,
     editor = state.editor
   let beforeLabel = "Chưa chỉ định",
@@ -51,15 +55,21 @@ export function ServerProjectOverview({
     resource.closeAppointment()
   }
   if (!project) return null
-  const locked = busy || state.saving || state.mustReload || state.phase !== "ready"
+  const locked =
+    busy || state.saving || state.mustReload || state.startUncertain || state.phase !== "ready"
+  function restoreStartFocus() {
+    if (startTrigger.current?.isConnected && !startTrigger.current.disabled)
+      startTrigger.current.focus()
+    else heading.current?.focus()
+  }
   return (
     <section aria-label="Thông tin và trách nhiệm dự án" className="space-y-5">
-      {state.message && (
-        <p role="status" className="text-sm">
-          {state.message}
-        </p>
+      {state.noticeKind === "success" && (
+        <SuccessToast message={state.notice} onDismiss={resource.dismissNotice} />
       )}
-      {(state.phase === "error" || state.mustReload) && (
+      {state.noticeKind === "info" && <FeedbackMessage message={state.notice} tone="info" />}
+      <FeedbackMessage message={state.message} tone="warning" />
+      {(state.phase === "error" || state.mustReload || state.startUncertain) && (
         <Button
           variant="outline"
           disabled={state.saving}
@@ -73,7 +83,12 @@ export function ServerProjectOverview({
       <div className="project-overview-grid">
         <div className="min-w-0 space-y-5">
           <section className="project-info-card" aria-labelledby="project-information-heading">
-            <h2 id="project-information-heading" className="project-card-title">
+            <h2
+              ref={heading}
+              tabIndex={-1}
+              id="project-information-heading"
+              className="project-card-title"
+            >
               Thông tin dự án
             </h2>
             <dl className="project-metadata-grid">
@@ -205,9 +220,36 @@ export function ServerProjectOverview({
       )}
       {state.mustReload && !editor && (
         <p role="alert" className="text-sm">
-          Cần tải lại thông tin và đối soát người phụ trách trước khi tiếp tục.
+          Cần tải lại thông tin và đối soát trước khi tiếp tục.
         </p>
       )}
+      <Dialog
+        open={state.startConfirmation}
+        alert
+        title="Bắt đầu triển khai dự án?"
+        description="Dự án sẽ chuyển sang Đang thực hiện. Công việc vẫn ở trạng thái Đã phân công. Thao tác này không ghi nhận thời gian làm việc."
+        onOpenChange={(open) => {
+          if (!open) resource.closeStart()
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          restoreStartFocus()
+        }}
+      >
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" disabled={state.saving} onClick={() => resource.closeStart()}>
+            Hủy
+          </Button>
+          <Button
+            disabled={locked}
+            onClick={() => {
+              void resource.start()
+            }}
+          >
+            Xác nhận bắt đầu dự án
+          </Button>
+        </div>
+      </Dialog>
       {editor && (
         <Dialog
           open

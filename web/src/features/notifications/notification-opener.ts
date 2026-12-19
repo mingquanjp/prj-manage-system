@@ -2,6 +2,7 @@ import { AuthError } from "../session/auth-api.ts"
 import type { AuthSession } from "../session/auth-session.ts"
 import type { HrReviewApi } from "../profiles/hr-review-api.ts"
 import type { ProfileRequestsApi } from "../profiles/profile-requests-api.ts"
+import type { MyTasksApi } from "../personal-work/my-tasks-api.ts"
 import type { SkillRequestsApi } from "../skills/skill-requests-api.ts"
 import { notificationDestination, type ServerNotification } from "./server-notifications-api.ts"
 
@@ -13,6 +14,7 @@ export function createNotificationOpener({
   selfApi,
   reviewApi,
   skillApi,
+  myTasksApi,
   onState,
   onOpen,
   markRead,
@@ -21,6 +23,7 @@ export function createNotificationOpener({
   selfApi: Pick<ProfileRequestsApi, "read">
   reviewApi: Pick<HrReviewApi, "detail">
   skillApi: Pick<SkillRequestsApi, "detail">
+  myTasksApi: Pick<MyTasksApi, "detail">
   onState: (state: OpenState) => void
   onOpen: (destination: string) => void
   markRead: (id: number) => Promise<boolean>
@@ -54,7 +57,9 @@ export function createNotificationOpener({
       let destination: string
       try {
         destination = notificationDestination(item)
-        if (item.notification_type === "SKILL_CHANGE_SUBMITTED") {
+        if (item.resource_type === "TASK") {
+          await myTasksApi.detail(item.resource_id, signal)
+        } else if (item.notification_type === "SKILL_CHANGE_SUBMITTED") {
           await skillApi.detail("review", item.resource_id, signal)
         } else if (item.resource_type === "SKILL_CHANGE_REQUEST") {
           await skillApi.detail("self", item.resource_id, signal)
@@ -65,10 +70,11 @@ export function createNotificationOpener({
         }
       } catch (error) {
         if (!active()) return
-        let message = "Chưa mở được đề nghị. Hãy thử lại khi kết nối hoặc dịch vụ sẵn sàng."
+        let message =
+          "Chưa mở được nội dung thông báo. Hãy thử lại khi kết nối hoặc dịch vụ sẵn sàng."
         if (error instanceof AuthError && (error.status === 403 || error.status === 404)) {
           message =
-            "Không thể mở đề nghị này theo quyền hiện hành. Bạn vẫn có thể đánh dấu thông báo của mình đã đọc."
+            "Không thể mở nội dung này theo quyền hiện hành. Bạn vẫn có thể đánh dấu thông báo của mình đã đọc."
         } else if (error instanceof AuthError && error.status === 401) {
           message = "Phiên không còn hiệu lực. Đang kiểm tra lại với máy chủ."
         }
@@ -76,7 +82,7 @@ export function createNotificationOpener({
         if (error instanceof AuthError && (error.status === 401 || error.status === 403)) {
           // Bỏ workspace đặc quyền ngay; me lỗi không được giữ nội dung theo quyền cũ.
           await session.check(
-            "Không thể mở đề nghị theo quyền hiện hành. Hãy kiểm tra phiên rồi thử lại.",
+            "Không thể mở nội dung theo quyền hiện hành. Hãy kiểm tra phiên rồi thử lại.",
           )
         }
         return

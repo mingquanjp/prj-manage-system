@@ -46,7 +46,7 @@ test('snapshot đầy đủ và mandatory tường minh; PATCH không nhận act
   assert.equal(schemas.TaskSpecBefore.additionalProperties, false)
   assert.equal(schemas.TaskSpecChanges.additionalProperties, false)
   for (const name of ['TaskSpecBefore', 'TaskSpecChanges']) {
-    for (const forbidden of ['actor_id', 'status', 'current_assignee_id', 'planned_start_date', 'planned_end_date', 'first_assigned_at', 'project_id']) {
+    for (const forbidden of ['task_code', 'actor_id', 'status', 'current_assignee_id', 'planned_start_date', 'planned_end_date', 'first_assigned_at', 'project_id']) {
       assert.equal(schemas[name].properties[forbidden], undefined)
     }
     assert.equal(schemas[name].properties.requirements.maxItems, 50)

@@ -63,7 +63,7 @@ export function createServerNotificationsResource(
           ? "Chưa xác định kết quả đánh dấu đọc. Hãy tải lại để đối soát; chỉ thử đánh dấu lại khi bạn chủ động chọn."
           : notificationErrorMessage(error),
     })
-    if (denied) await session.refresh()
+    if (denied) await session.check()
   }
   async function load(filter: NotificationFilter = state.filter, page = state.page) {
     // Chờ read kết thúc để GET sau204 không bị thay bằng snapshot trước commit.

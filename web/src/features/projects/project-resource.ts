@@ -268,6 +268,8 @@ export function createProjectDetailResource(
     phase: Phase
     project?: ProjectInfo
     message: string
+    notice: string
+    noticeKind: "success" | "info"
     denied: boolean
     editor?: { before: number | null; candidate: string }
     candidates: ProjectCandidate[]
@@ -275,17 +277,23 @@ export function createProjectDetailResource(
     saving: boolean
     mustReload: boolean
     editorMessage: string
+    startConfirmation: boolean
+    startUncertain: boolean
   }
   function empty(): State {
     return {
       phase: "loading",
       message: "",
+      notice: "",
+      noticeKind: "success",
       denied: false,
       candidates: [],
       candidatePhase: "loading",
       saving: false,
       mustReload: false,
       editorMessage: "",
+      startConfirmation: false,
+      startUncertain: false,
     }
   }
   let state = empty(),
@@ -293,7 +301,9 @@ export function createProjectDetailResource(
     reading = 0,
     editorVersion = 0
   const actor = session.getSnapshot().principal?.user_id
+  const actorEmployee = session.getSnapshot().principal?.employee_id
   let controller: AbortController | undefined, editorController: AbortController | undefined
+  let startController: AbortController | undefined
   const listeners = new Set<() => void>()
   function set(next: State) {
     state = next
@@ -305,17 +315,35 @@ export function createProjectDetailResource(
     editorVersion++
     controller?.abort()
     editorController?.abort()
+    startController?.abort()
     set({ ...empty(), phase: "error", message, denied })
   }
+  function sameSession() {
+    return (
+      normalSession(session, actor) &&
+      session.getSnapshot().principal?.employee_id === actorEmployee
+    )
+  }
   function current(version: number) {
-    return version === generation && normalSession(session, actor) && !state.denied
+    return version === generation && sameSession() && !state.denied
   }
   function canAppoint() {
     return (
-      normalSession(session, actor) &&
-      !state.denied &&
-      state.project?.permissions.appoint_technical_lead === true
+      sameSession() && !state.denied && state.project?.permissions.appoint_technical_lead === true
     )
+  }
+  function canStart() {
+    const principal = session.getSnapshot().principal
+    return (
+      sameSession() &&
+      !state.denied &&
+      state.project?.status === "PLANNING" &&
+      state.project.pm.employee_id === principal?.employee_id
+    )
+  }
+  function closeStart() {
+    if (state.saving) return
+    set({ ...state, startConfirmation: false })
   }
   function accessError(error: unknown) {
     if (!(error instanceof AuthError) || ![401, 403, 404].includes(error.status)) return false
@@ -354,6 +382,9 @@ export function createProjectDetailResource(
     }
   }
   return {
+    dismissNotice() {
+      set({ ...state, notice: "" })
+    },
     getSnapshot: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener)
@@ -363,7 +394,7 @@ export function createProjectDetailResource(
     },
     connect() {
       const unsubscribe = session.subscribe(() => {
-        if (!normalSession(session, actor)) clear("Phiên không còn hiệu lực.", true)
+        if (!sameSession()) clear("Phiên không còn hiệu lực.", true)
       })
       return () => {
         unsubscribe()
@@ -371,8 +402,92 @@ export function createProjectDetailResource(
       }
     },
     clear,
+    canStart,
+    closeStart,
+    openStart() {
+      if (
+        !canStart() ||
+        state.phase !== "ready" ||
+        state.saving ||
+        state.editor ||
+        state.mustReload ||
+        state.startUncertain ||
+        session.getSnapshot().busy
+      )
+        return
+      set({ ...state, startConfirmation: true, message: "", notice: "" })
+    },
+    async start() {
+      if (
+        !canStart() ||
+        !state.startConfirmation ||
+        state.phase !== "ready" ||
+        state.saving ||
+        state.editor ||
+        state.mustReload ||
+        state.startUncertain ||
+        session.getSnapshot().busy
+      )
+        return false
+      const version = generation
+      let posted = false
+      reading++
+      controller?.abort()
+      startController = new AbortController()
+      set({ ...state, saving: true, message: "" })
+      try {
+        const result = await session.catalogMutation((csrf) => {
+          if (!current(version) || startController?.signal.aborted)
+            throw new AuthError(0, "REQUEST_CANCELED")
+          posted = true
+          return api.start(projectIdValue, csrf, startController?.signal)
+        })
+        if (!current(version) || !state.project) return false
+        set({
+          ...state,
+          project: { ...state.project, status: result.status },
+          saving: false,
+          startConfirmation: false,
+          message: "",
+          notice: "Đã bắt đầu dự án.",
+          noticeKind: "success",
+        })
+        return true
+      } catch (error) {
+        if (!current(version) || accessError(error)) return false
+        const unknown = uncertain(error, posted)
+        let message = projectErrorMessage(error)
+        let mustReload = false
+        if (unknown) {
+          message =
+            "Chưa xác định kết quả bắt đầu dự án. Hãy tải lại thông tin để đối soát; không gửi lại."
+          mustReload = true
+        } else if (error instanceof AuthError) {
+          if (error.code === "NO_ASSIGNED_TASKS") {
+            message = "Cần phân công ít nhất một công việc trước khi bắt đầu dự án."
+          } else if (error.code === "PROJECT_ALREADY_STARTED") {
+            message = "Dự án đã được bắt đầu. Hãy tải lại thông tin hiện hành."
+            mustReload = true
+          } else if (error.code === "PROJECT_NOT_EDITABLE") {
+            message = "Trạng thái dự án hiện tại không cho phép bắt đầu. Hãy tải lại thông tin."
+            mustReload = true
+          }
+        }
+        set({
+          ...state,
+          saving: false,
+          startConfirmation: false,
+          startUncertain: unknown,
+          mustReload,
+          message,
+        })
+        return false
+      }
+    },
     async load(options = { reconcile: true }) {
-      if (!normalSession(session, actor) || state.saving) return
+      if (!sameSession() || state.saving) return
+      let retainedMessage = ""
+      if (!options.reconcile && state.phase === "ready") retainedMessage = state.message
       controller?.abort()
       const version = generation,
         request = ++reading
@@ -383,10 +498,27 @@ export function createProjectDetailResource(
         if (!current(version) || request !== reading) return
         if (!project.permissions.appoint_technical_lead || (state.mustReload && options.reconcile))
           close()
+        let message = retainedMessage
+        if (project.status !== state.project?.status) message = ""
+        if (state.startUncertain) {
+          if (project.status === "PLANNING") {
+            message =
+              "Dự án hiện vẫn lập kế hoạch; lần gửi trước chưa xác định kết quả, nên chưa thể gửi lại."
+          } else {
+            message =
+              "Đã tải lại trạng thái dự án hiện hành. Kết quả này không xác định ai đã bắt đầu dự án."
+          }
+        }
         set({
           ...state,
           phase: "ready",
           project,
+          startConfirmation:
+            state.startConfirmation &&
+            project.status === "PLANNING" &&
+            project.pm.employee_id === session.getSnapshot().principal?.employee_id,
+          startUncertain: state.startUncertain && project.status === "PLANNING",
+          message,
           mustReload: state.mustReload && !options.reconcile,
         })
       } catch (error) {
@@ -406,6 +538,8 @@ export function createProjectDetailResource(
     async openAppointment() {
       if (
         !canAppoint() ||
+        state.startConfirmation ||
+        state.startUncertain ||
         state.phase !== "ready" ||
         state.saving ||
         state.mustReload ||
@@ -458,7 +592,7 @@ export function createProjectDetailResource(
       let posted = false
       reading++
       controller?.abort()
-      set({ ...state, saving: true, editorMessage: "" })
+      set({ ...state, saving: true, editorMessage: "", notice: "" })
       try {
         const project = await session.catalogMutation((csrf) => {
           posted = true
@@ -472,7 +606,11 @@ export function createProjectDetailResource(
         })
         if (!current(version)) return false
         let message = "Đã lưu người phụ trách chuyên môn."
-        if (editor.before === candidateId) message = "Người phụ trách chuyên môn không thay đổi."
+        let noticeKind: "success" | "info" = "success"
+        if (editor.before === candidateId) {
+          message = "Người phụ trách chuyên môn không thay đổi."
+          noticeKind = "info"
+        }
         set({
           ...state,
           project,
@@ -480,7 +618,9 @@ export function createProjectDetailResource(
           editor: undefined,
           candidates: [],
           saving: false,
-          message,
+          message: "",
+          notice: message,
+          noticeKind,
         })
         return true
       } catch (error) {

@@ -20,7 +20,6 @@ var (
 	ErrResponsibilityConflict = errors.New("project setup: responsibility conflict")
 	ErrProjectCodeConflict    = errors.New("project setup: duplicate project code")
 	ErrGroupNameConflict      = errors.New("project setup: duplicate group name")
-	ErrTaskCodeConflict       = errors.New("project setup: duplicate task code")
 	ErrSpecFrozen             = errors.New("project setup: specification frozen")
 	ErrReferenceConflict      = errors.New("project setup: reference conflict")
 	ErrUnavailable            = errors.New("project setup: unavailable")

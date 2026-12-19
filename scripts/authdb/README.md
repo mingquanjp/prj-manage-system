@@ -83,7 +83,7 @@ Unit tests dùng Docker giả, không là bằng chứng PostgreSQL thật. Bằ
 
 ## Regression và head hiện hành
 
-Head hiện hành của source là `000009` (DATN-73). Migration này giữ dữ liệu PST hợp lệ nhưng dừng khi có dữ liệu phân công legacy chưa được mapping; điều kiện nâng/down và bằng chứng ở [MAS](evidence/mas.md). Các số head cũ trong evidence chỉ có hiệu lực ở snapshot đó. Xác minh lại phiên bản/owner/drift trước mỗi đợt migration, không force version hoặc dùng `DATABASE_URL`/`.env`/Neon thay runner.
+Head hiện hành của source là `000010` (mã công việc tự động theo dự án). Migration này giữ mã cũ và trạng thái cấp số, xem [SQL plan PST](../../docs/proposals/backend-project-setup-sql-plan.md#cập-nhật-mã-công-việc--17122026). Head `000009` thuộc DATN-73. Migration này giữ dữ liệu PST hợp lệ nhưng dừng khi có dữ liệu phân công legacy chưa được mapping; điều kiện nâng/down và bằng chứng ở [MAS](evidence/mas.md). Các số head cũ trong evidence chỉ có hiệu lực ở snapshot đó. Xác minh lại phiên bản/owner/drift trước mỗi đợt migration, không force version hoặc dùng `DATABASE_URL`/`.env`/Neon thay runner.
 
 ```sh
 python3 scripts/authdb/manage.py check

@@ -39,6 +39,7 @@ export type StructureState = {
   denied: boolean
   message: string
   notice: string
+  noticeKind: "success" | "info"
   editorMessage: string
 }
 function emptyState(): StructureState {
@@ -52,6 +53,7 @@ function emptyState(): StructureState {
     denied: false,
     message: "",
     notice: "",
+    noticeKind: "success",
     editorMessage: "",
   }
 }
@@ -207,6 +209,9 @@ export function createStructureResource(
     }
   }
   return {
+    dismissNotice() {
+      set({ ...state, notice: "" })
+    },
     getSnapshot: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener)
@@ -452,6 +457,8 @@ export function createStructureResource(
         if (!current(version)) return false
         let message = "Đã lưu thay đổi."
         if (noChanges) message = "Không có thay đổi để lưu."
+        let noticeKind: "info" | "success" = "success"
+        if (noChanges) noticeKind = "info"
         set({
           ...state,
           saving: false,
@@ -462,6 +469,7 @@ export function createStructureResource(
           detailMessage: "",
           message: "",
           notice: message,
+          noticeKind,
         })
         await load(query)
         if (current(version)) onProjectRefresh()

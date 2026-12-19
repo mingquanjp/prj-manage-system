@@ -26,7 +26,7 @@ func masReadService(t *testing.T, db accountBeginner) *ma.ReadService {
 func masReadTask(t *testing.T, f *authdb.Fixture, lead authdb.Account, project, group, skill int, code string, mandatory bool) int {
 	t.Helper()
 	input := structureInput(lead.UserID, project, group, skill)
-	input.Changes.Code = code
+	input.Changes.Name = code
 	input.Changes.Requirements[0].Mandatory = mandatory
 	task, err := structureService(t, f.DB.Conn).CreateTask(t.Context(), input)
 	authdb.Require(t, "tạo task qua adapter PST", err)

@@ -59,6 +59,7 @@ type State = {
   result?: AssignmentResult
   errors: AssignmentError["items"]
   message: string
+  notice: string
 }
 function initial(): State {
   return {
@@ -85,6 +86,7 @@ function initial(): State {
     expired: false,
     errors: [],
     message: "",
+    notice: "",
   }
 }
 export function createAssignmentResource(
@@ -350,7 +352,7 @@ export function createAssignmentResource(
     }
     const request = submitted!
     const read = start("mutation")
-    set({ ...state, busy: true, message: "", errors: [] })
+    set({ ...state, busy: true, message: "", notice: "", errors: [] })
     let posted = false
     try {
       const result = await session.catalogMutation((token) => {
@@ -372,7 +374,8 @@ export function createAssignmentResource(
           blocked: false,
           expired: false,
           result,
-          message: "Phân công đã được xác nhận. Đặc tả công việc được khóa sau lần giao đầu tiên.",
+          message: "",
+          notice: "Đã xác nhận phân công công việc.",
         })
         await loadTasks()
       }
@@ -410,6 +413,9 @@ export function createAssignmentResource(
     }
   }
   return {
+    dismissNotice() {
+      set({ ...state, notice: "" })
+    },
     getSnapshot: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener)

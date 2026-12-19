@@ -40,6 +40,7 @@ import { ServerProjectWorkspace } from "../projects/ServerProjectWorkspace"
 import { createPersonnelAccess } from "./personnel-access"
 import { createPersonnelApi } from "../personnel/personnel-api"
 import { ServerPersonnelDirectory } from "../personnel/ServerPersonnelDirectory"
+import { ServerMyTasks } from "../personal-work/ServerMyTasks"
 import { ServerNotificationMenu } from "../notifications/ServerNotificationMenu"
 
 export function ServerWorkspace({
@@ -136,6 +137,13 @@ export function ServerWorkspace({
     personalSkillsClass += " filter-active"
     personalSkillsCurrent = "page"
   }
+  const myTasksPage = location.pathname === "/my-tasks"
+  let myTasksClass = "filter-chip"
+  let myTasksCurrent: "page" | undefined
+  if (myTasksPage) {
+    myTasksClass += " filter-active"
+    myTasksCurrent = "page"
+  }
   const profilePage = location.pathname === "/profile"
   let content: ReactNode
   if (projectsPage) {
@@ -157,6 +165,10 @@ export function ServerWorkspace({
           onDirtyChange={setProjectDirty}
         />
       )
+  } else if (myTasksPage) {
+    content = (
+      <ServerMyTasks key={`${principal.user_id}:${principal.employee_id}`} session={session} />
+    )
   } else if (directoryPage) {
     if (access.phase === "allowed") {
       content = <ServerPersonnelDirectory session={session} onAccessDenied={personnelAccess.deny} />
@@ -375,6 +387,10 @@ export function ServerWorkspace({
             <Link to="/projects" className={projectsClass} aria-current={projectsCurrent}>
               <BackpackIcon aria-hidden="true" />
               Dự án
+            </Link>
+            <Link to="/my-tasks" className={myTasksClass} aria-current={myTasksCurrent}>
+              <CheckCircledIcon aria-hidden="true" />
+              Việc của tôi
             </Link>
             <Link to="/skills" className={personalSkillsClass} aria-current={personalSkillsCurrent}>
               <ReaderIcon aria-hidden="true" />

@@ -475,6 +475,7 @@ test("confirmed canonical no-op response is reported as no changes rather than a
   assert.equal(await resource.save(query), true)
   assert.equal(writes, 1)
   assert.equal(resource.getSnapshot().notice, "Không có thay đổi để lưu.")
+  assert.equal(resource.getSnapshot().noticeKind, "info")
   disconnect()
 })
 test("confirmed save feedback survives fresh ProjectInfo effect and subsequent read refresh", async () => {
@@ -516,6 +517,7 @@ test("confirmed canonical no-op feedback survives ProjectInfo-triggered automati
   resource.setProject({ ...project })
   await resource.load(query)
   assert.equal(resource.getSnapshot().notice, "Không có thay đổi để lưu.")
+  assert.equal(resource.getSnapshot().noticeKind, "info")
   assert.equal(resource.getSnapshot().message, "")
   disconnect()
 })

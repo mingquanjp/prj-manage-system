@@ -21,4 +21,5 @@
 - UI/bình luận tiếng Việt, định danh tiếng Anh; bình luận giải thích lý do/ràng buộc, không chép lại code.
 - `pnpm lint` và `pnpm format:check` chỉ đọc; `pnpm format` ghi lại định dạng. Không thêm eslint-disable, tăng ngưỡng cảnh báo hoặc loại file nguồn chỉ để cổng xanh; ngoại lệ cần lý do và review.
 - Chuẩn công cụ, phạm vi formatter và check theo rủi ro xem README; không áp dụng giới hạn dòng/tham số máy móc thay review trách nhiệm.
+- Phản hồi UI dùng `components/feedback/FeedbackMessage`: toast chỉ cho kết quả đã xác nhận thành công; no-op là thông tin trung tính. Validation đặt cạnh trường; lỗi stale, quyền hoặc kết quả lưu chưa rõ giữ tại vùng thao tác cùng cách xử lý, không tự biến mất hoặc tự retry. Đóng/đổi phiên phải dọn phản hồi của phiên cũ.
 - Kiểm Chrome/desktop theo [hướng dẫn agent-desktop](../docs/ai/ui-testing.md). Xác minh đúng cửa sổ, host/backend và dữ liệu test; đọc kết quả mới sau thao tác. Kiểm công cụ không thay kiểm browser với backend/DB thật.

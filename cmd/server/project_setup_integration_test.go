@@ -58,7 +58,7 @@ func TestProjectSetupApplicationCompositionAndRealChunkedLimits(t *testing.T) {
 	var category, skill int
 	authdb.Require(t, "danh mục kỹ năng tổng hợp", f.DB.Conn.QueryRow(t.Context(), `INSERT INTO skill_categories(category_name) VALUES('Composition skill') RETURNING category_id`).Scan(&category))
 	authdb.Require(t, "kỹ năng tổng hợp", f.DB.Conn.QueryRow(t.Context(), `INSERT INTO skills(category_id,skill_name) VALUES($1,'Composition skill') RETURNING skill_id`, category).Scan(&skill))
-	spec := st.Spec{GroupID: group.ID, Code: "COMP-TASK", Name: "Task composition", Description: "Đầu ra mẫu", Criteria: "Tiêu chí mẫu", Estimate: "2", Priority: "LOW", Requirements: []st.RequirementValue{{SkillID: skill, Level: "BASIC", Weight: 1, Mandatory: false}}}
+	spec := st.Spec{GroupID: group.ID, Name: "Task composition", Description: "Đầu ra mẫu", Criteria: "Tiêu chí mẫu", Estimate: "2", Priority: "LOW", Requirements: []st.RequirementValue{{SkillID: skill, Level: "BASIC", Weight: 1, Mandatory: false}}}
 	_, raw = catalogCall(t, a, "POST", path+"/tasks", pmCookie, pmCSRF, spec, 201)
 	var task struct {
 		ID int `json:"task_id"`

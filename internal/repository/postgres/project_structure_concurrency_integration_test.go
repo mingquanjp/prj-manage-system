@@ -197,7 +197,7 @@ func TestProjectStructureReadSnapshot(t *testing.T) {
 	authdb.Require(t, "task trước snapshot", e)
 	writer := f.DB.Connect(t)
 	hook := func() {
-		cmd.Changes.Code = "T02"
+
 		_, e := structureService(t, writer).CreateTask(t.Context(), cmd)
 		authdb.Require(t, "writer sau count", e)
 		_, e = writer.Exec(t.Context(), `UPDATE projects SET pm_employee_id=$1 WHERE project_id=$2`, lead.EmployeeID, project)

@@ -233,3 +233,54 @@ test("clear khi CSRF đang chờ ngăn gửi POST read từ lượt đã hủy",
   assert.equal(reads, 0)
   assert.equal(resource.getSnapshot().phase, "idle")
 })
+
+test("notification403 dọn principal trước me503 và không giữ dữ liệu theo phiên cũ", async () => {
+  let meCalls = 0
+  let failCheck!: (error: unknown) => void
+  let started!: () => void
+  const checking = new Promise<void>((resolve) => {
+    started = resolve
+  })
+  const principal: Principal = {
+    user_id: 1,
+    employee_id: 8,
+    employee_code: "EMP000008",
+    fullname: "Nhân viên thử",
+    system_roles: [],
+    must_change_password: false,
+  }
+  const session = createAuthSession({
+    me: async () => {
+      meCalls++
+      if (meCalls === 1) return principal
+      return new Promise<Principal>((_resolve, reject) => {
+        failCheck = reject
+        started()
+      })
+    },
+  } as AuthApi)
+  await session.check()
+  let calls = 0
+  const resource = createServerNotificationsResource(
+    {
+      list: async () => {
+        calls++
+        if (calls === 1) return page
+        throw new AuthError(403, "PASSWORD_CHANGE_REQUIRED")
+      },
+      read: async () => {},
+    },
+    session,
+  )
+  const disconnect = resource.subscribe(() => {})
+  await resource.load()
+  const loading = resource.load()
+  await checking
+  assert.equal(resource.getSnapshot().data, undefined)
+  assert.equal(session.getSnapshot().principal, null)
+  failCheck(new AuthError(503, "SERVICE_UNAVAILABLE"))
+  await loading
+  assert.equal(session.getSnapshot().phase, "unavailable")
+  assert.equal(resource.getSnapshot().data, undefined)
+  disconnect()
+})

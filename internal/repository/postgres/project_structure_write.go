@@ -144,7 +144,7 @@ func pstSpec(t st.TaskDetail) st.Spec {
 	for _, r := range t.Requirements {
 		requirements = append(requirements, r.RequirementValue)
 	}
-	return st.Spec{GroupID: t.GroupID, Code: t.Code, Name: t.Name, Description: t.Description, Criteria: t.Criteria, Estimate: t.Estimate, Priority: t.Priority, Requirements: requirements}
+	return st.Spec{GroupID: t.GroupID, Name: t.Name, Description: t.Description, Criteria: t.Criteria, Estimate: t.Estimate, Priority: t.Priority, Requirements: requirements}
 }
 func pstLockStructureReferences(ctx context.Context, tx pgx.Tx, projectID int, current *st.TaskDetail, changes st.Spec) error {
 	skills := map[int]int{}
@@ -315,7 +315,7 @@ func (r *ProjectStructureRepository) mutateStructureTask(ctx context.Context, c 
 			}
 			return *current, nil
 		}
-		_, err = tx.Exec(ctx, `UPDATE public.tasks SET task_group_id=$1,task_code=$2,task_name=$3,description=$4,acceptance_criteria=$5,estimate_hours=$6::numeric,priority=$7,updated_at=now() WHERE task_id=$8`, c.Changes.GroupID, c.Changes.Code, c.Changes.Name, c.Changes.Description, c.Changes.Criteria, c.Changes.Estimate, c.Changes.Priority, c.ID)
+		_, err = tx.Exec(ctx, `UPDATE public.tasks SET task_group_id=$1,task_name=$2,description=$3,acceptance_criteria=$4,estimate_hours=$5::numeric,priority=$6,updated_at=now() WHERE task_id=$7`, c.Changes.GroupID, c.Changes.Name, c.Changes.Description, c.Changes.Criteria, c.Changes.Estimate, c.Changes.Priority, c.ID)
 		if err != nil {
 			return result, pstError(err)
 		}
@@ -323,7 +323,15 @@ func (r *ProjectStructureRepository) mutateStructureTask(ctx context.Context, c 
 		if c.StartDate != nil && (*c.StartDate < p.StartDate || *c.EndDate > p.EndDate) {
 			return result, ps.ErrValidation
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO public.tasks(project_id,task_group_id,task_code,task_name,description,acceptance_criteria,estimate_hours,priority,planned_start_date,planned_end_date,original_start_date,original_end_date,status) VALUES($1,$2,$3,$4,$5,$6,$7::numeric,$8,$9::date,$10::date,$9::date,$10::date,'PENDING_ASSIGNMENT') RETURNING task_id`, c.ProjectID, c.Changes.GroupID, c.Changes.Code, c.Changes.Name, c.Changes.Description, c.Changes.Criteria, c.Changes.Estimate, c.Changes.Priority, c.StartDate, c.EndDate).Scan(&c.ID)
+		var code string
+		err = tx.QueryRow(ctx, `UPDATE public.projects SET next_task_number=next_task_number+1 WHERE project_id=$1 AND next_task_number<=2147483647 RETURNING project_code || '-' || (next_task_number-1)::text`, c.ProjectID).Scan(&code)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return result, ps.ErrValidation
+		}
+		if err != nil {
+			return result, pstError(err)
+		}
+		err = tx.QueryRow(ctx, `INSERT INTO public.tasks(project_id,task_group_id,task_code,task_name,description,acceptance_criteria,estimate_hours,priority,planned_start_date,planned_end_date,original_start_date,original_end_date,status) VALUES($1,$2,$3,$4,$5,$6,$7::numeric,$8,$9::date,$10::date,$9::date,$10::date,'PENDING_ASSIGNMENT') RETURNING task_id`, c.ProjectID, c.Changes.GroupID, code, c.Changes.Name, c.Changes.Description, c.Changes.Criteria, c.Changes.Estimate, c.Changes.Priority, c.StartDate, c.EndDate).Scan(&c.ID)
 		if err != nil {
 			return result, pstError(err)
 		}

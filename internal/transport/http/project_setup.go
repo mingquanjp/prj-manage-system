@@ -212,8 +212,6 @@ func writeProjectError(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, message = 409, "PROJECT_CODE_CONFLICT", "Mã dự án đã tồn tại."
 	case errors.Is(err, ps.ErrGroupNameConflict):
 		status, code, message = 409, "GROUP_NAME_CONFLICT", "Tên nhóm đã tồn tại trong dự án."
-	case errors.Is(err, ps.ErrTaskCodeConflict):
-		status, code, message = 409, "TASK_CODE_CONFLICT", "Mã task đã tồn tại trong dự án."
 	case errors.Is(err, ps.ErrSpecFrozen):
 		status, code, message = 409, "SPEC_FROZEN", "Đặc tả đã khóa sau lần phân công đầu tiên."
 	case errors.Is(err, ps.ErrReferenceConflict):

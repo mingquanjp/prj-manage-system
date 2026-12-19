@@ -28,6 +28,10 @@ export type ServerNotification = NotificationContent &
         notification_type: (typeof skillNotificationTypes)[number]
         resource_type: "SKILL_CHANGE_REQUEST"
       }
+    | {
+        notification_type: "TASK_ASSIGNED"
+        resource_type: "TASK"
+      }
   )
 export type NotificationPage = {
   items: ServerNotification[]
@@ -89,6 +93,9 @@ function validNotification(value: unknown): value is ServerNotification {
       value.notification_type as (typeof skillNotificationTypes)[number],
     )
   }
+  if (value.resource_type === "TASK") {
+    return value.notification_type === "TASK_ASSIGNED"
+  }
   return false
 }
 export function parseNotificationPage(
@@ -131,6 +138,9 @@ export function parseNotificationPage(
 export function notificationDestination(item: ServerNotification) {
   // Không dùng URL từ nội dung thông báo; GET có quyền vẫn là điều kiện trước điều hướng.
   if (!validNotification(item)) invalid()
+  if (item.resource_type === "TASK") {
+    return `/my-tasks?task_id=${item.resource_id}`
+  }
   if (item.notification_type === "PROFILE_CHANGE_SUBMITTED") {
     return `/personnel/profile-requests/${item.resource_id}`
   }

@@ -64,7 +64,7 @@ func newMASHTTPFixture(t *testing.T, count int) *masHTTPFixture {
 	authdb.Require(t, "nhóm kỹ năng fixture", f.DB.Conn.QueryRow(t.Context(), `INSERT INTO skill_categories(category_name)VALUES('MAS HTTP') RETURNING category_id`).Scan(&category))
 	authdb.Require(t, "kỹ năng fixture", f.DB.Conn.QueryRow(t.Context(), `INSERT INTO skills(category_id,skill_name)VALUES($1,'MAS HTTP') RETURNING skill_id`, category).Scan(&x.skill))
 	for i := 0; i < count; i++ {
-		spec := st.Spec{GroupID: group.ID, Code: fmt.Sprintf("MAS-%d", i), Name: "Công việc kiểm API", Description: "Đầu ra kiểm được", Criteria: "Tiêu chí rõ", Estimate: "1.5", Priority: "MEDIUM", Requirements: []st.RequirementValue{{SkillID: x.skill, Level: "BASIC", Weight: 1, Mandatory: false}}}
+		spec := st.Spec{GroupID: group.ID, Name: "Công việc kiểm API", Description: "Đầu ra kiểm được", Criteria: "Tiêu chí rõ", Estimate: "1.5", Priority: "MEDIUM", Requirements: []st.RequirementValue{{SkillID: x.skill, Level: "BASIC", Weight: 1, Mandatory: false}}}
 		_, raw = catalogCall(t, a, "POST", path+"/tasks", x.leadCookie, x.token, spec, 201)
 		var task struct {
 			ID int `json:"task_id"`

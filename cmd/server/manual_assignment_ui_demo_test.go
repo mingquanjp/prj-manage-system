@@ -21,8 +21,10 @@ import (
 	"ai-staffing/internal/config"
 	"ai-staffing/internal/repository/postgres"
 	"ai-staffing/internal/service/organization"
+	pc "ai-staffing/internal/service/profilechange"
 	ps "ai-staffing/internal/service/projectsetup"
 	st "ai-staffing/internal/service/projectstructure"
+	sk "ai-staffing/internal/service/skillchange"
 	"ai-staffing/internal/testutil/authdb"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -49,7 +51,7 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 	lead := f.AddAccount(t, authdb.AccountOptions{Email: "ptcm@example.invalid"})
 	worker := f.AddAccount(t, authdb.AccountOptions{Email: "employee@example.invalid"})
 	f.AddAccount(t, authdb.AccountOptions{Email: "admin@example.invalid", Roles: []string{"ADMIN"}})
-	f.AddAccount(t, authdb.AccountOptions{Email: "hr@example.invalid", Roles: []string{"HR"}})
+	hr := f.AddAccount(t, authdb.AccountOptions{Email: "hr@example.invalid", Roles: []string{"HR"}})
 	f.AddAccount(t, authdb.AccountOptions{Email: "limited@example.invalid", MustChangePassword: true})
 	for _, row := range []struct {
 		account authdb.Account
@@ -87,6 +89,31 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 			authdb.Require(t, "official có null,0 và năm lịch sử", err)
 		}
 	}
+
+	// Dùng writer thật để panel có thể mở lại cả hồ sơ/kỹ năng cùng thông báo giao việc.
+	// Đây là dữ liệu chuẩn bị cho regression reader, không thay bước Confirm trên browser.
+	profileRepo, err := postgres.NewProfileChangeRepository(pool, 10*time.Second)
+	authdb.Require(t, "adapter fixture hồ sơ", err)
+	profileService := pc.NewService(profileRepo)
+	address := "Địa chỉ tổng hợp để kiểm thông báo"
+	profileRequest, err := profileService.Submit(t.Context(), pc.SubmitInput{
+		ActorID: worker.UserID, EmployeeID: worker.EmployeeID, Key: "10000000-0000-4000-8000-000000000080",
+		Before: pc.Values{"address": nil}, Proposed: pc.Values{"address": &address},
+	})
+	authdb.Require(t, "submit hồ sơ fixture thật", err)
+	_, err = profileService.Reject(t.Context(), pc.RejectInput{ActorID: hr.UserID, RequestID: profileRequest.RequestID, Reason: "Cần làm rõ căn cứ tổng hợp."})
+	authdb.Require(t, "reject hồ sơ fixture thật", err)
+	skillRepo, err := postgres.NewSkillChangeRepository(pool, 10*time.Second)
+	authdb.Require(t, "adapter fixture kỹ năng", err)
+	skillService := sk.NewService(skillRepo)
+	skillRequest, err := skillService.Submit(t.Context(), sk.SubmitInput{
+		ActorID: worker.UserID, EmployeeID: worker.EmployeeID, SkillID: skills[25],
+		Key: "20000000-0000-4000-8000-000000000080", Proposed: sk.Values{Level: "BASIC"},
+		Explanation: "Căn cứ tổng hợp để kiểm thông báo kỹ năng.",
+	})
+	authdb.Require(t, "submit kỹ năng fixture thật", err)
+	_, err = skillService.Reject(t.Context(), sk.DecisionInput{ActorID: director.UserID, RequestID: skillRequest.RequestID, ExpectedVersion: 1, Reason: "Cần làm rõ căn cứ tổng hợp."})
+	authdb.Require(t, "reject kỹ năng fixture thật", err)
 	repo, err := postgres.NewProjectRepository(pool, 10*time.Second)
 	authdb.Require(t, "adapter dự án fixture", err)
 	projects := ps.NewService(repo)
@@ -100,7 +127,7 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 	group, err := structure.CreateGroup(t.Context(), st.GroupCommand{ActorID: lead.UserID, ProjectID: project.ID, Changes: st.GroupValues{Name: "Nhóm phân công"}})
 	authdb.Require(t, "tạo nhóm qua adapter", err)
 	for i := 1; i <= 27; i++ {
-		_, err = structure.CreateTask(t.Context(), st.TaskCommand{ActorID: lead.UserID, ProjectID: project.ID, Changes: st.Spec{GroupID: group.ID, Code: fmt.Sprintf("MAS-%02d", i), Name: fmt.Sprintf("Công việc phân công %02d", i), Description: "Dữ liệu tổng hợp kiểm luồng phân công.", Criteria: "Lưu cùng lượt giao và thông báo.", Estimate: "2.50", Priority: "MEDIUM", Requirements: []st.RequirementValue{{SkillID: skills[0], Level: "BASIC", Weight: 3, Mandatory: true}}}})
+		_, err = structure.CreateTask(t.Context(), st.TaskCommand{ActorID: lead.UserID, ProjectID: project.ID, Changes: st.Spec{GroupID: group.ID, Name: fmt.Sprintf("Công việc phân công %02d", i), Description: "Dữ liệu tổng hợp kiểm luồng phân công.", Criteria: "Lưu cùng lượt giao và thông báo.", Estimate: "2.50", Priority: "MEDIUM", Requirements: []st.RequirementValue{{SkillID: skills[0], Level: "BASIC", Weight: 3, Mandatory: true}}}})
 		authdb.Require(t, "tạo công việc bằng adapter", err)
 	}
 	_, err = pool.Exec(t.Context(), `CREATE FUNCTION mas_ui_write_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.adjust_reason='MAS_UI_DB' THEN RAISE EXCEPTION 'fixture write timeout' USING ERRCODE='57014'; END IF; RETURN NEW; END $$;
@@ -108,10 +135,11 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 	authdb.Require(t, "fault DB chỉ trong fixture", err)
 	handler, err := app.AuthHandlerWithMail(&config.Config{AppEnv: "dev", AppOrigin: origin, SessionTTL: 8 * time.Hour}, pool, systemClock{}, assignmentUIMail{})
 	authdb.Require(t, "composition root thật", err)
-	var meUnavailable, readUnavailable, loseNext, dropNext atomic.Bool
-	var lostResponses atomic.Uint64
+	var meUnavailable, readUnavailable, readWriteUnavailable, loseNext, dropNext atomic.Bool
+	var lostResponses, lostStartResponses atomic.Uint64
 	wrapped := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if (r.URL.Path == "/api/auth/me" && meUnavailable.Load()) || (r.Method == http.MethodGet && readUnavailable.Load() && (strings.HasPrefix(r.URL.Path, "/api/personnel") || strings.HasPrefix(r.URL.Path, "/api/projects"))) {
+		if (r.URL.Path == "/api/auth/me" && meUnavailable.Load()) || (r.Method == http.MethodGet && readUnavailable.Load() && (strings.HasPrefix(r.URL.Path, "/api/personnel") || strings.HasPrefix(r.URL.Path, "/api/projects") || strings.HasPrefix(r.URL.Path, "/api/my-tasks") || strings.HasPrefix(r.URL.Path, "/api/notifications"))) ||
+			(r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/notifications/") && strings.HasSuffix(r.URL.Path, "/read") && readWriteUnavailable.Load()) {
 			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(503)
@@ -119,25 +147,30 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 			return
 		}
 		confirm := r.Method == http.MethodPost && r.URL.Path == fmt.Sprintf("/api/projects/%d/assignments", project.ID)
-		if confirm && dropNext.Swap(false) {
-			// Mất kết nối trước handler chỉ kiểm nhánh unknown + RESULT_NOT_FOUND.
+		start := r.Method == http.MethodPost && r.URL.Path == fmt.Sprintf("/api/projects/%d/start", project.ID)
+		if (confirm || start) && dropNext.Swap(false) {
+			// Ngắt trước handler vẫn phải báo chưa rõ; GET không chứng minh POST đã rollback.
 			conn, _, e := w.(http.Hijacker).Hijack()
 			if e == nil {
 				_ = conn.Close()
 			}
 			return
 		}
-		if !confirm || !loseNext.Swap(false) {
+		if !(confirm || start) || !loseNext.Swap(false) {
 			handler.ServeHTTP(w, r)
 			return
 		}
 		output := httptest.NewRecorder()
 		handler.ServeHTTP(output, r)
-		if output.Code == http.StatusCreated {
+		if (confirm && output.Code == http.StatusCreated) || (start && output.Code == http.StatusOK) {
 			// Commit thật đã được handler xác nhận trước khi đóng socket trả kết quả.
 			conn, _, e := w.(http.Hijacker).Hijack()
 			if e == nil {
-				lostResponses.Add(1)
+				if start {
+					lostStartResponses.Add(1)
+				} else {
+					lostResponses.Add(1)
+				}
 				_ = conn.Close()
 			}
 			return
@@ -157,13 +190,14 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 	stopCtx, stop := signal.NotifyContext(t.Context(), os.Interrupt, syscall.SIGTERM, syscall.SIGUSR1)
 	defer stop()
 	faults := make(chan os.Signal, 1)
-	signal.Notify(faults, syscall.SIGUSR2, syscall.SIGHUP, syscall.SIGALRM, syscall.SIGQUIT, syscall.SIGWINCH)
+	signal.Notify(faults, syscall.SIGUSR2, syscall.SIGHUP, syscall.SIGALRM, syscall.SIGQUIT, syscall.SIGWINCH, syscall.SIGTTIN, syscall.SIGTTOU, syscall.SIGXCPU)
 	defer signal.Stop(faults)
 	timer := time.NewTimer(50 * time.Minute)
 	defer timer.Stop()
 	t.Logf("Assignment UI ready: 18080 origin=%s PID=%d project=%d worker=%d lead=%d PM=%d skills=%d..%d", origin, os.Getpid(), project.ID, worker.EmployeeID, lead.EmployeeID, pm.EmployeeID, skills[0], skills[len(skills)-1])
-	t.Log("SIGUSR1 cleanup; SIGUSR2 trách nhiệm + me503; SIGHUP limited + me503; SIGALRM GET503; SIGQUIT mất phản hồi sau commit; SIGWINCH ngắt trước confirm")
-	lostResponsibility, limited := false, false
+	t.Logf("Mixed reader fixture: profile request=%d skill request=%d; task notification chỉ từ Confirm browser", profileRequest.RequestID, skillRequest.RequestID)
+	t.Log("SIGUSR1 cleanup; SIGUSR2 mất PTCM; SIGHUP limited PTCM; SIGALRM GET503; SIGQUIT mất phản hồi Confirm/Start sau commit; SIGWINCH ngắt trước Confirm/Start; SIGTTIN read503; SIGTTOU mất PM; SIGXCPU limited người nhận; mất quyền/limited kèm me503")
+	lostResponsibility, limited, lostPM, workerLimited := false, false, false, false
 	running := true
 	for running {
 		select {
@@ -196,9 +230,23 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 				loseNext.Store(true)
 			case syscall.SIGWINCH:
 				dropNext.Store(true)
+			case syscall.SIGTTIN:
+				readWriteUnavailable.Store(!readWriteUnavailable.Load())
+			case syscall.SIGTTOU:
+				lostPM = !lostPM
+				pmID := pm.EmployeeID
+				if lostPM {
+					pmID = director.EmployeeID
+				}
+				_, err = pool.Exec(t.Context(), `UPDATE projects SET pm_employee_id=$2 WHERE project_id=$1`, project.ID, pmID)
+				authdb.Require(t, "đổi PM fixture", err)
+			case syscall.SIGXCPU:
+				workerLimited = !workerLimited
+				_, err = pool.Exec(t.Context(), `UPDATE users SET must_change_password=$2 WHERE user_id=$1`, worker.UserID, workerLimited)
+				authdb.Require(t, "limited người nhận fixture", err)
 			}
-			meUnavailable.Store(lostResponsibility || limited)
-			t.Logf("Fault fixture: trách nhiệm mất=%t limited=%t GET503=%t", lostResponsibility, limited, readUnavailable.Load())
+			meUnavailable.Store(lostResponsibility || limited || lostPM || workerLimited)
+			t.Logf("Fault fixture: mất PTCM=%t limited PTCM=%t mất PM=%t limited người nhận=%t GET503=%t read503=%t", lostResponsibility, limited, lostPM, workerLimited, readUnavailable.Load(), readWriteUnavailable.Load())
 		}
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -214,5 +262,15 @@ func TestManualAssignmentUIDemoServer(t *testing.T) {
 	if assignments != notifications || assignments != assignedTasks || invalid != 0 {
 		t.Fatal("phân công/thông báo hoặc rollback fault không khớp")
 	}
-	t.Logf("Assignment UI cleanup: assignments=%d notifications=%d assignedTasks=%d lostResponses=%d; bước browser ghi riêng", assignments, notifications, assignedTasks, lostResponses.Load())
+	var started, invalidStarted, taskExecution int
+	err = pool.QueryRow(t.Context(), `SELECT
+ (SELECT count(*) FROM project_status_history WHERE project_id=$1 AND new_status='IN_PROGRESS'),
+ (SELECT count(*) FROM project_status_history WHERE project_id=$1 AND new_status='IN_PROGRESS' AND (old_status<>'PLANNING' OR actor_id<>$2))+
+ (SELECT count(*) FROM projects p WHERE p.project_id=$1 AND (p.status='IN_PROGRESS') IS DISTINCT FROM EXISTS(SELECT 1 FROM project_status_history h WHERE h.project_id=p.project_id AND h.new_status='IN_PROGRESS')),
+ (SELECT count(*) FROM tasks WHERE current_assignee_id IS NOT NULL AND status<>'ASSIGNED')`, project.ID, pm.UserID).Scan(&started, &invalidStarted, &taskExecution)
+	authdb.Require(t, "đối soát Start và việc chỉ đọc", err)
+	if started > 1 || invalidStarted != 0 || taskExecution != 0 {
+		t.Fatal("Start/history hoặc trạng thái task thay đổi ngoài phạm vi MAS")
+	}
+	t.Logf("Assignment UI cleanup: assignments=%d notifications=%d assignedTasks=%d lostResponses=%d started=%d lostStartResponses=%d; bước browser ghi riêng", assignments, notifications, assignedTasks, lostResponses.Load(), started, lostStartResponses.Load())
 }

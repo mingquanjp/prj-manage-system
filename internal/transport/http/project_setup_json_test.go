@@ -11,7 +11,7 @@ import (
 )
 
 const projectJSONCreate = `{"project_code":" PST-01 ","project_name":" Dự án ","pm_employee_id":142,"start_date":"2026-12-10","planned_end_date":"2027-01-14","priority":"HIGH","description":null,"note":null}`
-const projectJSONSpec = `{"task_group_id":12,"task_code":" TASK-01 ","task_name":" Công việc ","description":" Đầu ra ","acceptance_criteria":" Tiêu chí ","estimate_hours":"1.00","priority":"HIGH","requirements":[{"skill_id":5,"required_level":"BASIC","weight":1,"is_mandatory":false}]}`
+const projectJSONSpec = `{"task_group_id":12,"task_name":" Công việc ","description":" Đầu ra ","acceptance_criteria":" Tiêu chí ","estimate_hours":"1.00","priority":"HIGH","requirements":[{"skill_id":5,"required_level":"BASIC","weight":1,"is_mandatory":false}]}`
 
 func TestProjectJSONPresenceAndBefore(t *testing.T) {
 	create, err := decodeProjectCreate([]byte(projectJSONCreate))
@@ -34,12 +34,12 @@ func TestProjectJSONPresenceAndBefore(t *testing.T) {
 		t.Fatal("không giữ raw before hoặc null description")
 	}
 	command, err := decodeProjectTask([]byte(`{"expected_before_values":`+projectJSONSpec+`,"changes":`+projectJSONSpec+`}`), true)
-	if err != nil || command.Before.Code != " TASK-01 " || command.Before.Requirements[0].Mandatory || command.ActorID != 0 {
+	if err != nil || command.Before.Requirements[0].Mandatory || command.ActorID != 0 {
 		t.Fatal("không giữ before hoặc mandatory=false")
 	}
 	command.ActorID, command.ID = 42, 7
 	command, err = st.ValidateTask(command, true)
-	if err != nil || command.Before.Code != " TASK-01 " || command.Changes.Code != "TASK-01" || command.Before.Description != " Đầu ra " {
+	if err != nil || command.Before.Description != " Đầu ra " {
 		t.Fatal("chỉ changes được chuẩn hóa")
 	}
 }
@@ -90,7 +90,7 @@ func TestProjectTaskJSONRejectsNestedAndServerFields(t *testing.T) {
 		strings.Replace(projectJSONSpec, `"weight":1`, `"weight":1,"w\u0065ight":2`, 1),
 		strings.Replace(projectJSONSpec, `"weight":1`, `"weight":1,"task_req_id":9`, 1),
 		strings.Replace(projectJSONSpec, `"estimate_hours":"1.00"`, `"estimate_hours":1.00`, 1),
-		strings.Replace(projectJSONSpec, `"task_code":" TASK-01 "`, `"task_code":null`, 1),
+		strings.TrimSuffix(projectJSONSpec, "}") + `,"task_code":"CLIENT-1"}`,
 		strings.Replace(projectJSONSpec, `"requirements":[`, `"status":"ASSIGNED","requirements":[`, 1),
 		strings.Replace(projectJSONSpec, `"requirements":[`, `"project_id":9,"requirements":[`, 1),
 		strings.Replace(projectJSONSpec, `"description":" Đầu ra "`, `"description":"\ud800"`, 1),
@@ -129,7 +129,7 @@ func TestProjectQueryAllowlist(t *testing.T) {
 
 func TestProjectTaskStandardUnicodePayloadFitsBodyLimit(t *testing.T) {
 	// JSON chuẩn của UI với full before+changes phải vừa cap; raw escape phình lớn vẫn chịu cap HTTP.
-	spec := st.Spec{GroupID: 1, Code: strings.Repeat("😀", 30), Name: strings.Repeat("😀", 150), Description: strings.Repeat("😀", 2000), Criteria: strings.Repeat("😀", 2000), Estimate: "99999999.99", Priority: "URGENT"}
+	spec := st.Spec{GroupID: 1, Name: strings.Repeat("😀", 150), Description: strings.Repeat("😀", 2000), Criteria: strings.Repeat("😀", 2000), Estimate: "99999999.99", Priority: "URGENT"}
 	for i := 1; i <= 50; i++ {
 		spec.Requirements = append(spec.Requirements, st.RequirementValue{SkillID: i, Level: "INTERMEDIATE", Weight: 5, Mandatory: true})
 	}

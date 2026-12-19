@@ -363,3 +363,65 @@ Tự review và review độc lập đã sửa: giới hạn query HTML đếm U
 Back dùng blocker của React Router trong server mode; demo giữ router hiện hành. Các hộp giữ/bỏ nháp dùng Dialog sẵn có, không thêm dependency. Lượt agent-desktop bổ sung khép các ca Back/filter/discard/limited/logout nêu trong bảng; review độc lập cuối không phát hiện thêm finding,25 tests tập trung PASS (21 assignment và4 location). Không nhận việc công cụ gửi click thành công là kết quả lưu. Màn375px và summary xác nhận đã được kiểm ở D79-B08; không gán kích thước375px cho các hộp bổ sung chỉ được kiểm trên cửa sổ desktop. Lỗi DB/timeout/commit chưa rõ giữ bằng chứng HTTP/PG và test phân loại; không suy từ việc terminal không có log lỗi.
 
 Cách chạy/dữ liệu/fault/dọn nằm tại [runbook mục13](../../../docs/api/auth-runbook.md#13-datn-7879--tra-cứu-nghề-nghiệp-và-phân-công-thủ-công). Nháp và key chỉ ở bộ nhớ; reload không phục hồi ý định gửi cũ. PM Start, việc cá nhân và mở thông báo task thuộc DATN-80; engine/rank, thay/thu hồi phân công, CV và execution không nằm trong DATN-79. Không nhận toàn FR-045/046 hoặc D04 từ luồng giao đầu.
+
+## DATN-80 / MAS-T09 — PM Start, việc cá nhân và thông báo giao việc
+
+Kiểm ngày13/12/2026, nguồn main `e7dddc62ce288e0dd277c7d3aef34c0ca95281a2` cộng diff chưa commit của `feature/DATN-80-project-start-my-tasks`. Không đổi migration, dependency hoặc API production. Node24.15.0, PostgreSQL18 test do runner xác minh owner/cluster `7705732357505970219`; không dùng localdev/Neon hoặc `.env`. Browser dùng Chrome profile test riêng, thao tác Accessibility qua agent-desktop1.4.0; foreground được người dùng cho phép. Console DevTools chỉ đọc geometry để kiểm viewport, không giả dữ liệu hoặc thay quyền.
+
+### Phạm vi đã kiểm
+
+| Ca | Kết quả và tầng bằng chứng |
+| --- | --- |
+| D80-B01 — PM Start | Browser: hủy xác nhận giữ PLANNING; xác nhận khi chưa phân công báo cần ít nhất một việc đã giao. Sau Confirm thật, PM Start thành công và dự án IN_PROGRESS. Task vẫn ASSIGNED, không mở thao tác execution. |
+| D80-B02 — hai tab | Hai tab PM cùng đọc dự án; tab thứ hai đã mở xác nhận trước khi tab thứ nhất Start. Sau Start, tab thứ hai cập nhật IN_PROGRESS và đóng xác nhận cũ; không gửi POST thứ hai. Đây là kiểm cập nhật UI, không nhận đã tái hiện HTTP409 từ tab cũ. Race Start/Start và mã lỗi được regression PG/HTTP bằng tests hiện có. |
+| D80-B03 — nhận việc | PTCM Confirm thật MAS-01 cho nhân viên FIX-4. Nhân viên mở thông báo tới `/my-tasks?task_id=1`: thấy PLANNING/Dự án chưa bắt đầu, đặc tả và người giao FIX-3. Mở lại sau PM Start thấy IN_PROGRESS/ASSIGNED; vẫn chỉ đọc. |
+| D80-B04 — read503 | Browser: own GET thành công vẫn mở chi tiết khi POST read bị503 kiểm soát. Sau Escape, thông báo kết quả read chưa rõ hiển thị; mở lại panel vẫn3 chưa đọc. Tắt fault và chủ động read đúng dòng TASK thì count còn2. Không tự replay submit/Start hoặc read. |
+| D80-B05 — panel trộn | Browser: mở panel không read, unread filter loại TASK vừa đọc đúng; thông báo hồ sơ và kỹ năng vẫn mở đúng self detail đã từ chối. Sau đọc ba loại, unread count0. Hồ sơ/kỹ năng fixture được chuẩn bị bằng Submit/Reject thật; không thay Confirm qua browser. |
+| D80-B06 — list/detail | Browser: tìm MAS-01, query/status/project/page có trang rỗng đúng dữ liệu; deep link9999 báo own404 và không giữ nội dung detail cũ. Đóng detail giữ query, Escape trả focus heading khi mở từ thông báo. Case mất quyền của chính row đang nằm trong list được kiểm resource tests riêng, không nhận ID9999 là phép kiểm thu hồi assignment thật. |
+| D80-B07 — quyền/phiên/lỗi đọc | Browser: thay PM khi xác nhận đang mở dọn thông tin dự án và thao tác cũ; GET own503 báo lỗi, không demo fallback. Limited người nhận kèm me503 chỉ còn màn Chưa thể xác nhận phiên, không giữ list/detail. Khôi phục rồi kiểm lại phiên được; logout/Back vẫn login. |
+| D80-B08 — mobile | Browser + đo DOM readonly: viewport375, document375, detail375; danh sách có table680 trong vùng341, document không tràn ngang. Panel343. Xem screenshot local của cửa sổ test để kiểm bố cục; không suy mọi thiết bị từ viewport này. |
+| D80-B09 — đóng khung | Browser lượt bổ sung trên PG thật, viewport375: click nút Tải lại danh sách ngoài panel làm khung đóng; nút Đóng và Escape trả focus về chuông. Count2 không đổi sau mở/đóng; chỉ thao tác khung và GET danh sách, không gửi Confirm/Start trong lượt này. |
+| D80-B10 — Start mất phản hồi | Browser: Confirm thật chuẩn bị một task, rồi socket bị đóng sau Start đã commit. UI giữ chưa rõ và khóa gửi lại; GET thủ công thấy IN_PROGRESS, không suy actor từ trạng thái. Cleanup có đúng1 history Start và1 lostStartResponses. |
+
+### Kiểm tự động và review
+
+- `pnpm check` trên Node24: PASS400 FE tests và15 harness tests; lint/format/typecheck/build PASS, không skip. Vite vẫn cảnh báo chunk trên500KiB; không đổi ngưỡng hoặc bỏ check.
+- Cổng static MAS tại tickets mục4: PASS78 tests, không skip; feature-plan10 operation implemented,10 WBS,13 cạnh và10 Mermaid parse được bằng bundle VS Code hiện có. Harness687 nguồn và diff check PASS. Đây là kiểm cấu trúc/nguồn, không thay browser hoặc transaction.
+- `go vet ./...`, `go test ./... -count=1`, `go build ./...`, `go vet -tags=integration,assignmentuidemo ./cmd/server`: PASS.
+- PG regression tuần tự qua runner: migrations68.613s, repository162.311s, HTTP16.950s, server53.311s, localdev1.152s, seed1.262s — PASS. Gồm các test Start/MyTasks từ DATN-76 và HTTP MAS từ DATN-77; không nhận là tests backend mới của DATN-80. Root-empty sau regression PASS0.478s và runner check xác nhận root0 bảng.
+- Browser lượt chính: `TestManualAssignmentUIDemoServer` PASS1191.17s (package1191.653s). Đối soát1 assignment/1 TASK notification/1 assigned task/1 history Start đúng PM, không execution hoặc ghi từ marker lỗi. Root-empty trước lượt bổ sung PASS0.557s.
+- Review độc lập phát hiện own detail404 còn giữ row cũ trong page. Đã bỏ snapshot page liên quan, abort/vô hiệu list đang chờ; hai regression mới chặn đóng panel hoặc GET muộn khôi phục row ngoài quyền. Review lại và12 focused MyTasks tests PASS. PM Start và thông báo được agent khác đối chiếu business/contract/convention;51 focused tests PASS. Review/unit không thay browser/PG.
+
+### Cách chạy lại và giới hạn
+
+Dùng [runbook mục14](../../../docs/api/auth-runbook.md#14-datn-80--pm-bắt-đầu-dự-án-và-việc-cá-nhân), cổng `fe` tại [tickets mục4](../../../docs/proposals/backend-manual-assignment-tickets.md#4-cổng-kiểm-theo-phạm-vi). Khi sửa Go/harness, chạy thêm cổng Go; suite PG dùng các package và runner trong runbook, tuần tự với browser.
+
+FR-033 được kiểm phần PM Start và việc giao trước/sau Start trong MAS. FR-049 giữ Partial: mới đọc việc hiện giao, chưa có lịch sử đóng góp sau ended. FR-059/060 chỉ nhận phần thông báo hồ sơ/kỹ năng/TASK đã nối, không toàn miền. Không mở task Start/Pause/Resume/log/nộp, assignment thay/thu hồi, engine hoặc sự kiện project Start.
+
+Browser lượt bổ sung Start mất phản hồi sau commit: PASS222.82s (package223.301s),1 assignment/1 TASK notification/1 assigned task/1 history Start và lostStartResponses=1. UI giữ chưa rõ, chỉ GET thủ công để đối soát IN_PROGRESS; không tự POST lại hoặc suy actor từ trạng thái. Lượt đóng khung bổ sung PASS87.20s (package87.439s),0 assignment/0 TASK notification/0 Start; chỉ kiểm UI/reader. Root-empty cuối PASS0.529s, xác nhận root0 bảng và không còn DB case bỏ lại; runner check giữ PG18/owner/cluster. Backend và Vite test đã dừng. Lỗi socket hang up của proxy trong ca lost-response là fault sau commit có kiểm soát, không phải kết quả checker frontend thất bại. Fault503/socket kiểm soát không đại diện DB vật lý outage hoặc mọi lỗi mạng. HTTPS/Neon/deploy/pentest chưa kiểm trong task này. Chưa commit/push hoặc thay đổi Jira.
+
+## Bổ sung DATN-80 — mã công việc và phản hồi UI, 17/12/2026
+
+Nguồn: main `e7dddc62ce288e0dd277c7d3aef34c0ca95281a2` cộng diff chưa commit trên `feature/DATN-80-project-start-my-tasks`. Đây là lượt bổ sung có migration10 và thay contract input PST; kết quả13/12 ở trên chỉ áp dụng snapshot cũ. Không thêm dependency hoặc thay quyền/phân công.
+
+### Thay đổi và bằng chứng
+
+| Phần | Kiểm đã chạy |
+| --- | --- |
+| Cấp mã theo dự án | Migration10 giữ ID/mã/timestamp cũ, giữ chỗ hậu tố hợp lệ; counter/task/requirements/history cùng transaction. `TestTaskCodeMigrationEmptyDownUp`, `TestTaskCodeMigrationPreservesLegacyAndReservesSuffix` và `TestTaskCodesConcurrentCreateAndPreservation` chạy PG thật: nâng legacy, down/up, từ chối down mất trạng thái, create hai connection/barrier, không dùng lại mã sau xóa trên DB case, mã cũ bất biến, prefix30/số cuối và hết miền. |
+| API | `TestProjectStructureHTTPAutomaticTaskCode`: create không gửi mã nhận STRUCTURE-1; client gửi mã trong create/before/changes bị400; GET không đổi; create cùng tên lần tiếp nhận STRUCTURE-2. Các ca fault ghi task/requirements/history kiểm counter rollback cùng dữ liệu. |
+| Browser tạo/sửa | agent-desktop1.4.0 trên Chrome test riêng, FE5175 → backend18080 → PG18 test owned. PTCM tạo task bằng form không có ô nhập mã: nhận MAS-UI-28, sửa tên và reload vẫn mã đó. Thiếu kỹ năng hiện validation tại form; GET danh sách trước create hợp lệ xác nhận chưa có task trùng tên. Không dùng request HTTP giả hoặc ghi SQL thay các bước này. |
+| Phản hồi và bố cục | Browser: login sai mật khẩu hiện lỗi tại form, logout có toast; Start thiếu assignment giữ cảnh báo và focus về nút. Confirm thật cho FIX-4 và PM Start sau đó có toast thành công, dự án IN_PROGRESS. Bỏ link Thông tin dự án lặp dưới tab; giữ tên/mã dự án ở workspace cha. |
+| Màn nhỏ và hồi quy đọc | Đọc geometry qua Console DevTools chỉ đọc: login viewport375/document375/card343; nhân viên đọc task MAS-UI-1 với project IN_PROGRESS/task ASSIGNED, detail375/document375. Source/adapter tiếp tục giữ unknown như cảnh báo cần GET đối soát; lượt này không chạy lại browser fault mất phản hồi hoặc mọi panel/profile/skill ở viewport375. |
+| Review | Review độc lập backend/migration và frontend/convention. Đã xử lý backfill làm đổi updated_at, no-op dùng thông tin trung tính, toast cũ khi bắt đầu thao tác, vòng đời pause/timer, cảnh báo khi refresh nền và fallback focus. Không còn finding P1/P2 từ review nguồn; review không thay kiểm PG/browser. |
+
+### Kết quả kiểm và dọn
+
+- Frontend: `pnpm check` PASS404 tests và15 harness tests; lint/format/typecheck/build PASS. Toast không tự chuyển lỗi hoặc kết quả chưa rõ thành success; hai regression auth mới kiểm success chỉ hiện một lần. Test resource kiểm no-op trung tính và cảnh báo Start giữ qua refresh nền.
+- Static: bộ78 tests tại cổng MAS, có parser Mermaid hiện hữu, PASS78/0skip; feature-plan10 operation/10WBS/13cạnh/10sơ đồ. Contract PST vẫn13 operation; TaskSpec không nhận mã, TaskSummary trả mã chỉ đọc tối đa41 ký tự.
+- Go: `go vet ./...`, `go test ./... -count=1`, `go build ./...` và vet harness với tag `integration,assignmentuidemo` PASS.
+- PG tuần tự qua runner sở hữu: migrations69.334s, repository146.571s, server53.770s, localdev1.165s, seed1.329s PASS. HTTP lượt đầu phát hiện ca cũ còn giả định mã nhập tay; sửa thành ca từ chối client truyền mã, giữ assertion không ghi ngoài dự kiến. Chạy lại toàn package HTTP PASS17.355s. Không nhận lượt đầu toàn suite là PASS.
+- Browser harness `TestManualAssignmentUIDemoServer` PASS756.20s (package756.695s); cleanup1 assignment/1 TASK notification/1 assigned task/1 Start, không lost-response fault trong lượt này. Root-empty PASS0.534s; runner xác minh PG18/owner/root0 bảng/cluster7705732357505970219.
+- Harness18080 và Vite test5175 đã dừng. Lượt `pnpm dev` của Quân ở5174/8080 được giữ nguyên; backend cũ cần dừng/chạy lại để dùng schema10. Không áp DB dev đang chạy hoặc Neon.
+
+Cách chạy lại tại [runbook mục15](../../../docs/api/auth-runbook.md#15-mã-công-việc-tự-động-và-ui-tiếp-nối-17122026). Không nhận đã kiểm mọi thiết bị, browser fault mới, HTTPS/deploy hoặc custom trigger/schema drift ngoài nguồn migration chuẩn. Mã lịch sử không được đổi; down không thay backup. Chưa commit/push hoặc thay Jira.

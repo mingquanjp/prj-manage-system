@@ -104,7 +104,7 @@ func pstHTTPSkill(t *testing.T, f *authdb.Fixture, name string) int {
 }
 
 func pstHTTPTaskSpec(group, skill int) st.Spec {
-	return st.Spec{GroupID: group, Code: "TASK%_", Name: "Công việc mẫu", Description: "Đầu ra kiểm được", Criteria: "Tiêu chí nghiệm thu", Estimate: "1.5", Priority: "HIGH", Requirements: []st.RequirementValue{{SkillID: skill, Level: "INTERMEDIATE", Weight: 3, Mandatory: false}}}
+	return st.Spec{GroupID: group, Name: "Công việc mẫu", Description: "Đầu ra kiểm được", Criteria: "Tiêu chí nghiệm thu", Estimate: "1.5", Priority: "HIGH", Requirements: []st.RequirementValue{{SkillID: skill, Level: "INTERMEDIATE", Weight: 3, Mandatory: false}}}
 }
 
 func TestProjectSetupHTTPPostgresDirectorPMLeadAndCanonicalDTO(t *testing.T) {

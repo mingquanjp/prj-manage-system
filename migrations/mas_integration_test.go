@@ -35,16 +35,16 @@ func TestMASEmptyUpgradeAndHistoricalDownUp(t *testing.T) {
 	m := db.OpenMigrator(t, migrations.FS)
 	authdb.Require(t, "dựng head8 rỗng", m.Migrate(migrations.PSTVersion))
 	before := masSchemaSnapshot(t, db)
-	authdb.Require(t, "nâng MAS rỗng", m.Up())
+	authdb.Require(t, "nâng MAS rỗng", m.Migrate(migrations.MASVersion))
 	head(t, m, migrations.MASVersion)
 	assertMASPresent(t, db)
-	if !errors.Is(m.Up(), migrate.ErrNoChange) {
+	if !errors.Is(m.Migrate(migrations.MASVersion), migrate.ErrNoChange) {
 		t.Fatal("up head lặp phải không thay đổi")
 	}
 	authdb.Require(t, "down MAS rỗng", m.Steps(-1))
 	head(t, m, migrations.PSTVersion)
 	sameJSON(t, before, masSchemaSnapshot(t, db))
-	authdb.Require(t, "up MAS lại", m.Up())
+	authdb.Require(t, "up MAS lại", m.Migrate(migrations.MASVersion))
 	assertMASPresent(t, db)
 }
 
@@ -52,7 +52,7 @@ func TestMASUpgradePreservesPSTAndExistingDomains(t *testing.T) {
 	db, m := masLegacy(t)
 	before := masDataSnapshot(t, db)
 	schema8 := masSchemaSnapshot(t, db)
-	authdb.Require(t, "nâng MAS có dữ liệu PST hợp lệ", m.Up())
+	authdb.Require(t, "nâng MAS có dữ liệu PST hợp lệ", m.Migrate(migrations.MASVersion))
 	head(t, m, migrations.MASVersion)
 	assertMASPresent(t, db)
 	sameJSON(t, before, masDataSnapshot(t, db))
@@ -70,7 +70,7 @@ func TestMASUpgradePreservesPSTAndExistingDomains(t *testing.T) {
 	head(t, m, migrations.PSTVersion)
 	sameJSON(t, before, masDataSnapshot(t, db))
 	sameJSON(t, schema8, masSchemaSnapshot(t, db))
-	authdb.Require(t, "nâng lại MAS giữ dữ liệu", m.Up())
+	authdb.Require(t, "nâng lại MAS giữ dữ liệu", m.Migrate(migrations.MASVersion))
 	sameJSON(t, before, masDataSnapshot(t, db))
 	assertMASPresent(t, db)
 }
@@ -80,7 +80,7 @@ const masManualInsert = `INSERT INTO assignments(task_id,employee_id,assigned_by
 
 func TestMASAssignmentConstraintsAndForeignKeys(t *testing.T) {
 	db, m := masLegacy(t)
-	authdb.Require(t, "nâng MAS cho ràng buộc", m.Up())
+	authdb.Require(t, "nâng MAS cho ràng buộc", m.Migrate(migrations.MASVersion))
 	exec(t, db.Conn, masManualInsert)
 	for _, tc := range []struct{ name, sql, state string }{
 		{"one open assignment per task", masManualInsert, "23505"},
@@ -190,7 +190,7 @@ func TestMASPreflightRefusesLegacyDriftAndDependenciesBeforeDirty(t *testing.T) 
 			db, m := masLegacy(t)
 			exec(t, db.Conn, tc.sql)
 			before, schema := masDataSnapshot(t, db), masSchemaSnapshot(t, db)
-			err := m.Up()
+			err := m.Migrate(migrations.MASVersion)
 			if err == nil || !strings.HasPrefix(err.Error(), "MAS:") {
 				t.Fatal("preflight phải từ chối bằng lỗi rút gọn trước dirty")
 			}
@@ -224,7 +224,7 @@ func TestMASDownRefusesDataStartAndDependencies(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, m := masLegacy(t)
-			authdb.Require(t, "nâng MAS", m.Up())
+			authdb.Require(t, "nâng MAS", m.Migrate(migrations.MASVersion))
 			exec(t, db.Conn, tc.sql)
 			before, schema := masDataSnapshot(t, db), masSchemaSnapshot(t, db)
 			err := m.Steps(-1)
@@ -244,7 +244,7 @@ func TestMASDDLFailureRollsBackAndKeepsDirtyMetadata(t *testing.T) {
 			db, m := masLegacy(t)
 			target := migrations.MASVersion
 			if direction == "down" {
-				authdb.Require(t, "nâng MAS trước fault down", m.Up())
+				authdb.Require(t, "nâng MAS trước fault down", m.Migrate(migrations.MASVersion))
 				target = migrations.PSTVersion
 			}
 			m.Close(t)
@@ -252,7 +252,7 @@ func TestMASDDLFailureRollsBackAndKeepsDirtyMetadata(t *testing.T) {
 			broken := db.OpenMigrator(t, pstFaultSource(t, "000009_manual_assignment."+direction+".sql", "after DDL"))
 			var err error
 			if direction == "up" {
-				err = broken.Up()
+				err = broken.Migrate(migrations.MASVersion)
 			} else {
 				err = broken.Steps(-1)
 			}
@@ -265,7 +265,7 @@ func TestMASDDLFailureRollsBackAndKeepsDirtyMetadata(t *testing.T) {
 			assertPCADirty(t, db, target)
 			retry := db.OpenMigrator(t, migrations.FS)
 			var dirty migrate.ErrDirty
-			if !errors.As(retry.Up(), &dirty) || dirty.Version != target {
+			if !errors.As(retry.Migrate(migrations.MASVersion), &dirty) || dirty.Version != target {
 				t.Fatal("dirty phải chặn retry, không force version")
 			}
 		})
@@ -279,7 +279,7 @@ func TestMASPostPreflightGuardUnderDDL(t *testing.T) {
 				db, m := masLegacy(t)
 				target := migrations.MASVersion
 				if direction == "down" {
-					authdb.Require(t, "nâng MAS trước guard down", m.Up())
+					authdb.Require(t, "nâng MAS trước guard down", m.Migrate(migrations.MASVersion))
 					target = migrations.PSTVersion
 				}
 				m.Close(t)
@@ -291,7 +291,7 @@ func TestMASPostPreflightGuardUnderDDL(t *testing.T) {
 				result := make(chan error, 1)
 				go func() {
 					if direction == "up" {
-						result <- blocked.Up()
+						result <- blocked.Migrate(migrations.MASVersion)
 					} else {
 						result <- blocked.Steps(-1)
 					}
@@ -347,7 +347,7 @@ func masDataSnapshot(t *testing.T, db *authdb.Case) string {
 	}
 	var result string
 	authdb.Require(t, "snapshot dữ liệu MAS chỉ trong bộ nhớ", db.Conn.QueryRow(context.Background(), `SELECT jsonb_build_array(
- (SELECT jsonb_agg(to_jsonb(r) ORDER BY project_id) FROM projects r),
+ (SELECT jsonb_agg(to_jsonb(r)-'next_task_number' ORDER BY project_id) FROM projects r),
  (SELECT jsonb_agg(to_jsonb(r) ORDER BY task_group_id) FROM task_groups r),
  (SELECT jsonb_agg(to_jsonb(r) ORDER BY task_id) FROM tasks r),
  (SELECT jsonb_agg(to_jsonb(r) ORDER BY task_req_id) FROM task_requirements r),

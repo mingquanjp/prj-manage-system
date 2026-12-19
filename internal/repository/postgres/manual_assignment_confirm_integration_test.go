@@ -43,7 +43,7 @@ func masConfirmFixture(t *testing.T, n int) (*authdb.Fixture, authdb.Account, au
 	in := ma.ConfirmInput{ActorID: lead.UserID, ProjectID: project, Key: "11111111-1111-4111-8111-111111111111"}
 	for i := 0; i < n; i++ {
 		cmd := structureInput(lead.UserID, project, group, skill)
-		cmd.Changes.Code = fmt.Sprintf("MAS-%02d", i)
+		cmd.Changes.Name = fmt.Sprintf("MAS-%02d", i)
 		d, e := structureService(t, f.DB.Conn).CreateTask(t.Context(), cmd)
 		authdb.Require(t, "tạo task qua adapter PST", e)
 		in.Items = append(in.Items, masConfirmDraft(t, f, lead.UserID, project, d.ID, target.EmployeeID))
