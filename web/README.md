@@ -4,17 +4,21 @@
 
 Bố cục nền trung tính, điểm nhấn xanh áp dụng cho khung server, hồ sơ cá nhân/HR, kỹ năng cá nhân/xét duyệt và dự án/công việc. Phong cách này thay bảng màu cũ ở các màn trên. Nguồn thiết kế: `TaskAssign-UI-Handoff-2026-12-10.zip`, nền main `edbc0af`, preview `51158d6`.
 
-Phạm vi gồm 21 file UI production; API, quyền, validation và luồng lưu giữ nguyên. Tiến độ lấy từ server, công việc dừng ở Chờ phân công. Adapter và dữ liệu preview chỉ phục vụ bản thiết kế.
+Phạm vi gồm 21 file UI production; API, quyền, validation và luồng lưu giữ nguyên. Trong lượt tích hợp ngày10/12, tiến độ lấy từ server và công việc dừng ở Chờ phân công; các phần tiếp nối nằm ở mục MAS bên dưới. Adapter và dữ liệu preview chỉ phục vụ bản thiết kế.
 
 Chạy `pnpm dev` tại `web/`, mở <http://127.0.0.1:5174/login>. Tài khoản và cách dọn xem [runbook local](../docs/api/demo-accounts.md). Kết quả kiểm frontend, browser/PG, review và các ca chưa kiểm được ghi tại [evidence giao diện mới](../scripts/authdb/README.md#review-giao-diện-mới--10122026).
 
 ## Đợt tiếp nối17/12 — MAS
 
-URL/phạm vi tra cứu nghề nghiệp và phân công thủ công được Quân xác nhận11/12; [brief UI MAS](../docs/design/manual-assignment-ui.md) giữ nguồn thiết kế duy nhất, [proposal](../docs/proposals/backend-manual-assignment.md) giữ nghiệp vụ và WBS. Mười API MAS đã được nối tại DATN-77. DATN-78 bổ sung tra cứu nghề nghiệp server tại `/personnel`; phân công trong dự án thuộc DATN-79. Phạm vi và kết quả từng tầng được ghi tại [evidence MAS](../scripts/authdb/evidence/mas.md); prototype không thay bằng chứng server.
+URL/phạm vi tra cứu nghề nghiệp và phân công thủ công được Quân xác nhận11/12; [brief UI MAS](../docs/design/manual-assignment-ui.md) giữ nguồn thiết kế duy nhất, [proposal](../docs/proposals/backend-manual-assignment.md) giữ nghiệp vụ và WBS. Mười API MAS đã được nối tại DATN-77. DATN-78 bổ sung tra cứu nghề nghiệp server tại `/personnel`; DATN-79 nối phân công trong dự án; DATN-80 nối PM bắt đầu dự án, việc cá nhân chỉ đọc và thông báo giao việc. Phạm vi và kết quả từng tầng được ghi tại [evidence MAS](../scripts/authdb/evidence/mas.md); prototype không thay bằng chứng server.
+
+## Hoàn thiện thao tác dự án — 17/12/2026
+
+Công việc mới được backend cấp mã theo dự án; mã cũ giữ nguyên và mã không sửa trên form. Canonical PST và SQL plan giữ quy tắc cấp mã, dữ liệu lịch sử và giới hạn. Đăng nhập dùng phong cách xanh/trung tính hiện hành; thao tác thành công dùng toast, lỗi trường nằm cạnh trường và lỗi cần đối soát giữ tại vùng thao tác. Thu gọn tiêu đề phân công và đặt Start cạnh trạng thái dự án. Không thay quyền/luồng phân công hoặc thêm thực hiện công việc. Cổng kiểm: FE, contract, Go/PG và browser trên dữ liệu tổng hợp; kết quả tiếp nối tại [evidence MAS](../scripts/authdb/evidence/mas.md).
 
 ## Hiện trạng
 
-Server UI đã có đăng nhập/đổi mật khẩu lần đầu, tổ chức/tài khoản, hồ sơ cá nhân/HR, kỹ năng MANUAL và thiết lập dự án đến Chờ phân công. Prototype phân công/thực hiện/CV vẫn tách mode demo; không dùng chúng làm bằng chứng backend. [Nguồn theo miền](../docs/README.md#nguồn-theo-feature) giữ contract, bàn giao và giới hạn.
+Server UI đã có đăng nhập/đổi mật khẩu lần đầu, tổ chức/tài khoản, hồ sơ cá nhân/HR, kỹ năng MANUAL, thiết lập dự án và phân công thủ công. DATN-80 nối PM Start và `/my-tasks` chỉ đọc. Thực hiện task/CV vẫn thuộc mode demo; không dùng prototype làm bằng chứng backend. [Nguồn theo miền](../docs/README.md#nguồn-theo-feature) giữ contract, bàn giao và giới hạn.
 
 ## Chạy local
 

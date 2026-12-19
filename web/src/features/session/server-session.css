@@ -1,0 +1,83 @@
+.server-session {
+  --background: #ffffff;
+  --foreground: #172b4d;
+  --primary: #0c66e4;
+  --border: #dfe1e6;
+  --accent: #eef1f6;
+  --muted-foreground: #596579;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 32px 20px;
+  background: #f7f8fa;
+  color: var(--foreground);
+}
+.session-container {
+  width: 100%;
+  max-width: 460px;
+}
+.session-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 28px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+.session-brand-mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+}
+.session-brand-mark svg {
+  width: 22px;
+  height: 22px;
+}
+.session-card {
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 16px #091e420d;
+}
+.session-eyebrow {
+  margin-bottom: 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.session-input {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #b7c0ce;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--foreground);
+  font-size: 14px;
+}
+.session-input:hover {
+  background: #f7f8fa;
+}
+.session-submit {
+  min-height: 44px;
+}
+.session-footer {
+  margin-top: 24px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  .server-session {
+    padding: 24px 16px;
+  }
+  .session-card {
+    padding: 24px 20px;
+  }
+}

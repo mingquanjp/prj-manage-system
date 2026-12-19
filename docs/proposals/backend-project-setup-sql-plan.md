@@ -2,6 +2,12 @@
 
 Ngày 05/12/2026. Thiết kế theo [proposal PST](backend-project-setup.md) và [canonical HTTP](../api/project-setup.openapi.json); không là script SQL thực thi độc lập. Nền repo `64d4bb6`, head `000007`; T02 phải kiểm lại trước khi chọn migration mới, dự kiến `000008`. Không sửa migration 000001–000007. Đợt chuẩn bị không chạy DB.
 
+## Cập nhật mã công việc — 17/12/2026
+
+Migration `000010` giữ nguyên ID, mã và liên kết cũ; mở `tasks.task_code` lên VARCHAR(41), cập nhật CHECK độ dài, thêm `projects.next_task_number` BIGINT NOT NULL mặc định1 với giới hạn1–2147483648 (giá trị cuối là đã hết số). Counter khởi tạo sau hậu tố số lớn nhất của mã cũ khớp tiền tố dự án và số decimal dương không zero đầu, trong miền int32; các mã còn lại giữ nguyên. Backfill giữ timestamp cũ bằng cách tắt đúng trigger updated_at hiện hành dưới khóa độc quyền rồi bật lại trong cùng transaction. Không sửa migration1–9.
+
+Writer khóa dự án theo giao thức hiện hành, cấp số và tăng counter cùng transaction task/requirements/history; lỗi ghi rollback toàn bộ. Hậu tố đã cấp không dùng lại sau xóa task. PATCH không đổi mã. Counter không đưa vào projection dự án hoặc API. Down chỉ khi có thể thu về schema cũ mà không cắt mã hoặc mất trạng thái cấp số; kiểm riêng metadata dirty theo driver. Kiểm PG bổ sung: nâng có dữ liệu cũ, prefix dài/Unicode, số có zero đầu, create đồng thời, rollback cấp số, mã cũ không đổi qua PATCH và từ chối client gửi task_code.
+
 ## 1. Preflight và đường nâng cấp
 
 Dùng runner [authdb](../../scripts/authdb/README.md) xác minh PostgreSQL 18 test thuộc quyền sở hữu, owner/system-ID/head/dirty và drift qua metadata thực. Không dùng DATABASE_URL/.env/Neon thay thế; không chạy các suite DB song song. Nâng DB rỗng qua migrations lịch sử, không dựng thẳng schema đích. Fixture user_id khác employee_id và dữ liệu auth/OAP/PCA/MSK được giữ.

@@ -67,6 +67,11 @@ async function setup(overrides: Partial<ProjectApi> = {}) {
       })),
     create: async () => project(),
     appoint: async () => project(),
+    start: async () => ({
+      project_id: 8,
+      status: "IN_PROGRESS",
+      started_at: "2026-12-13T01:00:00Z",
+    }),
     ...overrides,
   }
   return {
@@ -438,7 +443,8 @@ test("no-op appointment reports unchanged; busy or limited session cannot send m
   await resource.openAppointment()
   await resource.saveAppointment()
   assert.equal(patches, 1)
-  assert.match(resource.getSnapshot().message, /không thay đổi/)
+  assert.match(resource.getSnapshot().notice, /không thay đổi/)
+  assert.equal(resource.getSnapshot().noticeKind, "info")
   await resource.openAppointment()
   ctx.change({ must_change_password: true, system_roles: [] })
   await ctx.session.refresh()
@@ -473,4 +479,240 @@ test("losing Director without editor drops privileged list and ignores in-flight
   assert.equal(resource.getSnapshot().page, undefined)
   assert.equal(resource.getSnapshot().denied, true)
   disconnect()
+})
+
+test("PM Start requires current PM and explicit confirmation, keeps task state outside UI mutation", async () => {
+  let posts = 0
+  const ctx = await setup({
+    start: async (id, csrf) => {
+      posts++
+      assert.equal(id, 8)
+      assert.equal(csrf, "token")
+      return { project_id: 8, status: "IN_PROGRESS", started_at: "2026-12-13T01:00:00Z" }
+    },
+  })
+  const resource = createProjectDetailResource(ctx.api, ctx.session, 8)
+  const disconnect = resource.connect()
+  await resource.load()
+  await resource.start()
+  assert.equal(posts, 0)
+  resource.openStart()
+  resource.closeStart()
+  await resource.start()
+  assert.equal(posts, 0)
+  resource.openStart()
+  assert.equal(await resource.start(), true)
+  assert.equal(posts, 1)
+  assert.equal(resource.getSnapshot().project?.status, "IN_PROGRESS")
+  assert.equal(resource.canStart(), false)
+  assert.equal(resource.getSnapshot().startConfirmation, false)
+  disconnect()
+  for (const options of [
+    {
+      detail: async () =>
+        project({ pm: { employee_id: 202, employee_code: "EMP202", fullname: "PM khác" } }),
+    },
+    { detail: async () => project({ status: "IN_PROGRESS" }) },
+  ]) {
+    const denied = await setup({ ...options, start: ctx.api.start })
+    const other = createProjectDetailResource(denied.api, denied.session, 8)
+    await other.load()
+    assert.equal(other.canStart(), false)
+    other.openStart()
+    await other.start()
+    assert.equal(posts, 1)
+  }
+})
+
+test("Start error explains no assignment and conflict without false success", async () => {
+  for (const code of ["NO_ASSIGNED_TASKS", "PROJECT_ALREADY_STARTED", "PROJECT_NOT_EDITABLE"]) {
+    let posts = 0
+    const ctx = await setup({
+      start: async () => {
+        posts++
+        throw new AuthError(409, code)
+      },
+    })
+    const resource = createProjectDetailResource(ctx.api, ctx.session, 8)
+    await resource.load()
+    resource.openStart()
+    assert.equal(await resource.start(), false)
+    assert.equal(posts, 1)
+    assert.equal(resource.getSnapshot().project?.status, "PLANNING")
+    assert.equal(resource.getSnapshot().startUncertain, false)
+    if (code === "NO_ASSIGNED_TASKS") {
+      assert.match(resource.getSnapshot().message, /ít nhất một công việc/)
+      assert.equal(resource.getSnapshot().mustReload, false)
+    } else assert.equal(resource.getSnapshot().mustReload, true)
+  }
+})
+
+test("unknown Start stays locked through GET PLANNING; GET IN_PROGRESS reconciles without claiming actor", async () => {
+  let posts = 0,
+    fresh = project()
+  const ctx = await setup({
+    detail: async () => fresh,
+    start: async () => {
+      posts++
+      throw new AuthError(503, "COMMIT_OUTCOME_UNKNOWN")
+    },
+  })
+  const resource = createProjectDetailResource(ctx.api, ctx.session, 8)
+  await resource.load()
+  resource.openStart()
+  await resource.start()
+  assert.equal(resource.getSnapshot().startUncertain, true)
+  await resource.load({ reconcile: false })
+  assert.equal(resource.getSnapshot().mustReload, true)
+  await resource.load()
+  assert.equal(resource.getSnapshot().startUncertain, true)
+  resource.openStart()
+  await resource.start()
+  assert.equal(posts, 1)
+  fresh = project({ status: "IN_PROGRESS" })
+  await resource.load()
+  assert.equal(resource.getSnapshot().startUncertain, false)
+  assert.match(resource.getSnapshot().message, /không xác định ai/)
+  assert.equal(resource.getSnapshot().notice, "")
+  assert.equal(posts, 1)
+})
+
+test("Start in flight ignores double confirmation and leaving prevents late result restoring project", async () => {
+  let resolve: (value: Awaited<ReturnType<ProjectApi["start"]>>) => void = () => {},
+    posts = 0
+  const pending = new Promise<Awaited<ReturnType<ProjectApi["start"]>>>((done) => {
+    resolve = done
+  })
+  const ctx = await setup({
+    start: async () => {
+      posts++
+      return pending
+    },
+  })
+  const resource = createProjectDetailResource(ctx.api, ctx.session, 8)
+  const disconnect = resource.connect()
+  await resource.load()
+  resource.openStart()
+  const writing = resource.start()
+  await Promise.resolve()
+  await resource.start()
+  assert.equal(posts, 1)
+  resource.closeStart()
+  assert.equal(resource.getSnapshot().startConfirmation, true)
+  disconnect()
+  resolve({ project_id: 8, status: "IN_PROGRESS", started_at: "2026-12-13T01:00:00Z" })
+  await writing
+  assert.equal(resource.getSnapshot().project, undefined)
+  assert.equal(resource.getSnapshot().startConfirmation, false)
+  assert.equal(resource.getSnapshot().startUncertain, false)
+  disconnect()
+})
+
+test("Start permission failure clears project before me503 and background PM change closes confirmation", async () => {
+  let fresh = project()
+  const ctx = await setup({
+    detail: async () => fresh,
+    start: async () => {
+      throw new AuthError(403, "FORBIDDEN")
+    },
+  })
+  const resource = createProjectDetailResource(ctx.api, ctx.session, 8)
+  const disconnect = resource.connect()
+  await resource.load()
+  resource.openStart()
+  fresh = project({ pm: { employee_id: 202, employee_code: "EMP202", fullname: "PM mới" } })
+  await resource.load({ reconcile: false })
+  assert.equal(resource.getSnapshot().startConfirmation, false)
+  assert.equal(resource.canStart(), false)
+  fresh = project()
+  await resource.load()
+  resource.openStart()
+  ctx.failMe()
+  await resource.start()
+  assert.equal(resource.getSnapshot().project, undefined)
+  assert.equal(resource.getSnapshot().denied, true)
+  disconnect()
+})
+
+test("limited session or changed employee linkage clears Start confirmation before any POST", async () => {
+  for (const patch of [{ must_change_password: true }, { employee_id: 202 }]) {
+    let posts = 0
+    const ctx = await setup({
+      start: async () => {
+        posts++
+        return { project_id: 8, status: "IN_PROGRESS", started_at: "2026-12-13T01:00:00Z" }
+      },
+    })
+    const resource = createProjectDetailResource(ctx.api, ctx.session, 8)
+    const disconnect = resource.connect()
+    await resource.load()
+    resource.openStart()
+    ctx.change(patch)
+    await ctx.session.refresh()
+    await resource.start()
+    assert.equal(posts, 0)
+    assert.equal(resource.getSnapshot().startConfirmation, false)
+    assert.equal(resource.getSnapshot().project, undefined)
+    disconnect()
+  }
+})
+
+test("leaving while Start waits for CSRF prevents sending POST after the resource is cleared", async () => {
+  let deliverCsrf: (value: string) => void = () => {},
+    entered: () => void = () => {},
+    posts = 0
+  const token = new Promise<string>((done) => {
+    deliverCsrf = done
+  })
+  const csrfEntered = new Promise<void>((done) => {
+    entered = done
+  })
+  const ctx = await setup({
+    start: async () => {
+      posts++
+      return { project_id: 8, status: "IN_PROGRESS", started_at: "2026-12-13T01:00:00Z" }
+    },
+  })
+  const principal = ctx.session.getSnapshot().principal!
+  const session = createAuthSession({
+    me: async () => principal,
+    csrf: async () => {
+      entered()
+      return token
+    },
+    login: async () => principal,
+    logout: async () => {},
+    changePassword: async () => {},
+  })
+  await session.check()
+  const resource = createProjectDetailResource(ctx.api, session, 8)
+  const disconnect = resource.connect()
+  await resource.load()
+  resource.openStart()
+  const writing = resource.start()
+  await csrfEntered
+  disconnect()
+  deliverCsrf("token")
+  await writing
+  assert.equal(posts, 0)
+  assert.equal(resource.getSnapshot().project, undefined)
+})
+
+test("Start eligibility feedback survives background refresh and manual GET clears it", async () => {
+  const ctx = await setup({
+    start: async () => {
+      throw new AuthError(409, "NO_ASSIGNED_TASKS")
+    },
+  })
+  const resource = createProjectDetailResource(ctx.api, ctx.session, 8)
+  await resource.load()
+  resource.openStart()
+  await resource.start()
+  const message = resource.getSnapshot().message
+  assert.ok(message)
+  assert.equal(resource.getSnapshot().notice, "")
+  await resource.load({ reconcile: false })
+  assert.equal(resource.getSnapshot().message, message)
+  await resource.load()
+  assert.equal(resource.getSnapshot().message, "")
 })

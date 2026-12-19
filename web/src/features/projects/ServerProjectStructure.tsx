@@ -1,3 +1,4 @@
+import { FeedbackMessage, SuccessToast } from "@/components/feedback/FeedbackMessage"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useLocation, useNavigate } from "react-router"
 import { PlusIcon, ReloadIcon, MagnifyingGlassIcon, ListBulletIcon } from "@radix-ui/react-icons"
@@ -162,16 +163,11 @@ export function ServerProjectStructure({
           )}
         </div>
       </div>
-      {state.notice && (
-        <p role="status" className="rounded-lg bg-accent p-3 text-sm">
-          {state.notice}
-        </p>
+      {state.noticeKind === "success" && (
+        <SuccessToast message={state.notice} onDismiss={resource.dismissNotice} />
       )}
-      {state.message && (
-        <p role="status" className="rounded-lg bg-accent p-3 text-sm">
-          {state.message}
-        </p>
-      )}
+      {state.noticeKind === "info" && <FeedbackMessage message={state.notice} tone="info" />}
+      <FeedbackMessage message={state.message} tone="warning" />
       {state.mustReload && !state.editor && (
         <Button
           disabled={locked}

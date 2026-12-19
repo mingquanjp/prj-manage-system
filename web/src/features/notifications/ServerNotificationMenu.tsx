@@ -8,6 +8,7 @@ import type { Principal } from "../session/auth-api"
 import type { AuthSession } from "../session/auth-session"
 import { createHrReviewApi } from "../profiles/hr-review-api"
 import { createProfileRequestsApi } from "../profiles/profile-requests-api"
+import { createMyTasksApi } from "../personal-work/my-tasks-api"
 import { createSkillRequestsApi } from "../skills/skill-requests-api"
 import { createServerNotificationsApi, type ServerNotification } from "./server-notifications-api"
 import { createServerNotificationsResource } from "./server-notifications-resource"
@@ -31,6 +32,7 @@ export function ServerNotificationMenu({
   const [selfApi] = useState(() => createProfileRequestsApi())
   const [reviewApi] = useState(() => createHrReviewApi())
   const [skillApi] = useState(() => createSkillRequestsApi())
+  const [myTasksApi] = useState(() => createMyTasksApi())
   const [isOpen, setIsOpen] = useState(false)
   const [openingId, setOpeningId] = useState<number | null>(null)
   const [openError, setOpenError] = useState("")
@@ -43,6 +45,7 @@ export function ServerNotificationMenu({
       selfApi,
       reviewApi,
       skillApi,
+      myTasksApi,
       onState: ({ openingId, message }) => {
         setOpeningId(openingId)
         setOpenError(message)
@@ -185,7 +188,8 @@ export function ServerNotificationMenu({
                       <div className="min-w-0 flex-1">
                         <p className="mb-1 text-xs font-medium text-muted-foreground">
                           {item.resource_type === "SKILL_CHANGE_REQUEST" && "Đề nghị kỹ năng"}
-                          {item.resource_type === "PROFILE_CHANGE_REQUEST" && "Đề nghị hồ sơ"} #
+                          {item.resource_type === "PROFILE_CHANGE_REQUEST" && "Đề nghị hồ sơ"}
+                          {item.resource_type === "TASK" && "Công việc được giao"} #
                           {item.resource_id}
                         </p>
                         <button

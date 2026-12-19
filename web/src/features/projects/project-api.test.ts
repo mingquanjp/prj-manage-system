@@ -197,3 +197,48 @@ test("project create accepts Unicode payload and enforces actual 64 KiB before n
       error.message !== "Không được hiển thị raw message",
   )
 })
+
+test("PM Start sends only expected status with CSRF and rejects wrong result without retry", async () => {
+  const sent: { path: string; init?: RequestInit }[] = []
+  const result = { project_id: 8, status: "IN_PROGRESS", started_at: "2026-12-13T01:00:00Z" }
+  const api = createProjectApi(async (path, init) => {
+    sent.push({ path: String(path), init })
+    return response(result)
+  })
+  assert.deepEqual(await api.start(8, "csrf"), result)
+  assert.equal(sent[0].path, "/api/projects/8/start")
+  assert.equal(sent[0].init?.method, "POST")
+  assert.equal(sent[0].init?.credentials, "same-origin")
+  assert.equal(sent[0].init?.cache, "no-store")
+  assert.equal(new Headers(sent[0].init?.headers).get("X-CSRF-Token"), "csrf")
+  assert.deepEqual(JSON.parse(String(sent[0].init?.body)), { expected_status: "PLANNING" })
+  await assert.rejects(api.start(0, "csrf"))
+  assert.equal(sent.length, 1)
+  for (const value of [
+    { ...result, project_id: 9 },
+    { ...result, status: "PLANNING" },
+    { ...result, started_at: "not-a-time" },
+    { ...result, actor_id: 101 },
+  ]) {
+    let calls = 0
+    const wrong = createProjectApi(async () => {
+      calls++
+      return response(value)
+    })
+    await assert.rejects(
+      wrong.start(8, "csrf"),
+      (error) => error instanceof AuthError && error.code === "INVALID_RESPONSE",
+    )
+    assert.equal(calls, 1)
+  }
+  let posts = 0
+  const lost = createProjectApi(async () => {
+    posts++
+    throw new TypeError("network")
+  })
+  await assert.rejects(
+    lost.start(8, "csrf"),
+    (error) => error instanceof AuthError && error.code === "NETWORK_ERROR",
+  )
+  assert.equal(posts, 1)
+})

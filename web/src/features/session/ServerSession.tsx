@@ -6,21 +6,21 @@ import { createAuthApi } from "./auth-api"
 import { createAuthSession } from "./auth-session"
 import { ServerWorkspace } from "./ServerWorkspace"
 import { PasswordChangeForm } from "./PasswordChangeForm"
+import { FeedbackMessage, SuccessToast } from "@/components/feedback/FeedbackMessage"
+import "./server-session.css"
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-background p-5 text-foreground">
-      <div className="w-full max-w-lg">
-        <div className="mb-7 flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <ArchiveIcon className="size-5" />
+    <main className="server-session">
+      <div className="session-container">
+        <div className="session-brand">
+          <span className="session-brand-mark">
+            <ArchiveIcon aria-hidden="true" />
           </span>
-          <span className="text-xl font-semibold">TaskAssign</span>
-          <span className="ml-auto text-xs text-muted-foreground">Kết nối máy chủ</span>
+          <span>TaskAssign</span>
         </div>
-        <section className="rounded-2xl border border-border bg-white p-6 shadow-sm sm:p-8">
-          {children}
-        </section>
+        <section className="session-card">{children}</section>
+        <p className="session-footer">Quản lý dự án và công việc nội bộ</p>
       </div>
     </main>
   )
@@ -67,12 +67,17 @@ export function ServerSession() {
     if (state.phase !== "signed-out") setPassword("")
   }, [state.phase])
 
-  const message = validation || state.message
-  const feedback = message ? (
-    <p role="alert" className="mt-4 rounded-lg bg-accent p-3 text-sm leading-6">
-      {message}
-    </p>
-  ) : null
+  let message = state.message
+  if (state.messageKind === "success") message = ""
+  if (validation) message = validation
+  let feedback: ReactNode = null
+  if (message) feedback = <FeedbackMessage message={message} />
+  let loginLabel = "Đăng nhập"
+  if (state.busy) loginLabel = "Đang đăng nhập…"
+  else if (waitSeconds > 0) loginLabel = `Thử lại sau ${waitSeconds}s`
+  let logoutLabel = "Đăng xuất"
+  if (state.busy) logoutLabel = "Đang xử lý…"
+  else if (waitSeconds > 0) logoutLabel = `Thử lại sau ${waitSeconds}s`
   if (state.phase === "checking")
     return (
       <Frame>
@@ -122,9 +127,13 @@ export function ServerSession() {
       return <Navigate to="/login" replace />
     return (
       <Frame>
+        {state.messageKind === "success" && (
+          <SuccessToast message={state.message} onDismiss={session.dismissSuccessMessage} />
+        )}
+        <p className="session-eyebrow">Chào mừng trở lại</p>
         <h1 className="text-2xl font-semibold">Đăng nhập</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          Sử dụng email công ty và mật khẩu được cấp.
+          Đăng nhập bằng tài khoản công ty để tiếp tục công việc.
         </p>
         {feedback}
         {waitSeconds > 0 && (
@@ -154,7 +163,7 @@ export function ServerSession() {
             <input
               id="auth-email"
               name="email"
-              className="field mt-2 w-full"
+              className="session-input mt-2 w-full"
               type="email"
               autoComplete="username"
               required
@@ -173,7 +182,7 @@ export function ServerSession() {
             <input
               id="auth-password"
               name="password"
-              className="field mt-2 w-full"
+              className="session-input mt-2 w-full"
               type="password"
               autoComplete="current-password"
               required
@@ -185,16 +194,16 @@ export function ServerSession() {
               }}
             />
           </div>
-          <Button type="submit" className="w-full" disabled={state.busy || waitSeconds > 0}>
-            {state.busy
-              ? "Đang đăng nhập…"
-              : waitSeconds > 0
-                ? `Thử lại sau ${waitSeconds}s`
-                : "Đăng nhập"}
+          <Button
+            type="submit"
+            className="session-submit w-full"
+            disabled={state.busy || waitSeconds > 0}
+          >
+            {loginLabel}
           </Button>
         </form>
         <p className="mt-5 text-xs leading-5 text-muted-foreground">
-          Tài khoản do công ty cấp. Chưa triển khai chức năng quên mật khẩu.
+          Quên mật khẩu hoặc cần cấp tài khoản? Vui lòng liên hệ quản trị viên.
         </p>
       </Frame>
     )
@@ -248,7 +257,7 @@ export function ServerSession() {
         }}
       >
         <ExitIcon />
-        {state.busy ? "Đang xử lý…" : waitSeconds > 0 ? `Thử lại sau ${waitSeconds}s` : "Đăng xuất"}
+        {logoutLabel}
       </Button>
     </Frame>
   )

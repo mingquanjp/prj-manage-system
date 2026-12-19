@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { AuthError, type AuthApi, type Principal } from "../session/auth-api.ts"
 import { createAuthSession, type SessionState } from "../session/auth-session.ts"
 import type { RequestDetail } from "../profiles/profile-requests-api.ts"
+import type { MyTaskDetail } from "../personal-work/my-tasks-api.ts"
 import type { SkillRequestDetail } from "../skills/skill-requests-api.ts"
 import type { ServerNotification } from "./server-notifications-api.ts"
 import { createNotificationOpener } from "./notification-opener.ts"
@@ -25,7 +26,7 @@ function deferred() {
   })
   return { promise, resolve: () => resolve({} as RequestDetail), reject }
 }
-function setup() {
+function setup(readResult = true) {
   let principal: Principal | null = {
     user_id: 1,
     employee_id: 101,
@@ -65,6 +66,12 @@ function setup() {
         return {} as SkillRequestDetail
       },
     },
+    myTasksApi: {
+      detail: async (id, signal) => {
+        await read("task", id, signal)
+        return {} as MyTaskDetail
+      },
+    },
     onState: (state) => {
       lastMessage = state.message
     },
@@ -73,7 +80,7 @@ function setup() {
     },
     markRead: async (id) => {
       calls.push(`read:${id}`)
-      return true
+      return readResult
     },
   })
   return {
@@ -257,6 +264,7 @@ test("GET403 bỏ principal ngay khi me nền còn chờ; me cũ không khôi ph
         return {} as SkillRequestDetail
       },
     },
+    myTasksApi: { detail: async () => assert.fail("Không được gọi API task") },
     onState: () => {},
     onOpen: () => {
       opens++
@@ -287,4 +295,54 @@ test("GET403 bỏ principal ngay khi me nền còn chờ; me cũ không khôi ph
   assert.equal(meCalls, 3)
   assert.equal(opens, 0)
   assert.equal(reads, 0)
+})
+
+test("thông báo task đợi own GET, mở trước read và không đóng task khi read thất bại", async () => {
+  for (const readResult of [true, false]) {
+    const f = setup(readResult)
+    const opening = f.opener.open({
+      ...notification,
+      notification_type: "TASK_ASSIGNED",
+      resource_type: "TASK",
+    })
+    assert.deepEqual(f.calls, ["task:12"])
+    f.pending[0].resolve()
+    await opening
+    assert.deepEqual(f.calls, ["task:12", "open:/my-tasks?task_id=12", "read:7"])
+  }
+})
+
+test("task GET bị từ chối, lỗi hoặc phiên đổi không mở/read; đã đọc không POST lại", async () => {
+  for (const status of [401, 403, 404, 503]) {
+    const f = setup()
+    const opening = f.opener.open({
+      ...notification,
+      notification_type: "TASK_ASSIGNED",
+      resource_type: "TASK",
+    })
+    f.pending[0].reject(new AuthError(status, "NOT_FOUND"))
+    await opening
+    const expected = ["task:12"]
+    if (status === 401 || status === 403) expected.push("refresh")
+    assert.deepEqual(f.calls, expected)
+    assert.notEqual(f.message(), "")
+  }
+  for (const action of ["close", "user", "limited", "already-read"]) {
+    const f = setup()
+    let item = {
+      ...notification,
+      notification_type: "TASK_ASSIGNED",
+      resource_type: "TASK",
+    } as ServerNotification
+    if (action === "already-read") item = { ...item, read_at: notification.created_at }
+    const opening = f.opener.open(item)
+    if (action === "close") f.opener.cancel()
+    if (action === "user") f.setPrincipal({ ...f.principal(), user_id: 2, employee_id: 202 })
+    if (action === "limited") f.setPrincipal({ ...f.principal(), must_change_password: true })
+    f.pending[0].resolve()
+    await opening
+    const expected = ["task:12"]
+    if (action === "already-read") expected.push("open:/my-tasks?task_id=12")
+    assert.deepEqual(f.calls, expected)
+  }
 })

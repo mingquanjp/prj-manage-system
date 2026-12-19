@@ -524,7 +524,7 @@ Các bước dưới là kịch bản chạy lại, không phải kết quả ki
 | 1 — Chuẩn bị kỹ năng | Giám đốc mở Danh mục kỹ năng. Tạo hai kỹ năng `Go API demo` và `Kiểm thử API demo` trong nhóm `Nền tảng`. | Task chọn danh mục kỹ năng thật; tên kỹ năng không phải điểm nhân viên hoặc kết quả gợi ý. |
 | 2 — Tạo dự án | Vào `/projects` → **Tạo dự án**. Nhập mã `DEMO-1012`, tên `Cổng quản lý dự án nội bộ`, PM là tài khoản `pm@example.invalid`, ngày bắt đầu `2026-12-10`, kết thúc `2026-12-31`, ưu tiên Cao. Lưu rồi reload và mở dự án. | Dự án có PM, trạng thái Lập kế hoạch; chưa có PTCM/task. Tiến độ hiện Chưa có dữ liệu. Người tạo không tự thành PM/PTCM; Giám đốc riêng không có thao tác cấu trúc hoặc chỉ định PTCM. |
 | 3 — Chỉ định PTCM | Đăng xuất, login PM. Mở cùng dự án → **Chỉ định / thay PTCM**, chọn tài khoản `ptcm@example.invalid`; lưu rồi reload. Mở **Nhóm và công việc**. | PTCM được lưu theo đúng dự án. PM không kiêm PTCM chỉ đọc cấu trúc, không có nút tạo/sửa nhóm/task. |
-| 4 — Tạo nhóm và task | Login PTCM, mở đúng dự án trên. **Tạo nhóm** `Backend`, rồi **Tạo công việc** mã `API-01`, tên `API danh sách dự án`. Mô tả đầu ra `API trả danh sách dự án theo quyền người dùng`; tiêu chí `Lọc đúng dự án được phép đọc; kiểm thử các vai và phân trang`. Nhập estimate `8.5`, ưu tiên Cao, chọn nhóm Backend. Ngày task có thể để trống cả cặp; nếu nhập dùng `2026-12-11` đến `2026-12-12`. | Form tách đầu ra và tiêu chí nghiệm thu. Giờ là giá trị decimal, không suy từ khoảng ngày; ngày task phải đủ cặp và nằm trong ngày dự án. |
+| 4 — Tạo nhóm và task | Login PTCM, mở đúng dự án trên. **Tạo nhóm** `Backend`, rồi **Tạo công việc** tên `API danh sách dự án`; ghi lại mã hệ thống trả sau khi tạo (dữ liệu cũ vẫn giữ mã đã nhập). Mô tả đầu ra `API trả danh sách dự án theo quyền người dùng`; tiêu chí `Lọc đúng dự án được phép đọc; kiểm thử các vai và phân trang`. Nhập estimate `8.5`, ưu tiên Cao, chọn nhóm Backend. Ngày task có thể để trống cả cặp; nếu nhập dùng `2026-12-11` đến `2026-12-12`. | Form tách đầu ra và tiêu chí nghiệm thu. Giờ là giá trị decimal, không suy từ khoảng ngày; ngày task phải đủ cặp và nằm trong ngày dự án. |
 | 5 — Yêu cầu kỹ năng | Chọn `Go API demo`: Trung cấp, trọng số3, bật Bắt buộc; `Kiểm thử API demo`: Cơ bản, trọng số2, bỏ Bắt buộc. Lưu rồi reload, mở lại task. | Task ở **Chờ phân công**; estimate hiển thị `8.50`. Mức, trọng số và cờ bắt buộc lưu đúng. Trọng số nguyên1–5 thể hiện tầm quan trọng, không cần cộng thành100; chưa có điểm/rank hoặc công thức phân công. |
 | 6 — Sửa đặc tả | Mở sửa task, đổi estimate thành `10.25` và bổ sung tiêu chí; lưu một lần rồi reload. Giữ cùng mã task để đối chiếu. | Task/requirements được cập nhật cùng lần lưu trước phân công; ngày task chỉ đọc khi sửa. Không có thao tác Phân công/Start hoặc nhật ký trong đợt này. |
 | 7 — Đổi vai và kết thúc | Login lại PM kiểm nhóm/task vừa lưu; login Giám đốc kiểm thông tin dự án. Đăng xuất, dùng Back rồi reload. | Dữ liệu còn trong cùng lượt chạy nhưng quyền theo vai/trách nhiệm; logout/Back không mở lại dữ liệu phiên trước. |
@@ -624,7 +624,7 @@ Signal gửi tới **PID vừa in bởi harness**, sau khi xác minh đúng ti�
 
 Khi chưa xác định kết quả, giữ tab để **Kiểm tra kết quả**. Không thấy record chưa chứng minh rollback; không đổi người, key hoặc lập batch mới. Reload/logout làm mất nháp/key trong bộ nhớ, trạng thái Đã phân công sau đó không chứng minh batch cũ thuộc lần gửi của mình.
 
-Dừng backend bằng `kill -USR1 <PID-harness>` và chờ test/cleanup PASS, rồi Ctrl+C Vite. Kiểm lại runner và root-empty theo [hướng dẫn PG](../../scripts/authdb/README.md). Không dùng down/reset hoặc xóa DB khác để làm sạch. PM Start, MyTasks và mở thông báo task trên UI thuộc DATN-80; không nhận hoàn thành các phần đó từ hai màn này.
+Dừng backend bằng `kill -USR1 <PID-harness>` và chờ test/cleanup PASS, rồi Ctrl+C Vite. Kiểm lại runner và root-empty theo [hướng dẫn PG](../../scripts/authdb/README.md). Không dùng down/reset hoặc xóa DB khác để làm sạch. PM Start, việc cá nhân và thông báo task được nối tiếp tại [mục14](#14-datn-80--pm-bắt-đầu-dự-án-và-việc-cá-nhân); bằng chứng DATN-78/79 chỉ giữ phạm vi hai màn tra cứu/phân công đã kiểm.
 
 
 ### Chọn lượt kiểm để tránh chạy trùng
@@ -634,3 +634,52 @@ Dừng backend bằng `kill -USR1 <PID-harness>` và chờ test/cleanup PASS, r�
 - Một lượt browser dùng chung fixture cho tra cứu → chọn người → preview → confirm → reload/đối soát. Dùng agent-desktop cho tương tác, dialog, focus và phiên; đọc trạng thái mới sau thao tác. Biên payload, rollback và race dùng test đúng tầng, không nhập lại mọi tổ hợp qua UI.
 - Dùng ref mới, ưu tiên control có tên. Với bảng AX có hàng/cột lặp, lấy checkbox từ snapshot đầy đủ rồi thao tác ngay; khi stale thì quan sát lại. Không retry Confirm chỉ vì công cụ chưa xác minh được click. Hộp cảnh báo mật khẩu fixture của Chrome phải được đóng trước khi thao tác ứng dụng.
 - Ghi source, ca đã chạy và cleanup trong evidence. Chỉ chạy lại phần bị ảnh hưởng khi source đổi; không dùng kết quả trước sửa để xác nhận phần mới. Giữ cửa sổ Chrome test ổn định, chỉ foreground khi đã được cho phép.
+
+
+## 14. DATN-80 — PM bắt đầu dự án và việc cá nhân
+
+Dùng source đã có DATN-78–80. Chạy `pnpm dev` để tự dựng dự án theo mục12–13, hoặc dùng cùng harness `TestManualAssignmentUIDemoServer` và hai terminal tại mục13. Giữ `127.0.0.1:5174` → backend18080 khi dùng harness; không chạy cùng localdev8080 hoặc suite DB khác. Tài khoản/mật khẩu tổng hợp theo bảng mục13; không cần thêm cấu hình runtime.
+
+### Flow báo cáo và kiểm lại
+
+1. **PM trước phân công:** đăng nhập `pm@example.invalid`, mở tổng quan dự án MAS-UI. Chọn Bắt đầu dự án → hủy: trạng thái vẫn Lập kế hoạch. Xác nhận khi chưa giao việc phải báo cần ít nhất một công việc đã phân công. PTCM/Admin/Giám đốc riêng không thay PM thực hiện thao tác này.
+2. **Giao việc thật:** bằng `ptcm@example.invalid`, phân công MAS-UI-1 cho `employee@example.invalid` theo mục13. Chỉ xác nhận một lần, chờ mã lượt giao; không dùng fixture thông báo thay kết quả Confirm.
+3. **Người nhận trước PM Start:** đăng nhập nhân viên, mở chuông. Mở/lọc/phân trang không tự đánh dấu đọc. Chọn thông báo giao việc: sau GET chính chủ thành công mới mở `/my-tasks?task_id=<id>` và đánh dấu đọc. Chi tiết có đặc tả/người giao/thời điểm giao, ghi Dự án chưa bắt đầu; chưa có nút thực hiện.
+4. **PM bắt đầu:** đăng nhập PM, mở tổng quan → Bắt đầu dự án → xác nhận. Dự án chuyển Đang thực hiện; công việc vẫn Đã phân công. Không phát thêm thông báo giao việc hoặc sinh nhật ký giờ.
+5. **Người nhận sau PM Start:** quay lại nhân viên, tải lại Việc của tôi. Dự án đổi trạng thái, task vẫn chỉ đọc. Tìm/lọc/phân trang; mở/đóng chi tiết giữ bộ lọc. Nút Cùng dự án lọc trên công việc chính chủ, không mở toàn workspace dự án.
+6. **Quyền/phiên:** mở ID không có hoặc không thuộc chính chủ phải không hiện chi tiết cũ. Logout rồi Back/reload không khôi phục dữ liệu. Limited chỉ còn cổng đổi mật khẩu; màn không nhận `employee_id` từ URL để xem thay người khác.
+7. **Panel và giao diện:** mở thông báo hồ sơ/kỹ năng vẫn tới đúng màn. Escape/click ngoài/nút đóng trả focus phù hợp; mở task chuyển focus sang chi tiết. Kiểm desktop và viewport375px, bảng cuộn trong vùng riêng.
+
+### Ca lỗi có kiểm soát
+
+Chỉ gửi signal tới PID test vừa in, sau khi xác minh đúng tiến trình. Không dùng signal này với production/localdev.
+
+| Signal | Cách kiểm |
+| --- | --- |
+| `SIGALRM` | Bật/tắt503 cho GET nghề nghiệp/dự án/việc cá nhân/thông báo. Tải lại phải báo lỗi, không fallback demo. |
+| `SIGTTIN` | Bật/tắt503 riêng cho POST đánh dấu đọc. Task được phép mở vẫn mở; không báo read thành công. Tắt fault, mở chuông và chủ động tải lại/đánh dấu đọc để đối soát. |
+| `SIGQUIT` | Mất phản hồi sau commit Confirm hoặc PM Start kế tiếp. Với Start, giữ trạng thái chưa rõ và GET thông tin dự án để đối soát; không tự POST lại hoặc suy ai đã Start từ trạng thái. |
+| `SIGWINCH` | Ngắt trước Confirm hoặc Start kế tiếp. GET project còn Lập kế hoạch không chứng minh POST đã rollback; không tự gửi lại Start. |
+| `SIGTTOU` | Bật/tắt mất trách nhiệm PM kèm me503. Thao tác/tải lại theo quyền cũ phải dọn dữ liệu, không giữ cửa sổ Start từ snapshot cũ. |
+| `SIGXCPU` | Bật/tắt limited người nhận kèm me503. Tải lại own task hoặc thông báo phải dọn dữ liệu người nhận trước khi kiểm phiên hoàn tất. |
+
+Harness chuẩn bị thông báo hồ sơ/kỹ năng qua Submit/Reject thật chỉ để kiểm regression đọc/mở hỗn hợp. Công việc và thông báo TASK vẫn phát sinh từ Confirm trong lượt browser. Fault socket/503 có kiểm soát không đại diện mọi lỗi mạng hoặc DB vật lý outage.
+
+### Dừng và phạm vi bàn giao
+
+Gửi `SIGUSR1` tới đúng PID harness, chờ test và đối soát PASS, rồi dừng Vite. Cleanup kiểm assignment/thông báo/task khớp, không có ghi từ marker DB lỗi; nếu đã Start thì lịch sử đúng PM và task vẫn ASSIGNED. Kiểm lại runner/root-empty theo hướng dẫn PG.
+
+Kết quả thực chạy, source và ca chưa kiểm được ghi tại [evidence MAS](../../scripts/authdb/evidence/mas.md). MyTasks chỉ đọc việc hiện giao; lịch sử đóng góp sau kết thúc lượt giao, Start/Pause/Resume task, nhật ký và nộp/nghiệm thu thuộc đợt tiếp nhận. FR-049 vẫn Partial.
+
+## 15. Mã công việc tự động và UI tiếp nối 17/12/2026
+
+Dùng source có migration10 và canonical PST mới. Nếu `pnpm dev` đang chạy từ bản cũ, Ctrl+C, chờ runner dọn DB riêng của lượt đó rồi chạy lại từ `web/`. Dữ liệu demo theo lượt chạy được tạo lại theo [tài khoản local](demo-accounts.md); không áp migration lên DB khác để giữ fixture. Giữ URL `http://127.0.0.1:5174/login`.
+
+1. Login dùng màu xanh/nền trung tính; thử sai mật khẩu để kiểm lỗi tại form. Đăng nhập đúng, logout phải có toast. Lỗi cần xử lý hoặc kết quả chưa rõ vẫn giữ tại màn, không chỉ hiện tạm trong toast.
+2. Chuẩn bị dự án/PM/PTCM theo mục12. PTCM tạo nhóm rồi tạo task: không có ô nhập mã. Ghi lại mã server trả, ví dụ `PORTAL-1`; mã tách khỏi tên. Tạo task tiếp theo nhận số mới; sửa tên/nhóm và reload vẫn giữ mã.
+3. Với task mã cũ, form sửa chỉ hiển thị mã để đọc. Không sửa DB hoặc renumber dữ liệu để biến mã cũ thành định dạng mới.
+4. Mở Phân công công việc: tên/mã dự án nằm ở header workspace, tab Thông tin dự án là đường quay về; không lặp thêm link dưới tab. Giao việc theo mục13.
+5. PM thấy Start cạnh trạng thái ở tổng quan. Trước phân công, xác nhận báo cần ít nhất một việc đã giao. Sau Confirm thật, Start chuyển dự án Đang thực hiện và có toast; task vẫn Đã phân công. Nhân viên đọc việc của mình theo mục14.
+6. Lưu không có thay đổi hiển thị thông tin trung tính. Stale/không đủ điều kiện/unknown cần xử lý tại vùng thao tác; unknown chỉ GET đối soát, không tự gửi lại.
+
+Harness riêng vẫn theo mục13–14; nếu5174 đang là lượt localdev của người dùng, có thể dùng `ASSIGNMENT_UI_TEST_PORT=5175` cho backend harness và Vite `--port 5175` với proxy18080. Không dùng phiên đăng nhập/DB của lượt localdev làm fixture test. Bằng chứng và giới hạn lượt17/12 tại [evidence MAS](../../scripts/authdb/evidence/mas.md#bổ-sung-datn-80--mã-công-việc-và-phản-hồi-ui-17122026).

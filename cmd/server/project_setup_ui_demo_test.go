@@ -121,7 +121,7 @@ func TestProjectSetupUIDemoServer(t *testing.T) {
 		t.Helper()
 		task, createErr := structure.CreateTask(t.Context(), st.TaskCommand{
 			ActorID: actorID, ProjectID: projectID,
-			Changes: st.Spec{GroupID: groupID, Code: code, Name: "Đặc tả " + code,
+			Changes: st.Spec{GroupID: groupID, Name: "Đặc tả " + code,
 				Description: "Đầu ra tổng hợp cho kiểm UI.", Criteria: "Kiểm được nội dung và yêu cầu kỹ năng.",
 				Estimate: "2.50", Priority: "MEDIUM", Requirements: []st.RequirementValue{
 					{SkillID: firstSkill, Level: "BASIC", Weight: 1, Mandatory: false},
@@ -184,7 +184,7 @@ CREATE TRIGGER pst_ui_write_failure BEFORE INSERT OR UPDATE ON tasks FOR EACH RO
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		var input struct {
 			ProjectCode string `json:"project_code"`
-			TaskCode    string `json:"task_code"`
+			TaskName    string `json:"task_name"`
 			GroupName   string `json:"group_name"`
 			Changes     struct {
 				TaskName  string `json:"task_name"`
@@ -192,7 +192,7 @@ CREATE TRIGGER pst_ui_write_failure BEFORE INSERT OR UPDATE ON tasks FOR EACH RO
 			} `json:"changes"`
 		}
 		_ = json.Unmarshal(body, &input)
-		lost := loseNextMutation.Swap(false) || input.ProjectCode == "PST_UI_LOST" || input.TaskCode == "PST_UI_LOST" || input.GroupName == "PST_UI_LOST" || input.Changes.TaskName == "PST_UI_LOST" || input.Changes.GroupName == "PST_UI_LOST"
+		lost := loseNextMutation.Swap(false) || input.ProjectCode == "PST_UI_LOST" || input.TaskName == "PST_UI_LOST" || input.GroupName == "PST_UI_LOST" || input.Changes.TaskName == "PST_UI_LOST" || input.Changes.GroupName == "PST_UI_LOST"
 		if !lost {
 			handler.ServeHTTP(w, r)
 			return

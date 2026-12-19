@@ -610,3 +610,59 @@ test("focus chồng nhau ở login giữ thông báo 429 và cooldown, không th
   assert.equal(session.getSnapshot().retryAt, 31000)
   assert.equal(logins, 1)
 })
+
+test("logout thành công có toast một lần; focus không khôi phục thông báo đã đóng", async () => {
+  let loggedOut = false
+  const session = createAuthSession(
+    fake({
+      me: async () => {
+        if (loggedOut) throw new AuthError(401, "UNAUTHORIZED")
+        return person
+      },
+      logout: async () => {
+        loggedOut = true
+      },
+    }),
+  )
+  await session.check()
+  await session.logout()
+  assert.equal(session.getSnapshot().messageKind, "success")
+  assert.equal(session.getSnapshot().message, "Bạn đã đăng xuất.")
+  const background = session.refresh()
+  session.dismissSuccessMessage()
+  await background
+  assert.equal(session.getSnapshot().phase, "signed-out")
+  assert.equal(session.getSnapshot().message, "")
+  assert.equal(session.getSnapshot().messageKind, undefined)
+})
+
+test("lỗi logout và kết quả đổi mật khẩu chưa rõ không được chuyển thành toast thành công", async () => {
+  const logout = createAuthSession(
+    fake({
+      logout: async () => {
+        throw new AuthError(503, "SERVICE_UNAVAILABLE")
+      },
+    }),
+  )
+  await logout.check()
+  await logout.logout()
+  const failure = logout.getSnapshot()
+  assert.equal(failure.messageKind, undefined)
+  logout.dismissSuccessMessage()
+  assert.equal(logout.getSnapshot(), failure)
+  const password = createAuthSession(
+    fake({
+      me: async () => ({ ...person, must_change_password: true }),
+      changePassword: async () => {
+        throw new AuthError(0, "NETWORK_ERROR")
+      },
+    }),
+  )
+  await password.check()
+  await password.changePassword("old", "new")
+  assert.equal(password.getSnapshot().phase, "password-uncertain")
+  assert.equal(password.getSnapshot().messageKind, undefined)
+  assert.ok(password.getSnapshot().message)
+  password.dismissSuccessMessage()
+  assert.ok(password.getSnapshot().message)
+})

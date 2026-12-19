@@ -214,3 +214,42 @@ test("loại thông báo phải đi cùng đúng loại tài nguyên, không nh�
     assert.throws(() => notificationDestination(invalid as ServerNotification), /INVALID_RESPONSE/)
   }
 })
+
+test("trang trộn hồ sơ, kỹ năng và task giữ count; chỉ nhận đúng TASK_ASSIGNED/TASK", async () => {
+  const task: ServerNotification = {
+    ...item,
+    notification_id: 9,
+    notification_type: "TASK_ASSIGNED",
+    resource_type: "TASK",
+    message: "Bạn được giao công việc mới.",
+  }
+  const skill: ServerNotification = {
+    ...item,
+    notification_id: 10,
+    notification_type: "SKILL_CHANGE_APPROVED",
+    resource_type: "SKILL_CHANGE_REQUEST",
+  }
+  const mixed = { ...page, items: [item, skill, task], total: 3, unread_count: 3 }
+  const api = createServerNotificationsApi((async () => json(mixed)) as typeof fetch)
+  assert.deepEqual(await api.list(), mixed)
+  assert.equal(notificationDestination(task), "/my-tasks?task_id=12")
+  assert.equal(notificationDestination(item), "/personnel/profile-requests/12")
+  assert.equal(notificationDestination(skill), "/skills?request_id=12")
+  for (const change of [
+    { notification_type: "TASK_UPDATED" },
+    { resource_type: "PROJECT" },
+    { resource_type: "PROFILE_CHANGE_REQUEST" },
+    { resource_type: "SKILL_CHANGE_REQUEST" },
+    { notification_type: "PROFILE_CHANGE_APPROVED" },
+    { notification_type: "SKILL_CHANGE_APPROVED" },
+    { resource_id: 0 },
+    { note: "private-marker" },
+  ]) {
+    const wrong = { ...task, ...change }
+    assert.throws(
+      () => parseNotificationPage({ ...page, items: [wrong] }, "all", 1),
+      /INVALID_RESPONSE/,
+    )
+    assert.throws(() => notificationDestination(wrong as ServerNotification), /INVALID_RESPONSE/)
+  }
+})

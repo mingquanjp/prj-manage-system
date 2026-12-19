@@ -1,3 +1,4 @@
+import { FeedbackMessage, SuccessToast } from "@/components/feedback/FeedbackMessage"
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react"
 import { Link, useBlocker } from "react-router"
 import { Button } from "@/components/ui/button"
@@ -130,24 +131,16 @@ export function ServerAssignments({
     )
   return (
     <section className="min-w-0 space-y-6">
-      <Link to={`/projects/${projectId}`} className="text-sm text-primary underline">
-        Thông tin dự án
-      </Link>
       <header className="space-y-2">
-        <p className="font-mono text-xs text-muted-foreground">{state.project.project_code}</p>
         <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
-          Phân công · {state.project.project_name}
+          Phân công công việc
         </h1>
         <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-          Chọn công việc, đối chiếu người nhận và xem tải của toàn bộ nháp trước khi xác nhận. Mỗi
-          đợt tối đa 20 công việc; chưa có gợi ý hoặc xếp hạng tự động.
+          Chọn tối đa 20 công việc, chọn người nhận và kiểm tra tải dự kiến trước khi xác nhận.
         </p>
       </header>
-      {state.message && (
-        <p role="alert" className="rounded-lg border border-border bg-white p-4 text-sm leading-6">
-          {state.message}
-        </p>
-      )}
+      <SuccessToast message={state.notice} onDismiss={resource.dismissNotice} />
+      <FeedbackMessage message={state.message} tone="warning" />
       {state.errors.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-sm" aria-label="Công việc cần kiểm tra">
           {state.errors.map((row) => (

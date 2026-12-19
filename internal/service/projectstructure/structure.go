@@ -66,7 +66,6 @@ type Requirement struct {
 // Spec là toàn bộ đặc tả được sửa; ngày và trạng thái không nằm trong PATCH.
 type Spec struct {
 	GroupID      int                `json:"task_group_id"`
-	Code         string             `json:"task_code"`
 	Name         string             `json:"task_name"`
 	Description  string             `json:"description"`
 	Criteria     string             `json:"acceptance_criteria"`
@@ -221,17 +220,13 @@ func validateSpec(s Spec, normalize bool) (Spec, error) {
 	if !ps.ValidID(s.GroupID) || !validPriority(s.Priority) || len(s.Requirements) < 1 || len(s.Requirements) > 50 {
 		return s, ps.ErrValidation
 	}
-	for _, v := range []string{s.Code, s.Name, s.Description, s.Criteria} {
+	for _, v := range []string{s.Name, s.Description, s.Criteria} {
 		if !ps.ValidText(v) {
 			return s, ps.ErrValidation
 		}
 	}
 	var err error
 	if normalize {
-		s.Code, err = normalizeText(s.Code, 30)
-		if err != nil {
-			return s, err
-		}
 		s.Name, err = normalizeText(s.Name, 150)
 		if err != nil {
 			return s, err

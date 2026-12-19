@@ -48,10 +48,10 @@ func structureSkill(t *testing.T, f *authdb.Fixture, name string) int {
 	return skill
 }
 func structureInput(actor, project, group, skill int) st.TaskCommand {
-	return st.TaskCommand{ActorID: actor, ProjectID: project, Changes: st.Spec{GroupID: group, Code: "T01", Name: "Công việc mẫu", Description: "Đầu ra kiểm được", Criteria: "Tiêu chí nghiệm thu", Estimate: "1.5", Priority: "HIGH", Requirements: []st.RequirementValue{{SkillID: skill, Level: "INTERMEDIATE", Weight: 3, Mandatory: false}}}}
+	return st.TaskCommand{ActorID: actor, ProjectID: project, Changes: st.Spec{GroupID: group, Name: "Công việc mẫu", Description: "Đầu ra kiểm được", Criteria: "Tiêu chí nghiệm thu", Estimate: "1.5", Priority: "HIGH", Requirements: []st.RequirementValue{{SkillID: skill, Level: "INTERMEDIATE", Weight: 3, Mandatory: false}}}}
 }
 func structureSpec(d st.TaskDetail) st.Spec {
-	out := st.Spec{GroupID: d.GroupID, Code: d.Code, Name: d.Name, Description: d.Description, Criteria: d.Criteria, Estimate: d.Estimate, Priority: d.Priority}
+	out := st.Spec{GroupID: d.GroupID, Name: d.Name, Description: d.Description, Criteria: d.Criteria, Estimate: d.Estimate, Priority: d.Priority}
 	for _, r := range d.Requirements {
 		out.Requirements = append(out.Requirements, r.RequirementValue)
 	}
@@ -162,10 +162,12 @@ func TestProjectStructureRightsFiltersAndReferences(t *testing.T) {
 	_, e = s.UpdateGroup(ctx, patch)
 	structureError(t, e, ps.ErrStale)
 	a := structureInput(lead.UserID, project, group, skill)
-	a.Changes.Code = "T%_1"
+	a.Changes.Name = "T%_1"
+
 	d, e := s.CreateTask(ctx, a)
 	authdb.Require(t, "tạo task literal", e)
-	a.Changes.Code = "T02"
+
+	a.Changes.Name = "Tên thứ hai"
 	d2, e := s.CreateTask(ctx, a)
 	authdb.Require(t, "tạo task thứ hai", e)
 	_, e = f.DB.Conn.Exec(ctx, `UPDATE tasks SET status='DONE' WHERE task_id=$1`, d2.ID)
@@ -181,7 +183,7 @@ func TestProjectStructureRightsFiltersAndReferences(t *testing.T) {
 		t.Fatal("tìm ký tự thành wildcard")
 	}
 	_, e = s.CreateTask(ctx, a)
-	structureError(t, e, ps.ErrTaskCodeConflict)
+	authdb.Require(t, "cùng tên được cấp mã riêng", e)
 	var other int
 	authdb.Require(t, "dự án khác", f.DB.Conn.QueryRow(ctx, `INSERT INTO projects(project_code,project_name,start_date,planned_end_date,original_start_date,original_end_date,pm_employee_id,technical_lead_employee_id) VALUES('P02','Khác','2026-01-01','2027-01-01','2026-01-01','2027-01-01',$1,$2) RETURNING project_id`, pm.EmployeeID, lead.EmployeeID).Scan(&other))
 	foreign, e := s.CreateGroup(ctx, st.GroupCommand{ActorID: lead.UserID, ProjectID: other, Changes: st.GroupValues{Name: "Nhóm khác"}})
@@ -237,6 +239,9 @@ func TestProjectStructureAtomicWritesAndCommit(t *testing.T) {
 						t.Fatal("write lỗi không rollback")
 					}
 				}
+			}
+			if catalogCount(t, f, `SELECT next_task_number FROM projects WHERE project_id=$1`, project) != 1 {
+				t.Fatal("write lỗi vẫn tiêu thụ mã công việc")
 			}
 		})
 	}

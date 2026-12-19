@@ -111,7 +111,7 @@ func TestProjectSetupHTTPPostgresBodyMediaAndMutationProtection(t *testing.T) {
 	authdb.Require(t, "snapshot task cho boundary", json.Unmarshal(w.Body.Bytes(), &spec))
 	group := st.GroupValues{Name: "Nhóm mẫu"}
 	newTask := spec
-	newTask.Code = "LIMIT-TASK"
+
 	mutations := []struct {
 		actor                authdb.Account
 		method, target, body string

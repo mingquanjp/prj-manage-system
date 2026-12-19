@@ -63,6 +63,12 @@ MyTasks có list/filter/page riêng, detail qua query task_id. Task thuộc proj
 
 Panel giữ filter/page/count/focus hiện có. TASK_ASSIGNED/TASK mở `/my-tasks?task_id=<id>` sau GET chính chủ thành công, rồi mới read/đóng. Mở panel không tự read. Nếu mất quyền tài nguyên, người dùng vẫn có own-read riêng; lỗi GET/read được hiển thị và read chỉ retry thủ công. Giữ thông báo hồ sơ/kỹ năng, chưa thêm sự kiện Start, polling/email hoặc trang thông báo mới.
 
+## Hoàn thiện thao tác — 17/12/2026
+
+Mã công việc mới do backend cấp; UI không nhập hoặc sửa mã, dùng mã trả về từ canonical PST tách khỏi tên. Dữ liệu cũ giữ mã hiện có. Quy tắc cấp số và bảo toàn xem [proposal PST mục5.3](../proposals/backend-project-setup.md#53-task-và-requirements).
+
+Trang phân công dùng tiêu đề gọn, giữ ngữ cảnh mã/tên ở workspace cha và không lặp link Thông tin dự án dưới tab. Start nằm cạnh trạng thái dự án; điều kiện chưa đạt giữ cảnh báo cạnh vùng thao tác. Toast chỉ báo thao tác đã thành công; no-op trung tính, lỗi trường nằm cạnh trường, stale/unknown giữ trên màn và cho GET đối soát theo contract. Login dùng cùng màu xanh/nền trung tính của workspace, giữ đích login và cổng đổi mật khẩu hiện hành.
+
 ## 7. Phiên, nháp và khả năng sử dụng
 
 Khi 401/403/limited hoặc mất capability, dọn ngay list/detail/draft/payload/key và abort GET/read đang chờ. /auth/me lỗi 503 tiếp theo không phục hồi dữ liệu ngoài quyền. Dùng generation theo session/project để bỏ phản hồi cũ. Refresh nền cùng phiên giữ nháp; đổi người phải xóa. Nháp và key không lưu trong localStorage/URL. Đóng form, rời route, Back nội bộ và logout có xác nhận bỏ nháp theo convention; nếu browser reload chưa có blocker thì ghi đúng giới hạn.

@@ -179,28 +179,27 @@ func decodeProjectTask(body []byte, update bool) (st.TaskCommand, error) {
 
 func decodeProjectSpec(raw []byte, create bool) (st.Spec, error) {
 	var spec st.Spec
-	allowed := []string{"task_group_id", "task_code", "task_name", "description", "acceptance_criteria", "estimate_hours", "priority", "requirements"}
+	allowed := []string{"task_group_id", "task_name", "description", "acceptance_criteria", "estimate_hours", "priority", "requirements"}
 	if create {
 		allowed = append(allowed, "planned_start_date", "planned_end_date")
 	}
 	fields, err := profileChangeObject(raw, allowed...)
 	var input struct {
 		GroupID     *int    `json:"task_group_id"`
-		Code        *string `json:"task_code"`
 		Name        *string `json:"task_name"`
 		Description *string `json:"description"`
 		Criteria    *string `json:"acceptance_criteria"`
 		Estimate    *string `json:"estimate_hours"`
 		Priority    *string `json:"priority"`
 	}
-	if err != nil || json.Unmarshal(raw, &input) != nil || input.GroupID == nil || input.Code == nil || input.Name == nil || input.Description == nil || input.Criteria == nil || input.Estimate == nil || input.Priority == nil {
+	if err != nil || json.Unmarshal(raw, &input) != nil || input.GroupID == nil || input.Name == nil || input.Description == nil || input.Criteria == nil || input.Estimate == nil || input.Priority == nil {
 		return spec, ps.ErrValidation
 	}
 	var rows []json.RawMessage
 	if json.Unmarshal(fields["requirements"], &rows) != nil || len(rows) < 1 || len(rows) > 50 {
 		return spec, ps.ErrValidation
 	}
-	spec = st.Spec{GroupID: *input.GroupID, Code: *input.Code, Name: *input.Name, Description: *input.Description, Criteria: *input.Criteria, Estimate: *input.Estimate, Priority: *input.Priority, Requirements: make([]st.RequirementValue, 0, len(rows))}
+	spec = st.Spec{GroupID: *input.GroupID, Name: *input.Name, Description: *input.Description, Criteria: *input.Criteria, Estimate: *input.Estimate, Priority: *input.Priority, Requirements: make([]st.RequirementValue, 0, len(rows))}
 	for _, row := range rows {
 		fields, err := profileChangeObject(row, "skill_id", "required_level", "weight", "is_mandatory")
 		var requirement struct {

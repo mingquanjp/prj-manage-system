@@ -152,6 +152,16 @@ export function ServerStructureEditor({
           {editor.kind === "task" && (
             <fieldset disabled={locked} className="space-y-5">
               <h3 className="project-editor-section-title">Thông tin công việc</h3>
+              <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+                {editor.before && (
+                  <>
+                    Mã công việc:{" "}
+                    <strong className="font-mono text-foreground">{editor.before.task_code}</strong>
+                    . Mã được giữ nguyên khi chỉnh sửa.
+                  </>
+                )}
+                {!editor.before && "Mã công việc được hệ thống cấp theo dự án sau khi tạo."}
+              </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
                   <span className="field-label">Nhóm công việc *</span>
@@ -188,21 +198,6 @@ export function ServerStructureEditor({
                       </option>
                     ))}
                   </select>
-                </label>
-                <label className="block">
-                  <span className="field-label">Mã công việc *</span>
-                  <input
-                    name="task_code"
-                    className="project-form-control mt-2 w-full"
-                    value={editor.draft.task_code}
-                    onChange={(event) => resource.editTask({ task_code: event.target.value })}
-                  />
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    1–30 ký tự, duy nhất trong dự án.
-                  </span>
-                  {errors.task_code && (
-                    <p className="mt-1 text-sm text-destructive">{errors.task_code}</p>
-                  )}
                 </label>
                 <label className="block">
                   <span className="field-label">Tên công việc *</span>

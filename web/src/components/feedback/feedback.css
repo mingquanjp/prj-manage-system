@@ -1,0 +1,75 @@
+.feedback-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block: 16px;
+  padding: 12px 14px;
+  border: 1px solid #f5b3ae;
+  border-radius: 8px;
+  background: #fff1f0;
+  color: #ae2a19;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.feedback-message > svg,
+.success-toast-content > svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.feedback-message p,
+.success-toast p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.feedback-message[data-tone="warning"] {
+  background: #fff7d6;
+  border-color: #f5cd47;
+  color: #7f5f01;
+}
+.feedback-message[data-tone="info"] {
+  background: #e9f2ff;
+  border-color: #85b8ff;
+  color: #09326c;
+}
+.success-toast {
+  position: fixed;
+  inset: 20px 20px auto auto;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(420px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid #7ee2b8;
+  border-radius: 10px;
+  background: #fff;
+  color: #164b35;
+  box-shadow: 0 4px 18px #091e4226;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.success-toast-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+}
+.success-toast-close {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.success-toast-close:hover {
+  background: #dcfff1;
+}
+@media (max-width: 600px) {
+  .success-toast {
+    inset: 16px 16px auto;
+  }
+}

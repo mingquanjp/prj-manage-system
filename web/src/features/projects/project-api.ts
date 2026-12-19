@@ -60,6 +60,11 @@ export type ProjectCreate = {
   description: string | null
   note: string | null
 }
+export type ProjectStartResult = {
+  project_id: number
+  status: "IN_PROGRESS"
+  started_at: string
+}
 export type ProjectDraft = Omit<ProjectCreate, "pm_employee_id" | "description" | "note"> & {
   pm_employee_id: string
   description: string
@@ -337,6 +342,33 @@ export function createProjectApi(fetcher: typeof fetch = fetch) {
       ) as ProjectInfo
       if (result.project_id !== id) throw new AuthError(0, "INVALID_RESPONSE")
       return result
+    },
+    async start(id: number, csrf: string, signal?: AbortSignal): Promise<ProjectStartResult> {
+      if (!projectId(id)) throw new AuthError(400, "VALIDATION_ERROR")
+      const value = await request(
+        `/api/projects/${id}/start`,
+        {
+          method: "POST",
+          signal,
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+          body: JSON.stringify({ expected_status: "PLANNING" }),
+        },
+        200,
+      )
+      if (
+        !object(value) ||
+        !exact(value, ["project_id", "status", "started_at"]) ||
+        value.project_id !== id ||
+        value.status !== "IN_PROGRESS" ||
+        typeof value.started_at !== "string" ||
+        !validProjectDate(value.started_at.slice(0, 10)) ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(
+          value.started_at,
+        ) ||
+        !Number.isFinite(Date.parse(value.started_at))
+      )
+        throw new AuthError(0, "INVALID_RESPONSE")
+      return { project_id: id, status: "IN_PROGRESS", started_at: value.started_at }
     },
     async candidates(projectIdValue?: number, signal?: AbortSignal): Promise<ProjectCandidate[]> {
       let path = "/api/project-manager-candidates"

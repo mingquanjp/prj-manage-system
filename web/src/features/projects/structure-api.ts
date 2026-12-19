@@ -35,7 +35,6 @@ export type ServerRequirement = RequirementInput & {
 }
 export type TaskSpec = {
   task_group_id: number
-  task_code: string
   task_name: string
   description: string
   acceptance_criteria: string
@@ -289,7 +288,6 @@ function queryString(query: StructureQuery) {
 export function taskBefore(detail: ServerTaskDetail): TaskSpec {
   return {
     task_group_id: detail.task_group_id,
-    task_code: detail.task_code,
     task_name: detail.task_name,
     description: detail.description,
     acceptance_criteria: detail.acceptance_criteria,
@@ -312,7 +310,6 @@ export function taskDraft(detail?: ServerTaskDetail, groupId = 0): TaskDraft {
     }
   return {
     task_group_id: groupId,
-    task_code: "",
     task_name: "",
     description: "",
     acceptance_criteria: "",
@@ -326,7 +323,6 @@ export function taskDraft(detail?: ServerTaskDetail, groupId = 0): TaskDraft {
 export function taskFormErrors(draft: TaskDraft, project: StructureProject, editing: boolean) {
   const errors: Record<string, string> = {}
   for (const [key, max, label] of [
-    ["task_code", 30, "Mã công việc"],
     ["task_name", 150, "Tên công việc"],
     ["description", 2000, "Nội dung và đầu ra"],
     ["acceptance_criteria", 2000, "Tiêu chí nghiệm thu"],
@@ -379,7 +375,6 @@ export function taskPayload(
     throw new AuthError(400, "VALIDATION_ERROR")
   const changes: TaskSpec = {
     task_group_id: draft.task_group_id,
-    task_code: trimSkillText(draft.task_code),
     task_name: trimSkillText(draft.task_name),
     description: trimSkillText(draft.description),
     acceptance_criteria: trimSkillText(draft.acceptance_criteria),
@@ -413,7 +408,6 @@ export function structureErrorMessage(error: unknown) {
     return "Trạng thái dự án hiện tại không cho phép thay đổi cấu trúc."
   if (error.code === "REFERENCE_CONFLICT")
     return "Nhóm hoặc kỹ năng không còn hợp lệ. Hãy tải lại các lựa chọn."
-  if (error.code === "TASK_CODE_CONFLICT") return "Mã công việc đã tồn tại trong dự án."
   if (error.code === "GROUP_NAME_CONFLICT") return "Tên nhóm công việc đã tồn tại trong dự án."
   if (error.status === 401) return "Phiên không còn hiệu lực. Vui lòng đăng nhập lại."
   if (error.status === 403) return "Quyền hoặc phiên đã thay đổi. Dữ liệu chỉnh sửa đã được đóng."

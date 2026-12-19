@@ -78,10 +78,11 @@ func TestProjectStructureHTTPPostgresResourceRightsAndTypedConflicts(t *testing.
 	pcaHTTPCall(t, h, s.PM, "PATCH", groupPath, groupPatch, 0, 403, "FORBIDDEN")
 	pcaHTTPCall(t, h, s.PM, "POST", path+"/tasks", pstHTTPJSON(t, spec), 0, 403, "FORBIDDEN")
 	pcaHTTPCall(t, h, s.PM, "PATCH", taskPath, taskPatch, 0, 403, "FORBIDDEN")
-	pcaHTTPCall(t, h, s.Lead, "POST", path+"/tasks", pstHTTPJSON(t, spec), 0, 409, "TASK_CODE_CONFLICT")
+	clientCode := strings.TrimSuffix(pstHTTPJSON(t, spec), "}") + `,"task_code":"CLIENT-1"}`
+	pcaHTTPCall(t, h, s.Lead, "POST", path+"/tasks", clientCode, 0, 400, "VALIDATION_ERROR")
 	badReference := spec
 	badReference.Requirements = []st.RequirementValue{{SkillID: 2147483647, Level: "BASIC", Weight: 1, Mandatory: false}}
-	badReference.Code = "MISSING-SKILL"
+
 	pcaHTTPCall(t, h, s.Lead, "POST", path+"/tasks", pstHTTPJSON(t, badReference), 0, 409, "REFERENCE_CONFLICT")
 	pcaHTTPCall(t, h, s.PM, "PATCH", path, pstHTTPAppointBody(nil, s.PM.EmployeeID), 0, 409, "STALE_DATA")
 	inactive := f.AddAccount(t, authdb.AccountOptions{Email: "structure-inactive@example.invalid", EmploymentStatus: "INACTIVE"})
@@ -95,7 +96,7 @@ func TestProjectStructureHTTPPostgresResourceRightsAndTypedConflicts(t *testing.
 	foreignGroup := int(pstHTTPObject(t, w, "task_group_id project_id group_name description")["task_group_id"].(float64))
 	badReference = spec
 	badReference.GroupID = foreignGroup
-	badReference.Code = "FOREIGN-GROUP"
+
 	pcaHTTPCall(t, h, s.Lead, "POST", path+"/tasks", pstHTTPJSON(t, badReference), 0, 409, "REFERENCE_CONFLICT")
 	pcaHTTPCall(t, h, s.PM, "GET", fmt.Sprintf("%s/tasks?group_id=%d", path, foreignGroup), "", 0, 404, "NOT_FOUND")
 	// Dấu mốc và assignee là fixture guard; không chứng minh luồng phân công thật.
@@ -194,4 +195,33 @@ func TestProjectSetupHTTPPostgresTimeoutUnknownCommitAndRollback(t *testing.T) {
 			t.Fatal("audit lỗi để lại nhóm hoặc sự kiện nửa chừng")
 		}
 	})
+}
+
+func TestProjectStructureHTTPAutomaticTaskCode(t *testing.T) {
+	s := pstHTTPStructureFixture(t)
+	path := fmt.Sprintf("/api/projects/%d/tasks", s.Project)
+	spec := pstHTTPTaskSpec(s.Group, s.Skill)
+	body := pstHTTPJSON(t, spec)
+	w := pcaHTTPCall(t, s.Handler, s.Lead, "POST", path, body, 0, 201, "")
+	task := pstHTTPObject(t, w, pstTaskDetailKeys)
+	if task["task_code"] != "STRUCTURE-1" {
+		t.Fatal("HTTP không trả mã server cấp")
+	}
+	taskPath := fmt.Sprintf("/api/tasks/%d", int(task["task_id"].(float64)))
+	injected := strings.TrimSuffix(body, "}") + `,"task_code":"CLIENT-1"}`
+	pcaHTTPCall(t, s.Handler, s.Lead, "POST", path, injected, 0, 400, "VALIDATION_ERROR")
+	for _, patch := range []string{
+		`{"expected_before_values":` + body + `,"changes":` + injected + `}`,
+		`{"expected_before_values":` + injected + `,"changes":` + body + `}`,
+	} {
+		pcaHTTPCall(t, s.Handler, s.Lead, "PATCH", taskPath, patch, 0, 400, "VALIDATION_ERROR")
+	}
+	w = pcaHTTPCall(t, s.Handler, s.Lead, "GET", taskPath, "", 0, 200, "")
+	if pstHTTPObject(t, w, pstTaskDetailKeys)["task_code"] != "STRUCTURE-1" {
+		t.Fatal("input bị từ chối vẫn đổi mã")
+	}
+	w = pcaHTTPCall(t, s.Handler, s.Lead, "POST", path, body, 0, 201, "")
+	if pstHTTPObject(t, w, pstTaskDetailKeys)["task_code"] != "STRUCTURE-2" {
+		t.Fatal("input lỗi vẫn tiêu thụ mã")
+	}
 }

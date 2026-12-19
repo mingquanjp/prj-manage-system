@@ -6,6 +6,7 @@ export type SessionState = {
   busy: boolean
   message: string
   retryAt: number
+  messageKind?: "success"
   issueCode?: string
 }
 
@@ -28,9 +29,11 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
     state = next
     listeners.forEach((listener) => listener())
   }
-  function signedOut(message: string, retryAt = state.retryAt) {
+  function signedOut(message: string, retryAt = state.retryAt, success = false) {
     csrf = null
-    set({ phase: "signed-out", principal: null, busy: false, message, retryAt })
+    let messageKind: "success" | undefined
+    if (success) messageKind = "success"
+    set({ phase: "signed-out", principal: null, busy: false, message, retryAt, messageKind })
   }
   function failed(
     error: unknown,
@@ -43,7 +46,7 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
       signedOut(
         operation === "logout" || previous.principal
           ? "Phiên không còn hiệu lực. Vui lòng đăng nhập lại."
-          : previous.phase === "signed-out"
+          : previous.phase === "signed-out" && previous.messageKind !== "success"
             ? previous.message
             : "",
       )
@@ -105,6 +108,9 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
       }
     },
     check: (message = "") => check(false, message),
+    dismissSuccessMessage() {
+      if (state.messageKind === "success") set({ ...state, message: "", messageKind: undefined })
+    },
     refresh: () => check(true),
     async catalogMutation<T>(operation: (token: string) => Promise<T>): Promise<T> {
       if (state.phase !== "authenticated" || state.principal?.must_change_password || state.busy)
@@ -130,7 +136,7 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
       const previous = state
       const id = ++generation
       csrf = null
-      set({ ...state, busy: true, message: "" })
+      set({ ...state, busy: true, message: "", messageKind: undefined })
       try {
         const principal = await api.login(email, password)
         recoveryLogin = false
@@ -151,14 +157,14 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
       const previous = state
       const id = ++generation
       let posted = false
-      set({ ...state, busy: true, message: "", issueCode: undefined })
+      set({ ...state, busy: true, message: "", messageKind: undefined, issueCode: undefined })
       try {
         csrf ??= await api.csrf()
         posted = true
         await api.changePassword(currentPassword, newPassword, csrf)
         if (id === generation) {
           recoveryLogin = true
-          signedOut("Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.", 0)
+          signedOut("Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.", 0, true)
         }
       } catch (error) {
         if (id !== generation) return
@@ -199,11 +205,11 @@ export function createAuthSession(api: AuthApi, now: () => number = Date.now) {
       if (state.phase !== "authenticated" || state.busy || now() < state.retryAt) return
       const previous = state
       const id = ++generation
-      set({ ...state, busy: true, message: "" })
+      set({ ...state, busy: true, message: "", messageKind: undefined })
       try {
         csrf ??= await api.csrf()
         await api.logout(csrf)
-        if (id === generation) signedOut("Bạn đã đăng xuất.", 0)
+        if (id === generation) signedOut("Bạn đã đăng xuất.", 0, true)
       } catch (error) {
         if (id === generation) failed(error, previous, "logout")
       }

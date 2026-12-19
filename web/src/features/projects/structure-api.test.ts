@@ -85,7 +85,6 @@ test("task patch preserves complete raw before and strips labels, dates and acto
     "estimate_hours",
     "priority",
     "requirements",
-    "task_code",
     "task_group_id",
     "task_name",
   ])
@@ -234,4 +233,20 @@ test("group patch preserves nullable raw before and normalizes only new values",
     expected_before_values: { group_name: "  Cũ ", description: null },
     changes: { group_name: "Mới", description: null },
   })
+})
+
+test("task codes belong only to server responses, never create or patch payloads", () => {
+  const original = detail()
+  original.task_code = "LEGACY-CODE"
+  const draft = taskDraft(original)
+  assert.equal("task_code" in draft, false)
+  Object.assign(draft, { task_code: "CLIENT-CODE" })
+  const create = taskPayload(draft, project)
+  assert.equal("task_code" in create, false)
+  const patch = taskPayload(draft, project, original)
+  assert.ok(patch.changes)
+  assert.ok(patch.expected_before_values)
+  assert.equal("task_code" in patch.changes, false)
+  assert.equal("task_code" in patch.expected_before_values, false)
+  assert.equal(original.task_code, "LEGACY-CODE")
 })

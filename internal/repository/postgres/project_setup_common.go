@@ -24,8 +24,6 @@ func pstError(err error) error {
 				return pst.ErrProjectCodeConflict
 			case "uq_task_groups_name":
 				return pst.ErrGroupNameConflict
-			case "uq_tasks_code":
-				return pst.ErrTaskCodeConflict
 			}
 		case "23503":
 			return pst.ErrReferenceConflict
