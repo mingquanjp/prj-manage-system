@@ -1,6 +1,8 @@
 # SQL và kiểm thử: phân công thủ công, PM Start, tra cứu
 
-Thiết kế SQL của MAS cho ngày 17/12, chưa thực thi trên DB. [Proposal](backend-manual-assignment.md) giữ quyền và phạm vi; [canonical](../api/manual-assignment.openapi.json) giữ HTTP, [brief UI](../design/manual-assignment-ui.md) giữ hành vi màn hình. Giữ nguyên migration 000001 đến 000008.
+Thiết kế SQL ban đầu của MAS cho ngày 17/12. [Proposal](backend-manual-assignment.md) giữ quyền và phạm vi; [canonical](../api/manual-assignment.openapi.json) giữ HTTP, [brief UI](../design/manual-assignment-ui.md) giữ hành vi màn hình. Phần nâng head8→9 dưới đây giữ thiết kế của migration000009, không sửa migration000001–000008.
+
+**Tiếp nối 20/12/2026:** main sau PR #111 (`ba7c1fc`) có schema head10. Migration9 và guard legacy đã được kiểm theo nguồn ở [evidence MAS](../../scripts/authdb/evidence/mas.md#datn-81); migration10 cấp mã task tự động, giữ mã cũ và cập nhật consumer hiện hành theo [SQL PST](backend-project-setup-sql-plan.md). Các tham chiếu head8/head9 ở mục1–3/6 là mốc nâng/hạ của migration9; không dùng để hạ DB ứng dụng hoặc khẳng định schema hiện chạy chỉ ở head9. Mã task vẫn nằm trong response và spec_fingerprint, không còn là input tạo/sửa task. Kết quả kiểm hiện hành và giới hạn dùng lại ghi tại evidence, không đổi PASS lịch sử.
 
 ## 1. Preflight head 8 và bảo toàn
 

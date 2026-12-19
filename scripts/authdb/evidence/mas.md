@@ -425,3 +425,91 @@ Nguồn: main `e7dddc62ce288e0dd277c7d3aef34c0ca95281a2` cộng diff chưa commi
 - Harness18080 và Vite test5175 đã dừng. Lượt `pnpm dev` của Quân ở5174/8080 được giữ nguyên; backend cũ cần dừng/chạy lại để dùng schema10. Không áp DB dev đang chạy hoặc Neon.
 
 Cách chạy lại tại [runbook mục15](../../../docs/api/auth-runbook.md#15-mã-công-việc-tự-động-và-ui-tiếp-nối-17122026). Không nhận đã kiểm mọi thiết bị, browser fault mới, HTTPS/deploy hoặc custom trigger/schema drift ngoài nguồn migration chuẩn. Mã lịch sử không được đổi; down không thay backup. Chưa commit/push hoặc thay Jira.
+
+<a id="datn-81"></a>
+## DATN-81 / MAS-T10 — Bàn giao tra cứu và phân công thủ công
+
+Nguồn kiểm: main sau PR #111, `ba7c1fc0e96e356f2d25fbbf7438b49126ca22ff`; nhánh `feature/DATN-81-assignment-handoff`. Ngày kiểm 20/12/2026 (+07); 17/12 là mốc kế hoạch ban đầu. Source nghiệp vụ/migration không đổi trong lượt bàn giao; diff tập trung hướng dẫn và ma trận bằng chứng. Head hiện hành10 gồm migration9 của MAS và migration10 cấp mã task. Không thay kết quả lịch sử hoặc nhận schema9 là head hiện tại.
+
+### Ma trận MAS-DB01–12
+
+Các test tự động dưới đây được chạy lại trên nguồn đã merge trong lượt regression DATN-81. Ca browser dùng lại phải đọc cùng phiên bản và giới hạn tại DATN-78/79/80; lượt mới được ghi riêng bên dưới. Tên test là bằng chứng cụ thể, số MAS-DB là nhóm tiêu chí, không phải số lượng test.
+
+| Nhóm | Nguồn kiểm và ý nghĩa |
+| --- | --- |
+| DB01–03 | `migrations/mas_integration_test.go`: nâng8→9, bảo toàn PST/auth/OAP/PCA/MSK, constraints/FK/index, từ chối legacy/drift/dependency trước dirty và dưới khóa, down/up/fault/dirty. Các test này cố định mốc9 để giữ lịch sử. `migrations/task_codes_integration_test.go` kiểm tiếp9→10, giữ mã/ID/timestamp, backfill/giữ chỗ số và guard down. `TestTaskCodesConcurrentCreateAndPreservation` tại repository kiểm cấp mã đồng thời/không dùng lại số; không coi down là backup. |
+| DB04 | `TestManualAssignmentDirectoryRightsFiltersAndLegacy`, `TestManualAssignmentContextCandidatesAndSnapshot`, `TestManualAssignmentDirectoryAndPersonnelSnapshot`: mục đích projection, quyền, nullable/năm cũ, tìm literal, lookup ngoài trang, count/items cùng snapshot. |
+| DB05 | `TestManualAssignmentPreviewExactLoadsAndStale`, `TestManualAssignmentPreviewSnapshotSkillsAndLoad`: nhiều task/người/dự án, decimal chính xác, official absence, preview chỉ đọc và stale fingerprint. Tải không phải capacity, giờ rảnh hoặc điểm hiệu suất. |
+| DB06 | `TestMASConfirmBatchAndImmutableReplay`, `TestMASConfirmValidationRightsAndStale`, `TestMASConfirmMandatoryReasonBoundaries`, `TestMASConfirmWriteFaultsRollbackWholeBatch`:1/20/21, trùng/ngoài dự án, mandatory, một dòng/lỗi mỗi bước ghi rollback assignment/task/history/notification/key. |
+| DB07 | `TestMASConfirmCommitOutcomesAndResultNotFound`, `TestMASResultWaitsConfirmOrRemainsUnknown`: replay/conflict/expired, tra kết quả chờ actor lock, lookup chưa thấy không chứng minh rollback; kết quả commit chưa rõ riêng. |
+| DB08 | `TestMASConfirmRacesActualAdapters`: Confirm cùng/khác key, cùng người xuyên dự án, PST appoint/edit và MSK Submit/Approve thật; hai thứ tự, hai connection/barrier, quan sát `pg_blocking_pids`, không sleep đoán. |
+| DB09 | `manual_assignment_start_integration_test.go`, `manual_assignment_my_tasks_integration_test.go`, `manual_assignment_notification_integration_test.go`: Confirm thật trước Start/own-read, Start/Start và Start/Confirm, kiểm quyền dưới khóa, snapshot đọc, mixed notification/count/read lặp và fault. |
+| DB10 | `TestMASApplicationPostgresTenOperationsAndNotifications`, `TestMASApplicationPostgresGuardsAndStrictRequests`, `TestMASApplicationPostgresBatchFailureAndDatabaseRollback`, hai test fault companion:10 method/path qua HTTP+PG, DTO/no-store/không Set-Cookie, auth/CSRF/Origin, JSON/query,65536/65537 byte thực đọc, rollback/timeout/unknown và lookup. |
+| DB11 | Lượt browser mới DATN-81 ghi bên dưới. Dùng lại có giới hạn D79-B01–B10 và D80-B01–B10 cho chọn20 qua trang/chặn21, override, stale/hai tab, unknown/lookup, quyền/limited/me503, mixed reader, focus và375px. Từ migration10, task mới có mã `MAS-UI-1`; các tên mã cũ trong snapshot13/12 không phải hướng dẫn nhập mã hiện hành. Không nhận đã chạy lại mọi ca browser cũ. |
+| DB12 | `TestManualAssignmentInventoryPreserves68Operations` đối chiếu68 method/path =58 trước MAS +10 MAS với router/canonical/Swagger; `TestManualAssignmentSwaggerDependencyAndCanonical` kiểm chỉ publish operation đã nối trong dev. Go/PG/FE/static và cleanup lượt này ghi riêng. |
+
+### Kết quả kiểm trên main đã merge
+
+Môi trường: macOS 26.7.1, Go 1.27.4, Node 24.15.0/pnpm 11; PostgreSQL18 test do runner xác minh owner và cluster `7705732357505970219`, DB gốc 0 bảng. Runner giữ state tại `/Users/quanjp/Projects/ai-staffing`; source test ở worktree DATN-81.
+
+| Cổng | Kết quả thực chạy20/12 |
+| --- | --- |
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` PASS. |
+| FE | `pnpm check` PASS 404 frontend tests và 15 harness tests, không skip; lint/format/typecheck/build PASS. Cảnh báo chunk trên 500 KiB còn hiện, không đổi ngưỡng để che cảnh báo. |
+| Static | Bộ 78 test contract/Swagger/feature-plan/harness PASS 78, 0 skip.10 operation MAS implemented, 10 WBS, 13 phụ thuộc, 10 sơ đồ Mermaid parse bằng bundle VS Code hiện có. |
+| PG tuần tự | migrations 68.584s, repository 143.789s, HTTP 19.562s, server 53.914s, localdev 1.098s, seed 1.184s: cả 6 package PASS. Gồm regression auth/OAP/PCA/MSK/PST/MAS và inventory 68 operation; không lấy route inventory làm bằng chứng mọi AC runtime đều đạt. |
+| Browser/PG | `TestManualAssignmentUIDemoServer` PASS 541.65s, package 542.177s. Cleanup đúng 1 assignment/1 TASK notification/1 task ASSIGNED/1 history Start đúng PM; không có assignment marker fault và không có task chuyển execution. |
+| Dọn môi trường | Root-empty trước browser PASS 0.320s, sau browser PASS 0.535s; `manage.py check` xác nhận PG18/owner/DB gốc 0 bảng, không còn DB case bỏ lại. Backend 18080/Vite 5175 của lượt này đã dừng; Vite 5174 của Quân được giữ nguyên. |
+
+Lệnh regression tại checkout kiểm, runner sở hữu ở checkout gốc:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+# Tại web/:
+pnpm check
+# Tại checkout giữ state runner:
+MAS_SOURCE=/Users/quanjp/.codex/worktrees/datn-81-assignment-handoff/ai-staffing
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$MAS_SOURCE" test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py run -- go -C "$MAS_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Cổng static theo tickets mục4, parser Mermaid từ bundle VS Code hiện hữu. Không dùng `DATABASE_URL`, `.env`, Neon hoặc DB localdev thay runner. DB suite và browser harness chạy tuần tự.
+
+### Browser xuyên luồng mới trên nguồn đã merge
+
+Công cụ agent-desktop 1.4.0, Chrome profile test riêng, Accessibility và Screen Recording đã cấp; foreground nằm trong phạm vi được Quân cho phép. UI 5175 → backend 18080 → DB case PG18 dùng một lần. Các thao tác ghi dưới đây đi qua form và router/service/repository thật; không dùng HTTP giả hoặc SQL ghi thay thao tác trên UI.
+
+| Ca | Quan sát và đối soát |
+| --- | --- |
+| D81-B01 — nguồn năng lực | Nhân viên FIX-4 gửi ADD kỹ năng026, BASIC/1.0năm, request #2; before/current chưa có official, trạng thái PENDING. Đăng xuất/chuyển Giám đốc FIX-1, đọc detail/version rồi chấp thuận có lý do qua bước xác nhận. Terminal APPROVED, không còn form quyết định. PTCM mở directory/FIX-4, trang 2 kỹ năng đọc được026 BASIC/1.0 và tổng 26 kỹ năng.25 official ban đầu vẫn là fixture SQL cho paging/legacy, không được gọi là25 writer MSK đã chạy. |
+| D81-B02 — task PST | PTCM tạo task “Đối chiếu năng lực được duyệt DATN-81”, estimate2.50, requirement026 BASIC/weight3/mandatory. Server cấp MAS-UI-28; reload và tìm lại thấy đúng task/requirement, không có ô nhập mã. Project/PM/PTCM/group và27 task nền được chuẩn bị qua adapter PST thật trong harness; lượt này không tạo lại toàn bộ dự án bằng browser. |
+| D81-B03 — phân công | Directory tải ban đầu0. Chọn task28, lọc đúng FIX-4; UI đối chiếu026 đạt mức bắt buộc, không cần override. Preview hiện0→2.50giờ/1việc/1dự án. Đọc summary, Confirm một lần nhận assignment#1. Reload task Đã phân công/khóa chọn; GET directory thấy1việc/2.50giờ/1dự án.20/21 và batch nhiều dòng dùng lại D79-B01 cùng PG regression, không nhận lượt một dòng này là browser batch20. |
+| D81-B04 — thông báo và own-read | Đăng nhập nhân viên:4 chưa đọc gồm profile/skill/TASK. Mở panel giữ4; TASK dẫn đúng `/my-tasks?task_id=28` sau GET có quyền, hiện PLANNING/ASSIGNED/Dự án chưa bắt đầu. Escape đóng detail về heading Việc của tôi, unread3. Chưa mở thao tác thực hiện hoặc workspace toàn dự án. |
+| D81-B05 — GET503 | Signal bật503 cho GET của harness; Tải lại danh sách báo chưa tải được công việc và không dùng demo thay thế. Tắt signal rồi tải lại hồi phục. Đây là fault HTTP kiểm soát; timeout/rollback PG do integration chứng minh, không gọi signal này là DB vật lý outage. |
+| D81-B06 — PM Start | Chuyển phiên PM FIX-2, xác nhận Start sau Confirm thật. Project IN_PROGRESS, focus về heading tổng quan. Đăng nhập lại nhân viên, GET own detail28 vẫn ASSIGNED, đúng người giao FIX-3/thời điểm/estimate/requirement026; không sinh execution/log. |
+| D81-B07 — màn nhỏ và phiên | DevTools chỉ đọc geometry: viewport 375/document 375/dialog 375; screenshot đúng cửa sổ test kiểm bố cục detail. Đóng detail, logout rồi Back vẫn login, không hiện task/đặc tả cũ. Không suy mọi thiết bị hoặc tất cả form từ375px. |
+
+Các ca D79/D80 dùng lại có source nghiệp vụ/UI được giữ nguyên trên `ba7c1fc`; migration10 và code/form đã được lượt17/12 kiểm riêng rồi lượt này nối lại task mới. Không chạy lại browser hai tab/stale/override/limited/me503/read503/lost-response trong lượt D81; chúng giữ bằng chứng có ngày/giới hạn tại bảngD79/D80, còn các test PG tương ứng được chạy lại. `pnpm dev` không được khởi động lại trong lượt này để tránh đụng môi trường Quân đang mở; localdev/seed có regression PG, flow mới dùng harness sạch với tài khoản tổng hợp mục 13. Runbook mục16 là đường diễn tập local, không được mô tả thành một lượt browser localdev mới.
+
+### Review và giới hạn bàn giao
+
+Tự review và hai lượt review độc lập bằng sub-agent đã đối chiếu transaction/quyền, code/convention, nguồn/ma trận và hướng dẫn tái hiện. Đã làm rõ snapshot planned/head9, bổ sung flow MSK thật, sửa mapping test cấp mã và ghi FR-046 Partial. Không phát hiện lỗi code nghiệp vụ cần thay đổi trong phạm vi đã đọc; review không thay các kết quả PG/browser. Cổng nguồn/diff được chạy trên bản tài liệu cuối trước bàn giao.
+
+Chưa kiểm Neon/HTTPS/deploy, outage vật lý hoặc mọi thiết bị. Không mở engine, execution, CV, assignment thay/thu hồi hoặc quyền đọc lượt đã ended. Không thêm dependency, schema hoặc endpoint trong DATN-81; nguồn migration10 là đầu vào đã merge ở DATN-80. Chưa commit/push hoặc cập nhật Jira.
+
+### FR và đầu vào tiếp nối
+
+| FR | Phần đã có và giới hạn cần giữ |
+| --- | --- |
+| FR-033 | PM Start có điều kiện và lịch sử, task vẫn ASSIGNED; không thực hiện task hay tự sinh effort. Chỉ nhận phạm vi MAS đã kiểm, không nhận toàn vòng đời dự án. |
+| FR-042 | Partial: tra cứu nghề nghiệp/kỹ năng/kinh nghiệm/tải và redaction đã nối; kết quả thực hiện/CV chưa có. |
+| FR-043 | Đã nối tra cứu/chọn thủ công trong phạm vi giao đầu; mandatory cần lý do, không override quyền hoặc tư cách người nhận; không có score/rank/run. |
+| FR-045/046 | Nháp/preview và batch MANUAL nguyên tử/chống gửi trùng đã nối. FR-045 và FR-046 Partial; nhánh sau run, lựa chọn RECOMMENDED và kiểm liên kết run/item của FR-046 chưa triển khai. |
+| FR-049 | Partial: xem việc hiện giao theo chính chủ. Chưa có đọc đóng góp sau ended, task đóng/hủy hoặc nội dung execution. |
+| FR-065 | Tải hiện hành và sau toàn bộ nháp dùng tổng estimate xuyên dự án, không dùng remaining/actual/capacity hoặc trách nhiệm PM/PTCM như task. Chuẩn hóa điểm/run thuộc phương pháp gợi ý chưa chốt. |
+| FR-059/060 | Chỉ nhận sự kiện hồ sơ/kỹ năng/TASK_ASSIGNED đã nối và own-read/kiểm quyền khi mở. Sự kiện thay/thu hồi, nộp/nghiệm thu/effort chưa có; không nhận toàn miền notifications. |
+
+Không sửa AC để khớp phần đã làm hoặc tự đổi Jira Done. [Runbook mục16](../../../docs/api/auth-runbook.md#demo-mas) là đường trình bày thống nhất; [đầu vào tiếp nối](../../../docs/api/auth-runbook.md#đầu-vào-cho-hai-đợt-tiếp-nối) giữ ports/lock/fingerprint/tải/outcomes và ranh giới cho execution/gợi ý. Mã task chỉ đọc trong response và spec fingerprint, không còn là input create/update PST. Lượt giao hiện mở chưa có thao tác kết thúc; dữ liệu recommendation legacy không chứng minh engine sẵn sàng.
