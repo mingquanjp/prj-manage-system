@@ -4,6 +4,16 @@
 
 Nguồn: [FR/AC và điểm mở](../product/functional-requirements.md), [bản đồ miền](../product/business-domains.md), [workflow dự án](../../.claude/docs/project_task_assignment_workflow.md), [gợi ý](../../.claude/docs/ai_recommendation_workflow.md), [thực hiện/effort](../../.claude/docs/work_effort_workflow.md), [bộ MAS](../proposals/backend-manual-assignment.md), [workflow bàn giao](workflow.md). Đây là kế hoạch và rà phạm vi; chưa phải bằng chứng runtime, estimate từng ticket hoặc cam kết hoàn thành mọi FR.
 
+## Tiếp nối sau bàn giao DATN-80 — 20/12/2026
+
+Main sau PR #111 (`ba7c1fc`) đã có backend/UI tra cứu, phân công thủ công, PM Start, việc cá nhân và thông báo giao việc. Schema hiện hành là head10: migration9 nâng nền phân công, migration10 cấp mã task tự động theo dự án và giữ mã cũ. Mốc MAS17/12 bên dưới là mục tiêu ban đầu; không dùng ngày đó làm ngày nghiệm thu thực tế. Nguồn kiểm và giới hạn giữ tại [evidence MAS](../../scripts/authdb/evidence/mas.md), đường chạy trọn luồng tại [runbook DATN-81](../api/auth-runbook.md#demo-mas).
+
+DATN-81 khép đợt bằng ma trận MAS-DB01–12, kiểm phần ghép trên nguồn đã merge, FR coverage và cleanup. Bộ mã đã merge không tự xác nhận các ca còn thiếu đều đạt. Không khởi công execution/scorer trong ticket bàn giao này hoặc nhận toàn FR-042/045/049 và thông báo từ luồng giao đầu MANUAL.
+
+Sau cổng DATN-81, chuẩn bị thiết kế thực hiện/nghiệm thu từ assignment thật và PM Start. Phương pháp gợi ý được trao đổi/chốt riêng trước code phụ thuộc; nhánh execution không phải chờ công thức. Hai nhánh tái sử dụng contract/ports, giao thức khóa, fingerprint, projection tải và fixture có nguồn của MAS theo [đầu vào tiếp nối](../api/auth-runbook.md#đầu-vào-cho-hai-đợt-tiếp-nối). Không tự mở quyền lịch sử sau ended hoặc nhận schema recommendation legacy là engine đã sẵn sàng.
+
+Ngày20/12, mục tiêu24/12 và đóng tính năng26/12 còn rất sát. Cần đối chiếu phần đạt/giờ thực khi khép MAS và tại cổng21/12; nếu không đủ, báo tác động tới lịch30/12 để Quân chốt lại. Giữ hai luồng lõi theo quyết định đã duyệt, không bù thời gian bằng cách bỏ kiểm quyền/transaction hoặc nhận chức năng chưa chạy là hoàn thành.
+
 ## Phạm vi GR2 còn lại
 
 Luồng đích: **năng lực chính thức → yêu cầu task → tra cứu/gợi ý → PTCM chọn và xác nhận phân công → PM bắt đầu dự án → nhân viên thực hiện/nộp → PTCM trả sửa hoặc nghiệm thu → đọc lại kết quả và lịch sử**. Hồ sơ/kỹ năng/PST đã có được tái sử dụng theo [runbook](../api/auth-runbook.md); prototype không thay API/DB thật.

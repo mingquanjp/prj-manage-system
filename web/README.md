@@ -160,7 +160,7 @@ Không tạo file kế hoạch mới khi một mục ngắn đủ dùng. Hướn
 
 ## Sổ công việc
 
-DATN-78 nối tra cứu nghề nghiệp theo [brief MAS](../docs/design/manual-assignment-ui.md#2-tra-cứu-độc-lập), dùng API và quyền hiện hành. Ngoài phạm vi: hồ sơ hành chính, CV/kết quả thực hiện, gợi ý nhân sự. Tiêu chí: lọc/phân trang/chi tiết, dọn dữ liệu mất quyền, bàn phím và màn 375 px; adapter tests và browser/PG được ghi riêng tại evidence MAS.
+DATN-81 kiểm xuyên luồng tra cứu → nháp/preview → xác nhận → thông báo → PM Start → việc cá nhân theo [brief MAS](../docs/design/manual-assignment-ui.md), nguồn main sau PR #111. Giữ UI/API hiện hành, chỉ sửa lỗi trong phạm vi khi có bằng chứng; không thêm execution/scorer/CV hoặc thiết kế lại màn. Tiêu chí là cổng FE/Go/PG/static, browser backend/PG thật, review và cleanup có kết quả đúng tầng. Cách chạy/chuyển vai tại [runbook trọn luồng](../docs/api/auth-runbook.md#demo-mas); ma trận, nguồn dùng lại và giới hạn ghi một lần tại [evidence MAS](../scripts/authdb/evidence/mas.md).
 
 Brief và kết quả các đợt đã bàn giao nằm tại [lịch sử frontend](HISTORY.md). Tra theo ticket hoặc ngày; hướng dẫn sử dụng hiện hành nằm ở các mục phía trên.
 

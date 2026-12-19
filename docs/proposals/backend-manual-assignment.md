@@ -1,6 +1,8 @@
 # Phân công thủ công và bắt đầu dự án ngày 17/12/2026
 
-Ngày lập: 11/12/2026. Mã thiết kế MAS (Manual Assignment and Start); bàn giao thiết kế [DATN-72](https://datn-mingquanjp.atlassian.net/browse/DATN-72) thuộc Epic [DATN-71](https://datn-mingquanjp.atlassian.net/browse/DATN-71). Nguồn đối chiếu là `5cf3eba`, sau bàn giao PST và giao diện server trong PR99. Các API MAS hiện ở trạng thái planned, chưa có kết quả chạy DB/HTTP/browser.
+Ngày lập: 11/12/2026. Mã thiết kế MAS (Manual Assignment and Start); bàn giao thiết kế [DATN-72](https://datn-mingquanjp.atlassian.net/browse/DATN-72) thuộc Epic [DATN-71](https://datn-mingquanjp.atlassian.net/browse/DATN-71). Snapshot thiết kế đối chiếu `5cf3eba`, sau bàn giao PST và giao diện server trong PR99; tại snapshot đó API còn planned và chưa có kết quả DB/HTTP/browser.
+
+**Tiếp nối 20/12/2026:** main sau PR #111 (`ba7c1fc`) đã nối 10 API MAS và UI F1–F3; schema hiện hành là head10. Mục1 và thiết kế migration9 bên dưới mô tả đầu vào tại thời điểm lập, không phải kiểm kê DB hiện tại. Mã task do server cấp, chỉ đọc ở API và vẫn tham gia fingerprint đặc tả; client không gửi mã khi tạo/sửa. Quy tắc tiếp nối tại [SQL PST](backend-project-setup-sql-plan.md); kết quả/giới hạn đúng từng nguồn tại [evidence DATN-81](../../scripts/authdb/evidence/mas.md#datn-81), cách chạy tại [runbook](../api/auth-runbook.md#demo-mas). Không suy trạng thái Done hoặc mọi ca kiểm đã đạt từ trạng thái implemented của canonical.
 
 **Đường đọc khi trao đổi thiết kế:** mục 2–3 → kiến trúc tổng thể mục 5.1–5.2 → dữ liệu mục 6.1 → sequence preview/xác nhận/đối soát mục 6.3–6.5 → trạng thái và nhận việc mục 6.6–6.7 → kiểm chứng và WBS mục 7–9. OpenAPI, SQL plan và brief UI giữ chi tiết của từng loại contract.
 

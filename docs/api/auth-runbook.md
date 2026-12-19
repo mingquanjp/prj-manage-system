@@ -683,3 +683,67 @@ Dùng source có migration10 và canonical PST mới. Nếu `pnpm dev` đang ch�
 6. Lưu không có thay đổi hiển thị thông tin trung tính. Stale/không đủ điều kiện/unknown cần xử lý tại vùng thao tác; unknown chỉ GET đối soát, không tự gửi lại.
 
 Harness riêng vẫn theo mục13–14; nếu5174 đang là lượt localdev của người dùng, có thể dùng `ASSIGNMENT_UI_TEST_PORT=5175` cho backend harness và Vite `--port 5175` với proxy18080. Không dùng phiên đăng nhập/DB của lượt localdev làm fixture test. Bằng chứng và giới hạn lượt17/12 tại [evidence MAS](../../scripts/authdb/evidence/mas.md#bổ-sung-datn-80--mã-công-việc-và-phản-hồi-ui-17122026).
+
+<a id="demo-mas"></a>
+## 16. DATN-81 — Demo trọn luồng tra cứu và phân công thủ công
+
+Hướng dẫn hiện hành từ main sau PR #111 (`ba7c1fc`), schema head **10**. Mốc 17/12 là ngày demo dự kiến của bộ MAS; ngày kiểm thực tế và nguồn dùng lại nằm tại [evidence MAS](../../scripts/authdb/evidence/mas.md). Các mục13–15 giữ ca kiểm từng màn và fault riêng. Luồng dưới dùng `pnpm dev` để tự tạo dữ liệu từ đầu; không cần harness hoặc dữ liệu của lượt trước.
+
+### Mở môi trường và chuẩn bị
+
+Mở Docker Desktop; dùng Go theo `go.mod`, Python3 và Node24/pnpm11. Lượt `pnpm dev` cần cấu hình local hiện có theo [hướng dẫn server](../../web/README.md#chạy-fe-auth-thật--datn-19--auth-t18), gồm cấu hình mail mà backend yêu cầu khi khởi động, dù flow này không gửi thư. Không chép credential vào runbook hoặc coi checkout sạch là máy đã có cấu hình. Từ `web/` của checkout cần trình bày, chạy:
+
+```sh
+pnpm install --frozen-lockfile # chỉ cần khi chưa cài hoặc lockfile thay đổi
+pnpm dev
+```
+
+Chờ backend8080 và frontend5174 sẵn sàng rồi mở **http://127.0.0.1:5174/login**. Giữ đúng host `127.0.0.1`; không trộn `localhost`, proxy18080 của harness hoặc `pnpm dev:demo`. Nếu cổng đang có lượt chạy khác, dừng đúng lượt đó trước khi khởi động; không để Vite mới gọi backend cũ. Terminal phải chạy suốt buổi demo. Không chạy integration PG cùng lúc.
+
+Chuyển vai bằng **Đăng xuất → đăng nhập**, không dùng nhiều tab để giữ các tài khoản khác nhau vì chúng chia sẻ cookie. Mật khẩu fixture ban đầu là **`12345678`**, chỉ dùng cho local, không lưu vào browser. Nếu đã đổi trong lượt hiện tại thì dùng mật khẩu mới.
+
+| Thứ tự | Tài khoản local | Dùng trong demo |
+| --- | --- | --- |
+| 1 | `director@example.invalid` | Tạo dự án, chọn PM |
+| 2 | `pm@example.invalid` | Chỉ định PTCM, bắt đầu dự án |
+| 3 | `ptcm@example.invalid` | Tạo nhóm/task, tra cứu và phân công |
+| 4 | `employee@example.invalid` | Nhận thông báo, xem việc cá nhân |
+
+Đây là tài khoản `pnpm dev` trong [bảng tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). HR/Admin/limited local dùng email trong bảng đó; không lấy `hr/admin/limited@example.invalid` của harness để đăng nhập backend8080. PM/PTCM chỉ có quyền sau khi được chọn cho đúng dự án. `pnpm dev` chưa tạo sẵn dự án hoặc phân công; dữ liệu đang tạo sẽ mất khi kết thúc lượt runner.
+
+### Kịch bản chính, khoảng 10–15 phút
+
+Để trình bày cả nguồn kỹ năng đã công nhận, chuẩn bị trước một kỹ năng mới qua flow MSK: Giám đốc tạo `Kỹ năng demo phân công` trong một nhóm → nhân viên gửi ADD Cơ bản/1.0năm với giải trình văn bản → Giám đốc approve có lý do → nhân viên reload thấy official. Theo [flow kỹ năng mục11](#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026), pending không sửa official. Dùng kỹ năng vừa duyệt đó thay `Kỹ năng đang sử dụng` ở bước3; nếu chỉ diễn tập riêng MAS có thể dùng kỹ năng seed sẵn, nhưng không mô tả seed là thao tác xét duyệt vừa thực hiện.
+
+| Bước / vai | Thao tác | Kết quả cần trình bày |
+| --- | --- | --- |
+| 1. Giám đốc | Vào Dự án, tạo mã `PORTAL`, tên `Cổng quản lý dự án nội bộ`, thời gian 01–31/12/2026; chọn PM **LOCAL-006**. Nếu mã đã tồn tại trong lượt này, mở lại dự án đó hoặc chọn mã mới. | Dự án Lập kế hoạch; dữ liệu giữ sau reload. Giám đốc chưa có quyền chuyên môn chỉ nhờ role. |
+| 2. PM | Mở dự án, chỉ định PTCM **LOCAL-007**. Mở Bắt đầu dự án → xác nhận khi chưa giao việc, đọc cảnh báo rồi đóng. | Chưa bắt đầu được khi chưa có công việc đã phân công; việc chỉ định không tự giao task. |
+| 3. PTCM | Tạo nhóm `Chức năng tài khoản`. Tạo hai task, ví dụ `Xây dựng màn đăng nhập` và `Kiểm tra phân quyền`, mỗi việc 2.50 giờ; điền mô tả/tiêu chí nghiệm thu, chọn kỹ năng đã công nhận ở phần chuẩn bị (hoặc `Kỹ năng đang sử dụng` để diễn tập MAS riêng), mức Cơ bản, trọng số3 và bắt buộc. | Task Chờ phân công; mã do server cấp như `PORTAL-1`/`PORTAL-2`. Không nhập mã hoặc lấy số năm suy mức kỹ năng. |
+| 4. PTCM | Mở Tra cứu nhân sự, tìm **LOCAL-005**, xem kỹ năng chính thức và tải đang nhận; thử lọc/tải lại rồi quay về dự án. | Nhận diện/công tác/kỹ năng/tải lấy từ server. CV/kết quả thực hiện chưa hỗ trợ; tải là tổng giờ ước lượng việc còn mở, không phải giờ rảnh. |
+| 5. PTCM | Tại Phân công công việc, chọn hai task vừa tạo. Chọn **LOCAL-005** cho mỗi dòng, xem đối chiếu rồi Xem tải dự kiến. | Một người nhận hai việc: tăng2 task/5.00 giờ, số dự án tăng tối đa1. Preview chỉ đọc, chưa phát thông báo hoặc giao việc. Kỹ năng Cơ bản đã công nhận đáp ứng yêu cầu đã chọn. |
+| 6. PTCM | Đọc bảng tóm tắt, xác nhận một lần và chờ kết quả. Reload, mở lại task và tra cứu nhân viên. | Cả hai task Đã phân công; đặc tả khóa từ lần giao đầu. Tải tăng đúng tổng; không tự phân công khi chỉ mở preview. |
+| 7. Nhân viên | Đăng nhập, mở chuông rồi chọn thông báo của task vừa giao. | Mở panel không tự đọc. Chọn nội dung chỉ mở sau GET chính chủ thành công, tới `/my-tasks?task_id=<id>`. Task Đã phân công, dự án chưa bắt đầu; không mở toàn workspace dự án. |
+| 8. PM | Về tổng quan dự án, Bắt đầu dự án → xác nhận. | Project chuyển Đang thực hiện. Task vẫn Đã phân công; không tự chạy task hoặc ghi giờ. |
+| 9. Nhân viên | Tải lại Việc của tôi, mở/đóng chi tiết; logout rồi Back. | Thấy trạng thái dự án mới, task vẫn chỉ đọc. Bộ lọc được giữ khi đóng detail; logout/Back không hiện dữ liệu phiên trước. |
+
+Với một lượt demo đã có dữ liệu, không bấm xác nhận lại để cố lặp kết quả. Tạo dự án/task mới hoặc tiếp tục đọc dữ liệu hiện hành; mã cũ được giữ nguyên khi sửa tên. Nếu cần minh họa thiếu kỹ năng bắt buộc, chọn người khác trong một nháp mới: preview phải nêu thiếu và chỉ xác nhận khi có lý do cho từng dòng. Không dùng lý do để vượt quyền hoặc trạng thái.
+
+### Kiểm bổ sung, đối soát và dọn
+
+Biên20/21, chọn qua trang, hai tab, quyền/limited và fault mạng/DB dùng [harness mục13](#13-datn-7879--tra-cứu-nghề-nghiệp-và-phân-công-thủ-công); PM Start/own-read dùng [mục14](#14-datn-80--pm-bắt-đầu-dự-án-và-việc-cá-nhân). Không gây lỗi DB hoặc đổi quyền trực tiếp trên lượt local đang trình bày. Khi dùng harness, dừng localdev trước hoặc chọn cổng5175 theo mục15, giữ tài khoản/backend của từng lượt riêng biệt.
+
+Khi Confirm mất phản hồi, giữ tab và dùng Kiểm tra kết quả; không tự đổi key hoặc lập nháp mới. Lookup chưa thấy vẫn là chưa rõ. Với PM Start, chủ động GET thông tin dự án; trạng thái Đang thực hiện chỉ xác nhận trạng thái hiện tại, không chứng minh ai đã Start. Reload/logout làm mất key/nháp trong bộ nhớ; GET sau đó không khôi phục kết luận thành công cho batch cũ.
+
+Kết thúc `pnpm dev` bằng Ctrl+C tại terminal đã mở, chờ runner dọn DB local của lượt đó. Harness dùng `SIGUSR1` tới đúng PID vừa in và chờ PASS, sau đó dừng Vite; kiểm runner/root-empty theo [hướng dẫn PG](../../scripts/authdb/README.md). Không down/reset hoặc xóa DB ngoài lượt để chuẩn bị demo. Kết quả kiểm/dọn được ghi một lần tại evidence MAS; hướng dẫn này không tự xác nhận đã PASS.
+
+### Đầu vào cho hai đợt tiếp nối
+
+| Phần tiếp nhận | Nguồn và ranh giới cần giữ |
+| --- | --- |
+| Schema và mã task | Head10; migration9 là bước nâng assignments của MAS, migration10 cấp mã tự động và giữ mã cũ. Dùng [SQL MAS](../proposals/backend-manual-assignment-sql-plan.md) mục1–6 và [SQL PST](../proposals/backend-project-setup-sql-plan.md); không sửa migration lịch sử hoặc giả đã chuyển legacy bị guard từ chối. |
+| Quyền, khóa và chống gửi trùng | [Proposal MAS](../proposals/backend-manual-assignment.md) mục4/6 và SQL MAS mục4–5; ports tại `internal/service/manualassignment/`. Giữ thứ tự khóa, kiểm quyền hiện hành, key24 giờ và phân biệt rollback với commit chưa rõ. |
+| Gợi ý nhân sự | Dùng projection task/requirements, kỹ năng chính thức và tải của MAS; fingerprint theo SQL mục3. Engine vẫn chờ phương pháp được duyệt. Không biến tải thành capacity/KPI, dùng dấu hash làm quyền hoặc sửa run cũ từ dữ liệu mới. |
+| Thực hiện/nghiệm thu | Bắt đầu từ assignment MANUAL thật, project IN_PROGRESS và task ASSIGNED. Lượt giao hiện chưa có thao tác kết thúc; my-tasks chỉ đọc việc hiện giao. Lưu submission, trả sửa/DONE, kết thúc lượt và quyền đọc sau ended cần contract của đợt sau theo [workflow thực hiện](../../.claude/docs/work_effort_workflow.md). |
+
+Luồng này chưa nhận scorer/Top-N, execution hoặc toàn D04. Độ phủ FR và ca chưa kiểm xem evidence MAS; FR-042/045/049 và thông báo được đánh giá theo phần thực nối, không từ số màn có thể mở.
