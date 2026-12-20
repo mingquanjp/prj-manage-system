@@ -214,7 +214,7 @@ func TestProjectAppointNoopStaleStateAndResponsibility(t *testing.T) {
 	authdb.Require(t, "task closed không có assignmentlegacy", e)
 	projectExec(t, f, `INSERT INTO assignments(task_id,employee_id,assigned_by_employee_id,assignment_type)VALUES($1,$2,$3,'MANUAL')`, task, other.EmployeeID, pm.EmployeeID)
 	_, e = s.Appoint(ctx, cmd)
-	projectError(t, e, pst.ErrResponsibilityConflict)
+	authdb.Require(t, "đóng góp task CLOSED không chặn PTCM", e)
 	for _, status := range []string{"COMPLETED", "CLOSED", "CANCELLED"} {
 		projectExec(t, f, `UPDATE projects SET status=$2 WHERE project_id=$1`, p.ID, status)
 		_, e = s.Appoint(ctx, cmd)

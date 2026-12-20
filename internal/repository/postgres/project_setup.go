@@ -159,9 +159,9 @@ func (r *ProjectRepository) Detail(ctx context.Context, q pst.DetailQuery) (out 
 
 const pstCandidateEligibility = `u.status='ACTIVE' AND NOT u.must_change_password AND e.employment_status='ACTIVE'`
 
-// Chưa đủ dữ liệu thực hiện để phân loại đóng góp cũ, nên mọi lượt giao vẫn chặn nhận trách nhiệm PTCM.
+// Đóng góp ở task đã kết thúc không còn xung đột với trách nhiệm nghiệm thu mới.
 const pstResponsibilityFree = `NOT EXISTS(SELECT 1 FROM public.tasks t WHERE t.project_id=$1 AND t.current_assignee_id=e.employee_id AND t.status NOT IN('DONE','CLOSED','CANCELLED'))
- AND NOT EXISTS(SELECT 1 FROM public.assignments a JOIN public.tasks t ON t.task_id=a.task_id WHERE t.project_id=$1 AND a.employee_id=e.employee_id)`
+ AND NOT EXISTS(SELECT 1 FROM public.assignments a JOIN public.tasks t ON t.task_id=a.task_id WHERE t.project_id=$1 AND a.employee_id=e.employee_id AND t.status NOT IN('DONE','CLOSED','CANCELLED'))`
 
 // Candidates dùng eligibility tại server, không lấy full profile để lọc phía client.
 func (r *ProjectRepository) Candidates(ctx context.Context, q pst.CandidateQuery) (out pst.CandidatePage, resultErr error) {

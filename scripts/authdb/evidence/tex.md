@@ -210,3 +210,65 @@ TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=in
 ```
 
 Kết quả local sau sửa: 11 nhóm PG PASS 14.476s trên UTC, cleanup PASS 0.476s; Go vet/unit/build và vet integration PASS. Không chạy lại toàn suite PG local vì chỉ sửa assertion; lượt CI mới của PR #117 kiểm toàn bộ trên Ubuntu, kết quả hosted xem tại Checks của PR.
+
+## DATN-87 / TEX-T05 — Hàng chờ, nghiệm thu và trả sửa
+
+### Nguồn và đầu ra tiếp nhận
+
+Kiểm ngày 20/12/2026 tại `/private/tmp/ai-staffing-DATN-87`, nhánh `feature/DATN-87-task-review`, từ main `cfdad2a` sau PR #116/#117. Nguồn lần kiểm là working tree DATN-87 chưa commit. Schema giữ head 11; không sửa migration, dependency hoặc canonical. Phạm vi theo [ticket TEX-T05](../../../docs/proposals/backend-task-execution-tickets.md), proposal TEX-A01/A02/A05 và SQL mục 3/4.4. Không chuyển kết quả lịch sử T03/T04 thành lượt kiểm mới.
+
+- `NewDecisionService` nhận port `DecisionRepository`; `Accept` nhận `AcceptInput`, `RequestChanges` nhận `RequestChangesInput`. Actor lấy từ phiên server của tầng nối tiếp; repository kiểm lại phiên thường, PTCM hiện hành và mọi đóng góp trên task dưới khóa. Không có port sửa/xóa kết luận.
+- `DecisionResult` trả định danh lần nộp/task/lượt giao, trạng thái và kết luận đã xác nhận. `ErrAlreadyReviewed`, `ErrStaleSubmission` giữ riêng cho T06 map `SUBMISSION_ALREADY_REVIEWED`, `STALE_SUBMISSION`; quyền, trạng thái dự án, liên kết, unavailable/persistence/caller cancellation/commit unknown dùng kiểu TEX hiện có. Service không import HTTP/pgx và không retry.
+- `NewReviewQueueService(...).ListReviews` nhận `ReviewQueueQuery`: project bắt buộc, task tùy chọn, tìm literal theo mã/tên, trang mặc định 1/20 và tối đa 100. Projection chỉ chứa nhận diện task/lần nộp/người nộp/thời điểm; quyền, total và items cùng REPEATABLE READ, thứ tự submitted_at/ID tăng dần.
+- Adapter mới: `NewTaskDecisionRepository`, `NewTaskReviewQueueRepository`. Quyết định dùng READ COMMITTED và thứ tự khóa users↑, employees↑, project, task, assignment, submission. Liên kết đổi ngoài tập đã khóa làm reference conflict, không lấy khóa ngược. Điều kiện phiên chỉ áp cho actor, không áp cho người nhận thông báo.
+- Guard dùng chung picker/Appoint của PST cho phép lịch sử task DONE/CLOSED/CANCELLED; vẫn chặn task mở và đóng góp vào đầu ra chưa kết thúc. Giữ kiểm mọi assignment của người duyệt trên task khi quyết định. Assertion PST cũ với task CLOSED được cập nhật theo điều kiện này.
+
+### Ma trận kiểm PostgreSQL
+
+| Mã | Test và bằng chứng |
+| --- | --- |
+| DB07 | `TestTaskDecisionReturnResubmitAcceptActualAdapters`: PST/MAS confirm/PM Start/Task Start/submit/trả sửa/nộp lại/nghiệm thu đều dùng adapter thật. So độc lập kết luận, reviewer, thời điểm chung với accepted_at/ended_at/history; giữ current_assignee và trạng thái project; không sinh nhật ký hoặc audit trùng. `manualassignment.ReadService.Personnel` chứng minh tải từ 1 task về 0 sau DONE. Đọc đóng góp chính chủ sau kết thúc bằng adapter T03. Replay key sau trả sửa và DONE giữ receipt bằng so ID và `Time.Equal`. |
+| DB08 | `TestTaskDecisionConcurrentCommands`: accept–accept, accept–trả sửa ở cả hai thứ tự thắng, hai connection/barrier và xác minh chờ khóa; chỉ một kết luận/lịch sử/thông báo. `TestTaskDecisionRechecksActualAppoint` đổi PTCM bằng PST thật sau snapshot participant khi transaction quyết định đang mở. Chạy lại `TestMASConfirmRacesActualAdapters`, gồm `PST_appoint/other_first` và `confirm_first`, dùng hai adapter thật để kiểm guard cạnh tranh Confirm. |
+| DB09 | `TestTaskDecisionPermissionAndStale`: PM/Admin/HR/Director/role tổ hợp, limited/locked/inactive, tự duyệt lượt hiện hành/lượt cũ, project/state/assignment cũ, ID mất. `TestTaskDecisionRecipientStatusDoesNotBlock`: cả accept/trả sửa khi người nhận locked/limited/inactive. `TestTaskReviewQueueFiltersAndPermissions`, `TestTaskReviewQueueOrderingAndCurrentAssignment`, `TestTaskReviewQueueSnapshot`: quyền, literal, task filter, trang rỗng, thứ tự ID khi timestamp bằng, điều kiện lượt mở/current assignee và RR quyền/count/items. |
+| DB10 | `TestTaskDecisionWriteRollback`: chín đường ghi có trigger fault tại submission/task/assignment/history/notification cho accept/trả sửa. `TestTaskDecisionCommitOutcomes`: rollback xác định, deferred rejection, phản hồi commit mất/fatal/SQL unknown. Lỗi trả result rỗng; kết quả chưa rõ đối chiếu DB độc lập, không tự retry. `TestTaskDecisionRechecksParticipants`: quyền/cờ/liên kết đổi khi chờ khóa, timeout và caller hủy trước commit giữ phân loại riêng, không ghi dở. |
+| PST regression | `TestTaskReviewAppointGuardOpenAndPastContribution` giữ chặn task mở/đóng góp cũ chưa kết thúc; `TestTaskReviewAppointGuardAfterActualAccept` cho chọn người từng thực hiện task đã DONE bằng Start/submit/accept/Appoint thật, không mất lịch sử. |
+
+Dữ liệu lượt đóng góp cũ và điều kiện hàng chờ lệch người/lượt là writer fixture có kiểm soát, không chứng minh có chức năng giao lại. Test RR hàng chờ dùng writer đổi dữ liệu/quyền giữa count và items để cô lập snapshot, không gọi đó là adapter trả sửa. Timestamp bằng nhau là fixture kiểm thứ tự. Fault đổi liên kết/cờ không phải thao tác browser quản trị. Các wrapper commit dùng PostgreSQL thật rồi thay phản hồi có kiểm soát, không phải outage vật lý hoặc bằng chứng mọi lỗi mạng đều đã lưu.
+
+### Lệnh và kết quả
+
+Môi trường: macOS 26.7.1 arm64, Go 1.27.4, Node 26.14.0; integration đặt `TZ=UTC`. Runner ở checkout sở hữu `/Users/quanjp/Projects/ai-staffing`. `manage.py check` xác nhận PostgreSQL 18, DB `ai_staffing_auth_test`, owner `ai_staffing_test`, public_tables 0, cluster system ID `7705732357505970219`. Không dùng `.env`, `DATABASE_URL`, DB localdev hoặc Neon.
+
+Tại source DATN-87:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+go vet -tags=integration ./internal/repository/postgres
+```
+
+Tại checkout runner, đặt `TEX_SOURCE=/private/tmp/ai-staffing-DATN-87`:
+
+```sh
+python3 scripts/authdb/manage.py check
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^(TestTaskDecision|TestTaskReview|TestMASConfirmRacesActualAdapters)' -count=1 -timeout=5m -v
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Kiểm tĩnh tại [cổng TEX](../../../docs/proposals/backend-task-execution-tickets.md#4-cổng-kiểm-theo-phạm-vi), dùng parser Mermaid có sẵn trong bundle VS Code qua `MERMAID_PREVIEW_DIR`. Không thêm dependency. `git diff --check` và harness chạy trên source đầy đủ, chưa staged khi chưa được giao commit.
+
+| Cổng | Kết quả |
+| --- | --- |
+| Go | Vet/unit/build và tagged vet PASS. |
+| PG tập trung UTC | 13 nhóm mới DATN-87 cùng nhóm MAS race dùng lại PASS 27.486s. |
+| PG regression UTC | Sáu package PASS tuần tự: migrations 87.451s, repository 216.682s, HTTP 19.191s, server 55.906s, localdev 1.400s, seed 1.856s. Bao gồm regression auth/OAP/PCA/MSK/PST/MAS và T03/T04 trên head 11. |
+| Static | 78/78 tests PASS, không skip; feature checker giữ 13 operation planned, 9 WBS/ticket, 12 phụ thuộc, 5 sơ đồ parse; incomplete=false. |
+| Cleanup | `TestAuthRepositoryRootRemainsEmpty` PASS 0.622s sau regression, guard xác nhận root rỗng và không còn DB case bỏ lại. |
+
+### Review và giới hạn
+
+Tự review và hai lượt sub-agent review độc lập đã đối chiếu nghiệp vụ, transaction, canonical, queue/guard, convention và evidence với log. Fixture người từng đóng góp dùng sai tên cột được sửa và PG focused kiểm lại đạt; câu mô tả kiểm đặc tả được thu hẹp theo assertion thực tế. Lượt cuối không còn finding P1/P2/P3 trong phạm vi review. Agent review đọc nguồn/log, không thực hiện một lượt PostgreSQL độc lập.
+
+Backend/ports nghiệm thu có bằng chứng PG trong phạm vi trên; 13 operation TEX và phần đọc thông báo TEX vẫn planned tới DATN-88. Chưa kiểm HTTP/Swagger/UI/browser TEX, CRUD nhật ký, giao lại, mở lại DONE hoặc tự hoàn thành dự án. Không nhận toàn FR-049/052 hoặc tính năng gợi ý đã hoàn tất. Chuỗi browser và notification GET/read tiếp nhận ở DATN-88–91.
