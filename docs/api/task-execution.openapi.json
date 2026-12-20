@@ -1,0 +1,2484 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TEX: Task execution and acceptance",
+    "version": "0.1.0",
+    "description": "13 operation mới ở trạng thái planned; chưa triển khai. Nguồn proposal TEX/SQL plan. Phiên thường bắt buộc; actor lấy từ session. No-store mọi response, không Set-Cookie nghiệp vụ. JSON strict: field lạ/key trùng/UTF-8 lỗi/lone surrogate/NUL/trailing JSON bị400; query lạ hoặc lặp bị400; đọc byte thực65536/65537 kể cả chunked/không Content-Length. Mọi POST kể cả lookup kiểm Origin/CSRF. Auth/OAP/catalog giữ8KiB. Page mặc định1/20,max100; offset int64. Không upload, fetch URL, ghi giờ hoặc role Admin bypass. Swagger chỉ publish operation thực nối, không tự nhận file planned là runtime."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/my-tasks/{task_id}/execution": {
+      "get": {
+        "operationId": "getTaskExecution",
+        "summary": "Đọc trạng thái và quyền thực hiện chính chủ",
+        "description": "Chỉ lượt đang mở khớp current assignee; đọc được khi project PLANNING nhưng allowed_actions rỗng. Trả đủ đặc tả, người giao và bản đã đọc để UI TEX dùng làm nguồn chi tiết, không ghép thêm GET my-task MAS. Người giao lấy từ assignment, không suy từ PTCM hiện hành. Latest status history ID và trạng thái cùng snapshot để chống ABA; không trả lịch sử lượt khác hoặc sinh log.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Execution"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        }
+      }
+    },
+    "/api/my-tasks/{task_id}/start": {
+      "post": {
+        "operationId": "startOwnTask",
+        "summary": "Bắt đầu công việc",
+        "description": "Phiên thường; người thao tác là người hiện được giao và không là PTCM cùng dự án. ID không có hoặc ngoài quyền trả 404. Sau kiểm quyền/liên kết dưới khóa, lần lượt kiểm: project IN_PROGRESS (409 INVALID_PROJECT_STATE), expected assignment/latest history (409 STALE_TASK, kể cả ABA), rồi trạng thái nguồn (409 INVALID_TASK_STATE). Hai tab cùng bản đã đọc: lệnh cũ nhận STALE_TASK trước lỗi trạng thái nguồn. Không sinh giờ hoặc nhật ký.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Khớp allowlist origin hiện có; không tin Host/Forwarded."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "Sau kiểm quyền/liên kết: INVALID_PROJECT_STATE trước; tiếp đến STALE_TASK khi expected assignment/latest history khác; chỉ khi bản đọc còn đúng mới kiểm INVALID_TASK_STATE. REFERENCE_CONFLICT khi liên kết các bên tham gia thay đổi ngoài tập đã khóa.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TEXError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/TEXError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        },
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedState"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-tasks/{task_id}/pause": {
+      "post": {
+        "operationId": "pauseOwnTask",
+        "summary": "Tạm dừng công việc",
+        "description": "Phiên thường; người thao tác là người hiện được giao và không là PTCM cùng dự án. ID không có hoặc ngoài quyền trả 404. Sau kiểm quyền/liên kết dưới khóa, lần lượt kiểm: project IN_PROGRESS (409 INVALID_PROJECT_STATE), expected assignment/latest history (409 STALE_TASK, kể cả ABA), rồi trạng thái nguồn (409 INVALID_TASK_STATE). Hai tab cùng bản đã đọc: lệnh cũ nhận STALE_TASK trước lỗi trạng thái nguồn. Không sinh giờ hoặc nhật ký.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Khớp allowlist origin hiện có; không tin Host/Forwarded."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "Sau kiểm quyền/liên kết: INVALID_PROJECT_STATE trước; tiếp đến STALE_TASK khi expected assignment/latest history khác; chỉ khi bản đọc còn đúng mới kiểm INVALID_TASK_STATE. REFERENCE_CONFLICT khi liên kết các bên tham gia thay đổi ngoài tập đã khóa.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TEXError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/TEXError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        },
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-tasks/{task_id}/resume": {
+      "post": {
+        "operationId": "resumeOwnTask",
+        "summary": "Tiếp tục công việc",
+        "description": "Phiên thường; người thao tác là người hiện được giao và không là PTCM cùng dự án. ID không có hoặc ngoài quyền trả 404. Sau kiểm quyền/liên kết dưới khóa, lần lượt kiểm: project IN_PROGRESS (409 INVALID_PROJECT_STATE), expected assignment/latest history (409 STALE_TASK, kể cả ABA), rồi trạng thái nguồn (409 INVALID_TASK_STATE). Hai tab cùng bản đã đọc: lệnh cũ nhận STALE_TASK trước lỗi trạng thái nguồn. Không sinh giờ hoặc nhật ký.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Khớp allowlist origin hiện có; không tin Host/Forwarded."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransitionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "Sau kiểm quyền/liên kết: INVALID_PROJECT_STATE trước; tiếp đến STALE_TASK khi expected assignment/latest history khác; chỉ khi bản đọc còn đúng mới kiểm INVALID_TASK_STATE. REFERENCE_CONFLICT khi liên kết các bên tham gia thay đổi ngoài tập đã khóa.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TEXError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/TEXError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        },
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedState"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-tasks/{task_id}/submissions": {
+      "post": {
+        "operationId": "submitTaskResult",
+        "summary": "Nộp kết quả công việc",
+        "description": "Phiên thường và quyền trên đúng lượt giao được kiểm dưới khóa trước khi tra key; ID không có/ngoài quyền trả 404. Key cùng payload trả biên nhận cũ, kể cả sau trả sửa hoặc DONE; key khác payload/hết hạn trả lỗi trước kiểm dữ liệu cũ hoặc trạng thái. Với key mới, lần lượt kiểm project IN_PROGRESS (INVALID_PROJECT_STATE), expected assignment/latest history (STALE_TASK), rồi task IN_PROGRESS (INVALID_TASK_STATE). Ghi lần nộp, bản chụp nhật ký, trạng thái/lịch sử, thông báo và biên nhận cùng giao dịch. Người nhận bị khóa/limited/inactive không chặn nộp nếu liên kết đúng.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Khớp allowlist origin hiện có; không tin Host/Forwarded."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Key"
+            },
+            "description": "actor+TEX_SUBMIT+task,24 giờ; cùng hash trả receipt, khác409 IDEMPOTENCY_CONFLICT, hết hạn409 IDEMPOTENCY_KEY_EXPIRED. Không key tự động mới."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replay cùng payload, idempotent_replay=true; giữ receipt gốc, không thêm write/noti.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitOutcome"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitOutcome"
+                },
+                "example": {
+                  "receipt": {
+                    "submission_id": 3,
+                    "task_id": 28,
+                    "assignment_id": 12,
+                    "submitted_at": "2026-12-24T09:00:00+07:00"
+                  },
+                  "idempotent_replay": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "Sau kiểm quyền, IDEMPOTENCY_CONFLICT/IDEMPOTENCY_KEY_EXPIRED được xử lý trước dữ liệu cũ/trạng thái. Với key mới: INVALID_PROJECT_STATE, tiếp đến STALE_TASK, rồi INVALID_TASK_STATE. REFERENCE_CONFLICT khi liên kết thay đổi ngoài tập khóa. Task đang chờ không nhận lần nộp mới bằng key khác.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TEXError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/TEXError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        },
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitInput"
+              },
+              "example": {
+                "expected_assignment_id": 12,
+                "expected_status_history_id": 62,
+                "result_summary": "Hoàn tất màn tra cứu theo các tiêu chí đã giao.",
+                "evidence_links": [
+                  "https://example.invalid/reports/task-28"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-tasks/{task_id}/submission-result": {
+      "post": {
+        "operationId": "lookupTaskSubmission",
+        "summary": "Đối soát lần nộp theo key",
+        "description": "Phép đọc dùng body vẫn Origin/CSRF. Khóa actor rồi kiểm trong cùng transaction actor có assignment current hoặc ended thuộc task_id; không có/ngoài quyền404. Sau đó ledger scope actor/task/key phải khớp assignment của actor.200 chỉ khi thấy receipt đã commit;409 RESULT_NOT_FOUND không chứng minh rollback; key quá24h409 IDEMPOTENCY_KEY_EXPIRED. Không đòi current-open hoặc project IN_PROGRESS, không tạo submission/key.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Khớp allowlist origin hiện có; không tin Host/Forwarded."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "IDEMPOTENCY_KEY_EXPIRED hoặc RESULT_NOT_FOUND. Key chưa có không chứng minh rollback; task ngoài quyền trả404 trước ledger.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TEXError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/TEXError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        },
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/my-contributions": {
+      "get": {
+        "operationId": "listMyContributions",
+        "summary": "Đọc đóng góp đã kết thúc của chính mình",
+        "description": "Actor suy từ phiên, không employee_id. Chỉ assignments ended của actor, sort ended_at DESC,assignment_id DESC; count/items cùng snapshot. task_id exact dùng giải deep link sau DONE; list rỗng không là lỗi. Không current assignee/lượt người sau.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContributionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        }
+      }
+    },
+    "/api/my-contributions/{assignment_id}": {
+      "get": {
+        "operationId": "getMyContribution",
+        "summary": "Đọc một lượt đóng góp đã kết thúc",
+        "description": "Chính chủ ended assignment; không tồn tại/ngoài quyền404. Spec đã khóa, mốc giao/kết thúc đúng lượt. Đọc các lần nộp qua listTaskSubmissions với task_id và filter assignment_id. Không execution actions, current assignee/người sau hoặc quyền toàn project.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "assignment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContributionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        }
+      }
+    },
+    "/api/task-submissions/{submission_id}": {
+      "get": {
+        "operationId": "getTaskSubmission",
+        "summary": "Đọc nội dung và kết luận một lần nộp",
+        "description": "Quyền như listTaskSubmissions, xét đúng submission/assignment: chính chủ current/ended hoặc PTCM hiện hành project. Không PM/Director/Admin bypass; không mở lượt người sau từ ownership lịch sử. Summary/links/snapshot/spec/decision allowlist, không logs hiện hành/contact. can_review chỉ true khi actor đủ điều kiện quyết định hiện hành. GET này dùng trước mở notification rồi own-read.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        }
+      }
+    },
+    "/api/projects/{project_id}/task-reviews": {
+      "get": {
+        "operationId": "listProjectTaskReviews",
+        "summary": "Đọc hàng chờ nghiệm thu của dự án",
+        "description": "Chỉ PTCM hiện hành của project IN_PROGRESS; project ngoài quyền404, trạng thái project khác409 INVALID_PROJECT_STATE. Chỉ task PENDING_REVIEW, lượt hiện hành mở và submission chưa review. Sort submitted_at ASC,submission_id ASC. q literal theo mã/tên task, task_id exact hỗ trợ detail ngoài trang.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "x-normalized-max-length": 150
+            },
+            "description": "Tìm literal theo mã hoặc tên task; trim Unicode trước khi kiểm tối đa 150 code point. Chuỗi trắng thành không lọc; % và _ không là wildcard."
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewQueuePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "INVALID_PROJECT_STATE nếu project không IN_PROGRESS, sau kiểm quyền PTCM.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        }
+      }
+    },
+    "/api/task-submissions/{submission_id}/accept": {
+      "post": {
+        "operationId": "acceptTaskSubmission",
+        "summary": "Nghiệm thu kết quả",
+        "description": "Chỉ PTCM hiện hành project, không có assignment đóng góp trên task, không self-review dù role tổ hợp. Phiên/linkage/quyền kiểm dưới khóa; target locked/limited/inactive không áp như phiên actor. Sau quyền, terminal409 SUBMISSION_ALREADY_REVIEWED; project khác IN_PROGRESS409 INVALID_PROJECT_STATE; không còn lần đang chờ của current-open assignment409 STALE_SUBMISSION. Không tự retry hoặc audit trùng. ACCEPTED/DONE/accepted_at/ended/history/owner notification nguyên tử; giữ current_assignee cuối.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Khớp allowlist origin hiện có; không tin Host/Forwarded."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "SUBMISSION_ALREADY_REVIEWED sau quyền và trước stale/state; INVALID_PROJECT_STATE, STALE_SUBMISSION hoặc REFERENCE_CONFLICT khi liên kết thay đổi.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TEXError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/TEXError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        },
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInput"
+              },
+              "example": {
+                "comment": "Đầu ra đáp ứng các tiêu chí nghiệm thu đã chốt."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/task-submissions/{submission_id}/request-changes": {
+      "post": {
+        "operationId": "requestTaskSubmissionChanges",
+        "summary": "Yêu cầu chỉnh sửa kết quả",
+        "description": "Chỉ PTCM hiện hành project, không có assignment đóng góp trên task, không self-review dù role tổ hợp. Phiên/linkage/quyền kiểm dưới khóa; target locked/limited/inactive không áp như phiên actor. Sau quyền, terminal409 SUBMISSION_ALREADY_REVIEWED; project khác IN_PROGRESS409 INVALID_PROJECT_STATE; không còn lần đang chờ của current-open assignment409 STALE_SUBMISSION. Không tự retry hoặc audit trùng. Reason bắt buộc; REJECTED+IN_PROGRESS/history/notification, giữ assignment mở; nộp lại ID mới.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "submission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Khớp allowlist origin hiện có; không tin Host/Forwarded."
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "409": {
+            "description": "SUBMISSION_ALREADY_REVIEWED sau quyền và trước stale/state; INVALID_PROJECT_STATE, STALE_SUBMISSION hoặc REFERENCE_CONFLICT khi liên kết thay đổi.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/TEXError413"
+          },
+          "415": {
+            "$ref": "#/components/responses/TEXError415"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        },
+        "x-body-limit-bytes": 65536,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInput"
+              },
+              "example": {
+                "reason": "Bổ sung kiểm tra bộ lọc theo tiêu chí thứ hai đã giao."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/submissions": {
+      "get": {
+        "operationId": "listTaskSubmissions",
+        "summary": "Đọc các lần nộp của công việc",
+        "description": "PTCM hiện hành đúng project đọc các lần nộp của task, kể cả sau DONE, không cần biết assignment_id trước. Chính chủ đọc riêng các lần nộp thuộc các assignment của mình; assignment_id tùy chọn thu hẹp về một lượt đúng task. Actor không có quyền trên task hoặc filter assignment ngoài phạm vi404. Không PM/Director/Admin bypass; chỉ đọc history không cấp execution. Sort submitted_at DESC,submission_id DESC; count/items cùng snapshot. Không lấy queue/current-open làm điều kiện đọc lịch sử.",
+        "x-implementation-status": "planned",
+        "x-business-set-cookie": false,
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "ID positive int32, chuỗi decimal canonical, không0/âm/padding."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "assignment_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kết quả đã xác nhận; không Set-Cookie nghiệp vụ.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmissionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/TEXError400"
+          },
+          "401": {
+            "$ref": "#/components/responses/TEXError401"
+          },
+          "403": {
+            "$ref": "#/components/responses/TEXError403"
+          },
+          "404": {
+            "$ref": "#/components/responses/TEXError404"
+          },
+          "500": {
+            "$ref": "#/components/responses/TEXError500"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEXError503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "staffing_session"
+      }
+    },
+    "schemas": {
+      "Id": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 1,
+        "maximum": 2147483647
+      },
+      "Time": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "Key": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "RequiredText": {
+        "type": "string",
+        "description": "Sau trim Unicode: 1–2000 code point, không chỉ khoảng trắng. Không NUL, UTF-8 lỗi hoặc lone surrogate; giữ nội dung bên trong. Giới hạn áp sau chuẩn hóa, không dùng raw maxLength làm sai padding hợp lệ.",
+        "x-normalized-min-length": 1,
+        "x-normalized-max-length": 2000
+      },
+      "OptionalText": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Input nhận chuỗi rỗng/whitespace/null hoặc bỏ field; trim Unicode rồi trắng thành null, nội dung còn lại tối đa 2000 code point.",
+        "x-normalized-max-length": 2000
+      },
+      "Link": {
+        "type": "string",
+        "format": "uri",
+        "minLength": 1,
+        "maxLength": 2048,
+        "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+        "description": "URL tuyệt đối http/https có host; không userinfo, điều khiển hoặc khoảng trắng. Không fetch hoặc tự đổi path/query. Không gửi link có bí mật."
+      },
+      "Person": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "employee_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "employee_code": {
+            "type": "string"
+          },
+          "fullname": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_code",
+          "fullname"
+        ]
+      },
+      "Requirement": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "skill_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "skill_name": {
+            "type": "string"
+          },
+          "category_name": {
+            "type": "string"
+          },
+          "required_level": {
+            "type": "string",
+            "enum": [
+              "BASIC",
+              "INTERMEDIATE",
+              "ADVANCED",
+              "EXPERT"
+            ]
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "is_mandatory": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "skill_id",
+          "skill_name",
+          "category_name",
+          "required_level",
+          "weight",
+          "is_mandatory"
+        ]
+      },
+      "Spec": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "acceptance_criteria": {
+            "type": "string"
+          },
+          "estimate_hours": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "planned_start_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planned_end_date": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "description",
+          "acceptance_criteria",
+          "estimate_hours",
+          "priority",
+          "planned_start_date",
+          "planned_end_date",
+          "requirements"
+        ]
+      },
+      "Task": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "project_status": {
+            "type": "string",
+            "enum": [
+              "PLANNING",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          },
+          "task_status": {
+            "type": "string",
+            "enum": [
+              "PENDING_ASSIGNMENT",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "PAUSED",
+              "PENDING_REVIEW",
+              "DONE",
+              "CLOSED",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "task_code",
+          "task_name",
+          "project_id",
+          "project_code",
+          "project_name",
+          "project_status",
+          "task_status"
+        ]
+      },
+      "ExpectedState": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "expected_status_history_id": {
+            "$ref": "#/components/schemas/Id"
+          }
+        },
+        "required": [
+          "expected_assignment_id",
+          "expected_status_history_id"
+        ]
+      },
+      "PauseInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "expected_status_history_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/RequiredText"
+          }
+        },
+        "required": [
+          "expected_assignment_id",
+          "expected_status_history_id",
+          "reason"
+        ]
+      },
+      "SubmitInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "expected_status_history_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "result_summary": {
+            "$ref": "#/components/schemas/RequiredText"
+          },
+          "evidence_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkInput"
+            },
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "expected_assignment_id",
+          "expected_status_history_id",
+          "result_summary",
+          "evidence_links"
+        ]
+      },
+      "LookupInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "$ref": "#/components/schemas/Key"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ]
+      },
+      "AcceptInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "$ref": "#/components/schemas/OptionalText"
+          }
+        },
+        "required": []
+      },
+      "ReturnInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/RequiredText"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "Execution": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/Spec"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assigned_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "assigned_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "last_status_history_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "START",
+                "PAUSE",
+                "RESUME",
+                "SUBMIT"
+              ]
+            }
+          }
+        },
+        "required": [
+          "task",
+          "spec",
+          "assignment_id",
+          "assigned_at",
+          "assigned_by",
+          "last_status_history_id",
+          "allowed_actions"
+        ]
+      },
+      "TransitionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "PAUSED"
+            ]
+          },
+          "status_history_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "occurred_at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "task_id",
+          "assignment_id",
+          "task_status",
+          "status_history_id",
+          "occurred_at"
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "submitted_at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "submission_id",
+          "task_id",
+          "assignment_id",
+          "submitted_at"
+        ]
+      },
+      "SubmitOutcome": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "receipt": {
+            "$ref": "#/components/schemas/Receipt"
+          },
+          "idempotent_replay": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt",
+          "idempotent_replay"
+        ]
+      },
+      "LogEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timelog_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "work_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "over_daily_limit_reason": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "timelog_id",
+          "assignment_id",
+          "work_date",
+          "duration_minutes",
+          "description",
+          "over_daily_limit_reason"
+        ]
+      },
+      "LogSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 2
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogEntry"
+            }
+          }
+        },
+        "required": [
+          "schema_version",
+          "logs"
+        ],
+        "description": "Server dựng từ log hiệu lực đúng assignment, sắp work_date/timelog_id. Rỗng hợp lệ; không suy thực tế 0 giờ. Không lưu tổng riêng hoặc nhận snapshot client."
+      },
+      "Review": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "reviewed_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "reviewed_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "comment": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "result",
+          "reviewed_by",
+          "reviewed_at",
+          "comment"
+        ],
+        "description": "REJECTED có comment lý do; ACCEPTED comment có thể null. Kết luận/reviewer/time chỉ ghi một lần."
+      },
+      "SubmissionRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "submitted_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "review": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "submission_id",
+          "task_id",
+          "assignment_id",
+          "submitted_at",
+          "review"
+        ]
+      },
+      "SubmissionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubmissionRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "SubmissionDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/Spec"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "submitted_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "submitted_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "result_summary": {
+            "type": "string"
+          },
+          "evidence_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            }
+          },
+          "log_snapshot": {
+            "$ref": "#/components/schemas/LogSnapshot"
+          },
+          "review": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_review": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "submission_id",
+          "task",
+          "spec",
+          "assignment_id",
+          "submitted_by",
+          "submitted_at",
+          "result_summary",
+          "evidence_links",
+          "log_snapshot",
+          "review",
+          "can_review"
+        ]
+      },
+      "DecisionResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "DONE"
+            ]
+          },
+          "review": {
+            "$ref": "#/components/schemas/Review"
+          }
+        },
+        "required": [
+          "submission_id",
+          "assignment_id",
+          "task_id",
+          "task_status",
+          "review"
+        ]
+      },
+      "ContributionRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "assigned_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "ended_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "end_reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "task_id",
+          "task_code",
+          "task_name",
+          "project_id",
+          "project_code",
+          "project_name",
+          "assigned_at",
+          "ended_at",
+          "end_reason"
+        ]
+      },
+      "ContributionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContributionRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "ContributionDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contribution": {
+            "$ref": "#/components/schemas/ContributionRow"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/Spec"
+          },
+          "assigned_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "ended_by": {
+            "$ref": "#/components/schemas/Person"
+          }
+        },
+        "required": [
+          "contribution",
+          "spec",
+          "assigned_by",
+          "ended_by"
+        ],
+        "description": "Đúng lượt ended của actor; spec đóng băng, mốc giao/kết thúc và danh tính người giao/kết thúc. Không current assignee hoặc nội dung lượt sau. Lịch sử lần nộp đọc theo task_id + filter assignment_id."
+      },
+      "ReviewQueueRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "submission_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "assignment_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "task_code": {
+            "type": "string"
+          },
+          "task_name": {
+            "type": "string"
+          },
+          "submitted_by": {
+            "$ref": "#/components/schemas/Person"
+          },
+          "submitted_at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        },
+        "required": [
+          "submission_id",
+          "assignment_id",
+          "task_id",
+          "task_code",
+          "task_name",
+          "submitted_by",
+          "submitted_at"
+        ]
+      },
+      "ReviewQueuePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewQueueRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_ERROR",
+              "UNAUTHENTICATED",
+              "FORBIDDEN",
+              "PASSWORD_CHANGE_REQUIRED",
+              "NOT_FOUND",
+              "STALE_TASK",
+              "INVALID_TASK_STATE",
+              "INVALID_PROJECT_STATE",
+              "REFERENCE_CONFLICT",
+              "STALE_SUBMISSION",
+              "SUBMISSION_ALREADY_REVIEWED",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_KEY_EXPIRED",
+              "RESULT_NOT_FOUND",
+              "PAYLOAD_TOO_LARGE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "SERVICE_UNAVAILABLE",
+              "COMMIT_OUTCOME_UNKNOWN",
+              "INTERNAL_ERROR"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "description": "Không raw SQL/err, key, payload, snapshot hoặc dữ liệu ngoài quyền. fields chỉ field đầu vào hợp lệ."
+      },
+      "LinkInput": {
+        "type": "string",
+        "description": "Trim Unicode rồi URL tuyệt đối http/https có host, scheme không phân biệt hoa/thường; 1–2048 code point, không userinfo/control/whitespace trong URL. Không đổi path/query, không fetch. Trắng sau trim bị validation. Dùng URL parser chuẩn; schema Link mô tả giá trị đã chuẩn hóa.",
+        "x-normalized-min-length": 1,
+        "x-normalized-max-length": 2048
+      }
+    },
+    "responses": {
+      "TEXError400": {
+        "description": "VALIDATION_ERROR: ID/query/header/JSON/Unicode/field sai; query lạ/trùng bị từ chối.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TEXError401": {
+        "description": "UNAUTHENTICATED: phiên không hợp lệ/hết hạn/thu hồi, user/employee hoặc linkage không hợp lệ.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TEXError403": {
+        "description": "FORBIDDEN hoặc PASSWORD_CHANGE_REQUIRED; Origin/CSRF sai cũng403 trước mutation. Không Admin bypass.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TEXError404": {
+        "description": "NOT_FOUND: không có hoặc ngoài quyền tài nguyên, không phân biệt để lộ sự tồn tại.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TEXError500": {
+        "description": "INTERNAL_ERROR: persistence không phân loại hoặc dữ liệu không nhất quán, không trả raw error.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TEXError503": {
+        "description": "SERVICE_UNAVAILABLE cho pool/DB/deadline; COMMIT_OUTCOME_UNKNOWN chỉ khi pha commit chưa xác nhận. Không success giả/cookie.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TEXError413": {
+        "description": "PAYLOAD_TOO_LARGE: vượt65536 byte thực đọc, kể cả không Content-Length.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "TEXError415": {
+        "description": "UNSUPPORTED_MEDIA_TYPE: chỉ application/json, charset UTF-8 tùy chọn; Content-Encoding khác identity bị từ chối.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-design-source": {
+    "proposal": "docs/proposals/backend-task-execution.md",
+    "sql-plan": "docs/proposals/backend-task-execution-sql-plan.md",
+    "source-commit": "beb20cec90a76e861c49a17318c525929f07551a"
+  },
+  "x-related-canonical": {
+    "my-tasks": "docs/api/manual-assignment.openapi.json",
+    "tasks": "docs/api/project-setup.openapi.json",
+    "notifications": "docs/api/profile-change-approval.openapi.json"
+  },
+  "x-submit-hash": [
+    "schema_version=1",
+    "task_id",
+    "expected_assignment_id",
+    "expected_status_history_id",
+    "trimmed result_summary",
+    "trimmed evidence_links in original order"
+  ],
+  "x-error-precedence": [
+    "Parse/media/body/query/Origin/CSRF theo middleware hiện có, trước service",
+    "Phiên thường, quyền tài nguyên và liên kết được kiểm dưới khóa",
+    "Submit: ledger replay/conflict/expired trước dữ liệu cũ/trạng thái; review: kết luận đã có trước dữ liệu cũ/trạng thái",
+    "Transition và submit mới: project IN_PROGRESS, expected assignment/latest history, rồi trạng thái nguồn; hai tab cùng bản đọc nhận STALE_TASK cho lệnh cũ",
+    "Review chưa có kết luận: project IN_PROGRESS rồi lần nộp đang chờ của lượt hiện hành",
+    "Lỗi ghi/commit được phân loại riêng; không tự chạy lại giao dịch"
+  ]
+}
