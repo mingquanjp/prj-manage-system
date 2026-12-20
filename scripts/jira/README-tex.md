@@ -1,6 +1,6 @@
 # Nhập bộ ticket thực hiện và nghiệm thu vào Jira
 
-[Importer TEX](tex_import.py) đọc [bộ ticket](../../docs/proposals/backend-task-execution-tickets.md) để tạo 1 Epic, 9 Task và 12 Blocks trên project DATN, board 1 tại `https://datn-mingquanjp.atlassian.net`. TEX-T01 tới TEX-T09 là mã nguồn; chưa có mapping Jira hoặc kết quả kiểm trên site thật.
+[Importer TEX](tex_import.py) đọc [bộ ticket](../../docs/proposals/backend-task-execution-tickets.md), dùng cho project DATN, board 1 tại `https://datn-mingquanjp.atlassian.net`. Đã nhập và CHECK đủ 1 Epic, 9 Task và 12 Blocks: Epic [DATN-82](https://datn-mingquanjp.atlassian.net/browse/DATN-82), TEX-T01 tới TEX-T09 tương ứng DATN-83 tới DATN-91. Nguồn để đối soát lại ở [mục 5](#5-snapshot-đã-nhập).
 
 Script dùng lại `jira_batch.py`, transport, nhập token và chuyển ADF hiện có. Chạy bằng Python 3.9+ với thư viện chuẩn. Description lấy trực tiếp từ Markdown, gồm bảng tình huống, tiêu chí chưa hoàn thành và liên kết nguồn.
 
@@ -33,7 +33,7 @@ Giữ nguyên nguồn, source-base và tài khoản trong cả lượt. Journal 
 
 ## 3. Nhập và đối soát trên Jira
 
-Chỉ chạy online khi được giao:
+Bộ TEX đã nhập đủ. Dùng check từ snapshot tại mục 5 để đối soát; chỉ dùng apply khi có phần thiếu đã được xác minh và được giao xử lý:
 
 ```sh
 python3 scripts/jira/tex_import.py --mode plan
@@ -58,4 +58,21 @@ Journal cố định ở `.local/jira-tex/state.json`, mode 0600, được Git i
 - Có duplicate, sai parent/nội dung/assignee, link đảo chiều hoặc nguồn đổi: dừng để review. Script không ghi đè hoặc tự xóa.
 - Lock bị bỏ lại: xác minh tiến trình đã kết thúc trước khi dọn đúng lock; giữ state.json và không nhập song song.
 
-Giới hạn search/API và cách bảo vệ credential dùng chung tại [README Jira](README.md). Offline và Jira giả chưa chứng minh đã nhập ticket lên site thật hoặc chức năng TEX đã chạy.
+Giới hạn search/API và cách bảo vệ credential dùng chung tại [README Jira](README.md). Offline và Jira giả chỉ kiểm logic importer; kết quả nhập thật của bộ TEX được ghi tại mục 5, không chứng minh chức năng TEX đã chạy.
+
+## 5. Snapshot đã nhập
+
+Nguồn nhập khớp commit `d8e377edb52669674c4bdddbd6382767c1eeb971`, không dùng `--source-base`. Description trên Jira giữ đường dẫn repo kèm "link remote chờ bàn giao". Cập nhật tài liệu bàn giao sau commit này không thay nội dung đã nhập.
+
+Lượt APPLY và CHECK đã xác nhận đủ 10 issue, nội dung, type/parent/assignee/labels, 12 Blocks đúng chiều và Rank T01 tới T09. Đọc lại qua kết nối Atlassian cũng thấy đủ issue, parent và Blocks, đúng thứ tự Rank. Journal không còn pending và lock đã được giải phóng; không tự chuyển trạng thái hoặc đặt estimate.
+
+Sau khi nguồn đã push, dùng checkout riêng để kiểm lại (chọn đường dẫn khác nếu đã tồn tại):
+
+```sh
+git fetch origin d8e377edb52669674c4bdddbd6382767c1eeb971
+git worktree add --detach /private/tmp/tex-import-check d8e377edb52669674c4bdddbd6382767c1eeb971
+cd /private/tmp/tex-import-check
+python3 scripts/jira/tex_import.py --mode check
+```
+
+Không thêm `--source-base`. Check tìm theo source label và đối soát; không cần sao chép journal. Giữ journal gốc `.local/jira-tex/state.json`, không sửa fingerprint hoặc chạy apply từ nguồn mới để ép khớp. Kết quả này xác nhận việc nhập Jira, chưa có bằng chứng runtime TEX.

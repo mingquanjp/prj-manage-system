@@ -10,7 +10,7 @@ Main sau PR #111 (`ba7c1fc`) đã có backend/UI tra cứu, phân công thủ c�
 
 PR #112 đã merge vào main `beb20ce`, bàn giao DATN-81 và ma trận MAS-DB01–12 theo [evidence](../../scripts/authdb/evidence/mas.md#datn-81). Không suy từ merge rằng mọi biến thể FR hoặc môi trường triển khai đã được kiểm. Schema nguồn vẫn head10; chưa execution/scorer.
 
-Bộ [TEX](../proposals/backend-task-execution.md) chuẩn bị thực hiện/nghiệm thu gồm 13 operation mới planned, SQL/test plan, brief UI và 9 ticket chưa nhập Jira. Quân xác nhận ngày 20/12: nhân viên giữ `/my-tasks?task_id=<id>`; PTCM nghiệm thu tại `/projects/{id}?view=structure&task_id=<id>`, không trang riêng; tóm tắt bắt buộc và URL http/https tùy chọn. Nền nhật ký chỉ đủ lưu snapshot đúng lượt, kể cả rỗng; chưa CRUD/UI log hoặc corrections. T03/T04 và T07/T08 có thể làm theo hai cặp song song sau khi đủ phụ thuộc; mốc demo 24/12, đóng tính năng 26/12 và bàn giao 30/12 vẫn là mục tiêu cần đối chiếu thực tế.
+Bộ [TEX](../proposals/backend-task-execution.md) chuẩn bị thực hiện/nghiệm thu gồm 13 operation mới planned, SQL/test plan, brief UI và 9 ticket. Đã nhập và đối soát [Epic DATN-82](https://datn-mingquanjp.atlassian.net/browse/DATN-82), TEX-T01 tới TEX-T09 tương ứng DATN-83 tới DATN-91; [nguồn nhập và cách kiểm lại](../../scripts/jira/README-tex.md#5-snapshot-đã-nhập). Quân xác nhận ngày 20/12: nhân viên giữ `/my-tasks?task_id=<id>`; PTCM nghiệm thu tại `/projects/{id}?view=structure&task_id=<id>`, không trang riêng; tóm tắt bắt buộc và URL http/https tùy chọn. Nền nhật ký chỉ đủ lưu snapshot đúng lượt, kể cả rỗng; chưa CRUD/UI log hoặc corrections. T03/T04 và T07/T08 có thể làm theo hai cặp song song sau khi đủ phụ thuộc; mốc demo 24/12, đóng tính năng 26/12 và bàn giao 30/12 vẫn là mục tiêu cần đối chiếu thực tế.
 
 TEX tiếp nhận phân công thật và PM Start từ DATN-81; quyền đọc đóng góp sau khi kết thúc lượt theo proposal TEX và FR-049. Phương pháp gợi ý được chốt riêng trước phần code phụ thuộc, nên thực hiện/nghiệm thu không phải chờ công thức. Hai nhánh dùng lại contract/ports, giao thức khóa, fingerprint, projection tải và fixture có nguồn của MAS theo [đầu vào tiếp nối](../api/auth-runbook.md#đầu-vào-cho-hai-đợt-tiếp-nối). Schema recommendation cũ chưa phải engine đã sẵn sàng.
 
@@ -89,7 +89,7 @@ Giữ tối đa hai task độc lập đang triển khai; review có thể xen l
 
 Đây là cập nhật kế hoạch/tickets, không thay scope của FR gốc. Khi triển khai từng nhánh, chạy cổng Go/PG/FE/contract theo [workflow](workflow.md) và bộ ticket đã duyệt; browser dùng writer thật với PostgreSQL test sở hữu. Giữ bảo vệ quyền, atomicity, chống trùng, kết quả chưa rõ, snapshot bất biến và cleanup dù lịch rút ngắn. Bảng FR → feature/ticket → PR → bằng chứng chỉ ghi phần thực sự được kiểm; không chuyển thiết kế/review thành runtime hoặc tự chuyển Done.
 
-Bước tiếp: bàn giao bộ thiết kế TEX đã review để Quân xem trước khi chuẩn bị nhập Jira và triển khai từng ticket; phương pháp gợi ý O02 tiếp tục chốt riêng. Đợt chuẩn bị này chưa code, DB/migration, ghi Jira hoặc commit/push và không tự cấp quyền các thao tác đó.
+Bước tiếp: bàn giao bộ thiết kế và importer TEX trên GitHub, sau đó nhận DATN-83 theo phụ thuộc. Bộ ticket đã nhập Jira; API, migration và UI TEX chưa triển khai. Phương pháp gợi ý O02 tiếp tục chốt riêng.
 
 ## Lịch sử kế hoạch trước mốc GR2 mới
 

@@ -1,6 +1,6 @@
 # Thực hiện công việc và nghiệm thu đầu ra
 
-Ngày lập: 20/12/2026. Mã thiết kế TEX (Task Execution and Acceptance). Nguồn đối chiếu: main `beb20ce` sau PR #112, migration hiện có tới 000010. Bộ TEX đang ở bước thiết kế, chưa triển khai API/schema/UI và chưa có mã Jira.
+Ngày lập: 20/12/2026. Mã thiết kế TEX (Task Execution and Acceptance). Nguồn đối chiếu: main `beb20ce` sau PR #112, migration hiện có tới 000010. Bộ TEX đang ở bước thiết kế, chưa triển khai API/schema/UI. [Epic DATN-82](https://datn-mingquanjp.atlassian.net/browse/DATN-82) gồm task DATN-83 tới DATN-91; [nguồn nhập và cách đối soát](../../scripts/jira/README-tex.md#5-snapshot-đã-nhập).
 
 [OpenAPI](../api/task-execution.openapi.json) quy định HTTP; [SQL/test plan](backend-task-execution-sql-plan.md) quy định migration, giao dịch và ca kiểm; [brief UI](../design/task-execution-ui.md) quy định tương tác trên màn hình.
 
@@ -274,7 +274,7 @@ Kiểm browser bằng agent-desktop với backend và PostgreSQL thật theo lu�
 | TEX-08 | UI PTCM đối chiếu/quyết định | TEX-06 |
 | TEX-09 | Ghép thông báo, kiểm xuyên luồng và bàn giao | TEX-07, TEX-08 |
 
-T03/T04 có thể làm song song sau khi T02 bàn giao fixture và cả hai thống nhất ports/giao thức khóa. T04 kiểm nộp độc lập trên fixture IN_PROGRESS từ T02; replay sau quyết định có thể dùng fixture có nguồn khi T05 chưa xong. T05/T09 kiểm lại chuỗi Bắt đầu, nộp, trả sửa hoặc nghiệm thu rồi replay bằng adapter thật. T07/T08 làm song song sau T06. Tối đa hai task triển khai; DB và browser dùng chung chạy luân phiên. Chưa xác định estimate/remaining/actual, không tính công sức thiết kế đã làm thành remaining. Mã TEX là mã thiết kế, chưa phải Jira key.
+T03/T04 có thể làm song song sau khi T02 bàn giao fixture và cả hai thống nhất ports/giao thức khóa. T04 kiểm nộp độc lập trên fixture IN_PROGRESS từ T02; replay sau quyết định có thể dùng fixture có nguồn khi T05 chưa xong. T05/T09 kiểm lại chuỗi Bắt đầu, nộp, trả sửa hoặc nghiệm thu rồi replay bằng adapter thật. T07/T08 làm song song sau T06. Tối đa hai task triển khai; DB và browser dùng chung chạy luân phiên. Chưa xác định estimate/remaining/actual, không tính công sức thiết kế đã làm thành remaining. Mã TEX dùng truy vết thiết kế; mapping Jira tại hướng dẫn nhập.
 
 ## 10. Bàn giao thiết kế
 
@@ -284,7 +284,7 @@ Bộ nguồn đã được review nghiệp vụ, giao dịch/contract và nội 
 
 Kiểm tĩnh chạy lại ngày 20/12/2026: 78 test đạt, không skip; feature checker đạt 13 thao tác planned, 9 WBS, 9 ticket và 12 phụ thuộc; cả 5 sơ đồ Mermaid parse được. Mã sơ đồ giữ nguyên so với lượt đã xem đủ 5 preview. Harness đạt 703 nguồn sau khi thêm importer TEX, `git diff --check` đạt. Các lệnh ở tickets mục 4, parser dùng bundle VS Code local qua MERMAID_PREVIEW_DIR. Chưa chạy Go, PostgreSQL hoặc browser sản phẩm trong đợt tài liệu này.
 
-[Importer TEX](../../scripts/jira/README-tex.md) dùng lại engine Jira hiện có, có journal riêng. Đã rà Epic và cả 9 ticket theo humanizer, kiểm lại description ADF cùng hai sub-agent. Lượt review ticket tiếp nối làm rõ T02 chỉ nâng log rỗng và T04 dùng fixture khi chưa có adapter quyết định; T05/T09 kiểm lại replay sau trả sửa và DONE bằng adapter thật. Hai điểm này đã được kiểm lại, không còn finding mở trong phần ảnh hưởng. Offline plan khớp 1 Epic, 9 Task và 12 Blocks; bộ 122 test Python đạt ở bước chuẩn bị importer, 13 test TEX chạy lại sau sửa ticket đều đạt. Các test dùng Jira giả; chưa gọi site thật, tạo issue hoặc có mapping Jira.
+[Importer TEX](../../scripts/jira/README-tex.md) dùng lại engine Jira hiện có, có journal riêng. Đã rà Epic và cả 9 ticket theo humanizer, kiểm lại description ADF cùng hai sub-agent. Lượt review ticket tiếp nối làm rõ T02 chỉ nâng log rỗng và T04 dùng fixture khi chưa có adapter quyết định; T05/T09 kiểm lại replay sau trả sửa và DONE bằng adapter thật. Hai điểm này đã được kiểm lại, không còn finding mở trong phần ảnh hưởng. Offline plan khớp 1 Epic, 9 Task và 12 Blocks; 122 test Python dùng Jira giả đã chạy lại và đạt trước bàn giao GitHub. Lượt APPLY và CHECK trên site thật xác nhận Epic DATN-82, task DATN-83 tới DATN-91, nội dung, parent/assignee/labels, 12 Blocks và Rank; journal không còn pending. Nguồn nhập khớp commit `d8e377edb52669674c4bdddbd6382767c1eeb971`; cách kiểm lại ở hướng dẫn importer. Nhập Jira không chứng minh runtime TEX.
 
 Nguồn đối chiếu là main `beb20cec90a76e861c49a17318c525929f07551a` và các quyết định URL/minh chứng của Quân trong hội thoại ngày 20/12. SHA-256 sau nhận diện nội dung đã review; hash không thay phê duyệt hay bằng chứng runtime:
 
@@ -296,4 +296,4 @@ Nguồn đối chiếu là main `beb20cec90a76e861c49a17318c525929f07551a` và c
 | Tickets | `5a62680b05721bf1456b966a44a9b23f24dc37ba6e6a9135e09e12666fc1450d` |
 | Canonical PCA + extension planned | `d47e0d275f8c3641ed7299d5f167a97a6082dce6e0c5a230df8f09c79ba434aa` |
 
-Bước tiếp theo là plan trên Jira thật và nhập bộ ticket khi được giao, sau đó triển khai theo phụ thuộc. Chưa có mã Jira, estimate, code nghiệp vụ hoặc migration TEX; chưa ghi Jira hay commit/push. Phương pháp gợi ý vẫn chờ quyết định riêng tại O02.
+Bước tiếp theo là bàn giao bộ thiết kế và importer trên GitHub, sau đó nhận DATN-83 theo phụ thuộc. Chưa có estimate, code nghiệp vụ hoặc migration TEX. Phương pháp gợi ý vẫn chờ quyết định riêng tại O02.

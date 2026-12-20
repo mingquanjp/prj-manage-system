@@ -1,6 +1,6 @@
 # Đưa ticket auth lên Jira DATN
 
-**Đợt TEX (thực hiện và nghiệm thu):** dùng [hướng dẫn TEX](README-tex.md) và `tex_import.py`; journal `.local/jira-tex/` riêng. Bộ 1 Epic và 9 Task đang chuẩn bị, chưa nhập Jira.
+**Đợt TEX (thực hiện và nghiệm thu):** dùng [hướng dẫn TEX](README-tex.md) và `tex_import.py`; journal `.local/jira-tex/` riêng. Đã nhập Epic DATN-82 và task DATN-83 tới DATN-91; đối soát từ snapshot theo hướng dẫn TEX.
 
 **Đợt MAS (phân công thủ công ngày 17/12):** dùng [hướng dẫn MAS](README-mas.md) và `mas_import.py`; journal `.local/jira-mas/` riêng. Đã nhập Epic DATN-71 và task DATN-72–81; kiểm lại từ snapshot theo hướng dẫn MAS.
 
