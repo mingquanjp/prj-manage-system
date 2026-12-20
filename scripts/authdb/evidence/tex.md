@@ -86,3 +86,56 @@ Tự review và hai lượt review độc lập về migration/code, nghiệp v�
 TEX-DB01–03 đạt trong phạm vi schema và bảo toàn trên PG18 test. Không chạy FE/browser vì ticket không đổi UI hoặc nối API TEX; chưa chạy GitHub Actions cho diff chưa commit/push.
 
 Chưa có service/ports/HTTP/UI TEX hoặc API nhập nhật ký. Constraint và fixture không chứng minh nộp/duyệt, bất biến qua ports, browser hoặc FR thực hiện/nghiệm thu đã hoàn tất. Contract 13 operation và extension thông báo TEX vẫn planned; schema recommendation không phải engine. Không chạy Neon, deploy hoặc hạ schema môi trường sản phẩm.
+
+## DATN-85 / TEX-T03 — Thực hiện và đọc đóng góp chính chủ
+
+Nguồn kiểm ngày 20/12/2026: main `ac5d77f626b7f1a61822298f3ce5c4609fa8e5ce` sau PR #115 cộng diff chưa commit trên `feature/DATN-85-task-execution`, tại `/private/tmp/ai-staffing-DATN-85`. Môi trường vẫn là macOS 26.7.1, Go 1.27.4, Node 26.14.0 và PG18 test sở hữu qua runner tại `/Users/quanjp/Projects/ai-staffing`. Không dùng `.env`, DB localdev hoặc Neon.
+
+### Ports và đầu vào tiếp nhận
+
+[Service taskexecution](../../../internal/service/taskexecution/transition.go) bàn giao `TransitionService.Start/Pause/Resume`, `ReadService.Execution/ListContributions/Contribution` và projection riêng theo canonical. Caller truyền actor từ phiên server; mutation giữ `expected_assignment_id` và `expected_status_history_id` từ cùng bản GET. Pause có lý do; Start/Resume không nhận lý do. Không suy trạng thái từ danh sách MAS để thay bản GET execution.
+
+Repository dùng khóa user → employee → project → task → assignment; kiểm lại actor và liên kết. Sau quyền, thứ tự kiểm là project → hai ID đã đọc → trạng thái nguồn. Trạng thái/history cùng commit, không thêm log, thông báo hoặc audit. Các phép đọc dùng read-only REPEATABLE READ; người giao lấy từ assignment đã lưu. Đóng góp đã kết thúc không mở lại quyền thực hiện hay trả người nhận ở lượt sau.
+
+Lỗi tách quyền/limited/not-found, stale, trạng thái project/task, reference conflict, unavailable, persistence và commit unknown. Hủy trước commit giữ lỗi caller; lỗi SQL/timeout và mất xác nhận commit không được coi thành hủy bình thường. Không tự retry mutation.
+
+### Ma trận kiểm
+
+Các test PG ở [task_execution_integration_test.go](../../../internal/repository/postgres/task_execution_integration_test.go); unit và lỗi biên ở [transition_test.go](../../../internal/service/taskexecution/transition_test.go), [task_execution_error_test.go](../../../internal/repository/postgres/task_execution_error_test.go).
+
+| Phần | Test và ý nghĩa |
+| --- | --- |
+| DB04 | `TestExecutionTransitionsActualAndABA`: Start/Pause/Resume thật, reason/actor/time, stale hai lần gọi và ABA; không sinh giờ/thông báo. `TestExecutionSeveralTasksInProgress`: PST/MAS/PM Start và hai task Start thật cùng người. |
+| DB08 | `TestExecutionTransitionConcurrentTabs`: hai connection, barrier trước commit, observer xác nhận chờ khóa; chỉ một Start thắng. `TestExecutionTransitionRechecksActorUnderLock`: cờ limited, user locked và employee inactive thay trước lúc lấy khóa đều được kiểm lại. |
+| DB09 | `TestExecutionTransitionRightsAndOrder`, `TestExecutionReadPlanningAndEndedOwnProjection`: vai trò không cấp quyền làm thay; project trước stale trước trạng thái; PLANNING đọc nhưng không có action, ended own chỉ đọc. |
+| DB09 | `TestExecutionContributionSnapshot`: thay dữ liệu sau count không làm lệch quyền/tổng/trang trong snapshot. `TestExecutionEndedProjectionDoesNotExposeLaterAssignee`: lượt A đã kết thúc, B đang nhận; A không execution, B không đọc contribution A; người giao vẫn từ lượt A. |
+| DB10 | `TestExecutionTransitionWriteRollback`, `TestExecutionTransitionCommitOutcome`: lỗi task/history, deferred rejection, rollback đã rõ và mất phản hồi sau commit có kết quả riêng; không lưu dở hay chạy lại. `TestExecutionTransitionTimeoutAndCallerCancelBeforeCommit`: timeout adapter và caller hủy khi đang chờ khóa có phân loại riêng, không ghi. |
+| Unit/biên | Unicode lý do, ID/page/offset và không retry; raw/wrapped FK23503 vẫn reference conflict, SQL timeout/connection giữ unavailable dù đi kèm caller cancel; lỗi ở biên actor/task không thành not-found. |
+
+Fixture ended/DONE và lượt người sau được dựng bằng writer kiểm soát chỉ để kiểm quyền đọc/projection; chưa chứng minh adapter nghiệm thu hay giao lại. Thay flag/status trong test kiểm thời điểm recheck dưới khóa, không nhận là một lượt browser quản trị. DATN-87/91 phải kiểm lại lượt kết thúc qua adapter nghiệm thu thật.
+
+### Chạy lại
+
+Tại source chạy Go và cổng static ở [tickets mục 4](../../../docs/proposals/backend-task-execution-tickets.md#4-cổng-kiểm-theo-phạm-vi). Tại checkout giữ runner state, dùng `TEX_SOURCE=/private/tmp/ai-staffing-DATN-85` rồi chạy:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestExecution(Transitions|Transition|ReadPlanning|Contribution|Ended|Several)' -count=1 -timeout=3m -v
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+### Kết quả ngày 20/12/2026
+
+| Cổng | Kết quả |
+| --- | --- |
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` PASS; thêm vet với tag integration cho repository PASS. |
+| PG đầy đủ | Sáu package PASS tuần tự: migrations 105.321s, repository 201.815s, HTTP 26.457s, server 60.353s, localdev 2.104s, seed 1.980s. Regression auth/OAP/PCA/MSK/PST/MAS trên head11. |
+| PG cuối | Sau bổ sung test timeout và tăng test snapshot, chạy lại đủ 11 nhóm DATN-85: PASS 17.636s, không skip. Không đổi logic sau lượt đầy đủ. |
+| Static | 78/78 tests PASS, không skip; feature checker đủ 13 operation planned, 9 WBS/ticket, 12 phụ thuộc và 5 sơ đồ được parse. Harness 718 nguồn, diff và whitespace file Go mới PASS. |
+| Cleanup | Sau cả hai đợt DATN-85/86, runner check PASS PG18/owner/DB gốc 0 bảng; `TestAuthRepositoryRootRemainsEmpty` PASS 0.457s, không còn DB case bỏ lại. |
+
+Tự review và hai lượt agent review nguồn độc lập đã xử lý mapper FK23503/unavailable, convention và test snapshot. Test snapshot cuối thay đổi tập đóng góp giữa count/items, không chỉ đổi cờ phiên. Review không thay kiểm PG; lỗi commit mất phản hồi là fault có kiểm soát, không phải outage vật lý.
+
+HTTP/Swagger/UI TEX và API nhật ký chưa nối trong ticket này. Guard chỉ định PTCM đối với đóng góp lịch sử thuộc DATN-87; không nhận đã hoàn thành cả FR-049/050 chỉ từ service/PG. Không thay schema hoặc dependency.
