@@ -4234,5 +4234,29 @@
         "required": []
       }
     }
+  },
+  "x-planned-extensions": {
+    "task-execution": {
+      "status": "planned",
+      "source": "docs/proposals/backend-task-execution.md#tex-a05-thông-báo",
+      "resource_type": "TASK_SUBMISSION",
+      "resource_id": "submission_id",
+      "pairs": [
+        {
+          "notification_type": "TASK_SUBMITTED",
+          "resource_type": "TASK_SUBMISSION"
+        },
+        {
+          "notification_type": "TASK_CHANGES_REQUESTED",
+          "resource_type": "TASK_SUBMISSION"
+        },
+        {
+          "notification_type": "TASK_ACCEPTED",
+          "resource_type": "TASK_SUBMISSION"
+        }
+      ],
+      "rollout": "TEX-T06 mở validator/DTO/read mixed types và enum canonical trước writer; TEX-T09 ghép UI GET tài nguyên rồi read. Chưa publish Swagger hoặc coi enum implemented hiện có đã nhận các cặp này.",
+      "message_policy": "Mẫu cố định, không summary/link/lý do/log/contact."
+    }
   }
 }

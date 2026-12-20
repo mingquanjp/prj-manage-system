@@ -112,6 +112,7 @@ web/dist/
 /.local/jira-msk/
 /.local/jira-pst/
 /.local/jira-mas/
+/.local/jira-tex/
 __pycache__/
 *.pyc
 
@@ -124,3 +125,10 @@ __pycache__/
 !/docs/proposals/backend-manual-assignment-tickets.md
 !/docs/design/manual-assignment-ui.md
 !/docs/api/manual-assignment.openapi.json
+
+# Thiết kế thực hiện và nghiệm thu — TEX
+!/docs/proposals/backend-task-execution.md
+!/docs/proposals/backend-task-execution-sql-plan.md
+!/docs/proposals/backend-task-execution-tickets.md
+!/docs/design/task-execution-ui.md
+!/docs/api/task-execution.openapi.json

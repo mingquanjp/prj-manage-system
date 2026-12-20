@@ -12,6 +12,10 @@ Chạy `pnpm dev` tại `web/`, mở <http://127.0.0.1:5174/login>. Tài khoản
 
 URL/phạm vi tra cứu nghề nghiệp và phân công thủ công được Quân xác nhận11/12; [brief UI MAS](../docs/design/manual-assignment-ui.md) giữ nguồn thiết kế duy nhất, [proposal](../docs/proposals/backend-manual-assignment.md) giữ nghiệp vụ và WBS. Mười API MAS đã được nối tại DATN-77. DATN-78 bổ sung tra cứu nghề nghiệp server tại `/personnel`; DATN-79 nối phân công trong dự án; DATN-80 nối PM bắt đầu dự án, việc cá nhân chỉ đọc và thông báo giao việc. Phạm vi và kết quả từng tầng được ghi tại [evidence MAS](../scripts/authdb/evidence/mas.md); prototype không thay bằng chứng server.
 
+## Thiết kế tiếp nối — thực hiện/nghiệm thu
+
+Bộ [TEX](../docs/proposals/backend-task-execution.md) và [brief UI](../docs/design/task-execution-ui.md) mô tả Start/Pause/Resume, nộp kết quả, PTCM trả sửa/nghiệm thu và đóng góp sau DONE. Giữ URL my-tasks/workspace đã chốt, dùng adapter server; chưa có runtime TEX hoặc UI nhập nhật ký. Contract và 9 ticket nằm ở [bản đồ tài liệu](../docs/README.md), không lấy execution demo làm bằng chứng API/DB.
+
 ## Hoàn thiện thao tác dự án — 17/12/2026
 
 Công việc mới được backend cấp mã theo dự án; mã cũ giữ nguyên và mã không sửa trên form. Canonical PST và SQL plan giữ quy tắc cấp mã, dữ liệu lịch sử và giới hạn. Đăng nhập dùng phong cách xanh/trung tính hiện hành; thao tác thành công dùng toast, lỗi trường nằm cạnh trường và lỗi cần đối soát giữ tại vùng thao tác. Thu gọn tiêu đề phân công và đặt Start cạnh trạng thái dự án. Không thay quyền/luồng phân công hoặc thêm thực hiện công việc. Cổng kiểm: FE, contract, Go/PG và browser trên dữ liệu tổng hợp; kết quả tiếp nối tại [evidence MAS](../scripts/authdb/evidence/mas.md).
