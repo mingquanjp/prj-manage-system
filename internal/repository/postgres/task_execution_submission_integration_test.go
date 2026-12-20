@@ -26,6 +26,15 @@ func texSubmissionServices(t *testing.T, f executionFixture) (*te.SubmissionServ
 func texSubmitInput(f executionFixture) te.SubmitInput {
 	return te.SubmitInput{ActorID: f.Worker.UserID, TaskID: f.TaskID, ExpectedAssignmentID: f.AssignmentID, ExpectedStatusHistoryID: f.HistoryID, Key: "11111111-1111-4111-8111-111111111111", ResultSummary: " Kết quả tổng hợp ", EvidenceLinks: []string{" https://example.invalid/pr/1 "}}
 }
+
+func requireTaskSubmissionReceipt(t *testing.T, got, want te.Receipt) {
+	t.Helper()
+	// PG và JSON có thể giữ Location khác nhau cho cùng thời điểm.
+	if got.SubmissionID != want.SubmissionID || got.TaskID != want.TaskID || got.AssignmentID != want.AssignmentID || !got.SubmittedAt.Equal(want.SubmittedAt) {
+		t.Fatal("Biên nhận không giữ nguyên định danh hoặc thời điểm nộp")
+	}
+}
+
 func TestTaskSubmissionPersistenceReplayAndRead(t *testing.T) {
 	f := executionInProgressFixture(t)
 	s, read := texSubmissionServices(t, f)
@@ -43,14 +52,13 @@ func TestTaskSubmissionPersistenceReplayAndRead(t *testing.T) {
 	}
 	replay, err := s.Submit(t.Context(), in)
 	authdb.Require(t, "replay", err)
-	if !replay.IdempotentReplay || replay.Receipt != out.Receipt {
+	if !replay.IdempotentReplay {
 		t.Fatal(replay)
 	}
+	requireTaskSubmissionReceipt(t, replay.Receipt, out.Receipt)
 	receipt, err := s.Lookup(t.Context(), te.LookupInput{ActorID: in.ActorID, TaskID: in.TaskID, Key: in.Key})
 	authdb.Require(t, "lookup sau commit", err)
-	if receipt != out.Receipt {
-		t.Fatal(receipt)
-	}
+	requireTaskSubmissionReceipt(t, receipt, out.Receipt)
 	conflict := in
 	conflict.ResultSummary = "Nội dung khác"
 	_, err = s.Submit(t.Context(), conflict)
@@ -105,9 +113,10 @@ func TestTaskSubmissionPersistenceReplayAndRead(t *testing.T) {
 	projectExec(t, f.Fixture, `UPDATE projects SET technical_lead_employee_id=$1 WHERE project_id=$2`, f.Lead.EmployeeID, f.ProjectID)
 	replay, err = s.Submit(t.Context(), in)
 	authdb.Require(t, "replay ended", err)
-	if replay.Receipt != out.Receipt {
+	if !replay.IdempotentReplay {
 		t.Fatal(replay)
 	}
+	requireTaskSubmissionReceipt(t, replay.Receipt, out.Receipt)
 	projectExec(t, f.Fixture, `UPDATE users SET must_change_password=false WHERE user_id=$1`, f.Lead.UserID)
 	detail, err = read.Submission(t.Context(), te.SubmissionDetailQuery{ActorID: f.Lead.UserID, SubmissionID: receipt.SubmissionID})
 	authdb.Require(t, "PTCM đọc DONE", err)

@@ -195,3 +195,18 @@ python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integrati
 Tự review và hai agent review nguồn độc lập đã khép các góp ý mapper lỗi, projection, query list, comment và bằng chứng snapshot. Người review đọc nguồn/log; kết quả PG do agent chính chạy, không mô tả thành một lượt DB hoặc phê duyệt GitHub khác.
 
 Writer thông báo TASK_SUBMITTED chỉ được kiểm trong transaction PostgreSQL của submit. Validator/phép đọc mixed notifications, HTTP, Swagger và UI TEX vẫn planned tới các ticket tiếp nhận; không nhận chúng hoạt động từ ca ghi này. Fault sau commit là thay phản hồi có kiểm soát sau commit PG thật, không phải bằng chứng mọi lỗi mạng hoặc outage vật lý. Không thêm schema, dependency hoặc API nhật ký.
+
+### Kiểm lại UTC khi cập nhật PR #117 về main
+
+Nguồn ngày 20/12/2026: backend đã review tại `b0feeea`, đồng bộ main `a46d1fe` sau PR #116, cộng sửa assertion trong `task_execution_submission_integration_test.go`. Cây file sau đồng bộ main giữ nguyên so với `b0feeea`; bản sửa tiếp theo chỉ đổi test và evidence, không đổi service/repository chạy thật.
+
+[CI #73 trên Ubuntu](https://github.com/mingquanjp/prj-manage-system/actions/runs/50643539612) thất bại ở test replay do so toàn bộ `time.Time` bằng `==`: thời điểm từ PG và từ JSON có thể bằng nhau nhưng khác `Location`. Đã tái hiện cùng lỗi với `TZ=UTC` trên PG18 test sở hữu. Assertion mới so ba ID như cũ và dùng `Time.Equal` cho thời điểm; vẫn kiểm replay flag, không bỏ kiểm dữ liệu hoặc làm tròn thời gian.
+
+Tại checkout runner sở hữu, đặt `TEX_SOURCE=/private/tmp/ai-staffing-DATN-86-delivery`:
+
+```sh
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^(TestTaskSubmission|TestTaskExecution)' -count=1 -timeout=3m -v
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Kết quả local sau sửa: 11 nhóm PG PASS 14.476s trên UTC, cleanup PASS 0.476s; Go vet/unit/build và vet integration PASS. Không chạy lại toàn suite PG local vì chỉ sửa assertion; lượt CI mới của PR #117 kiểm toàn bộ trên Ubuntu, kết quả hosted xem tại Checks của PR.
