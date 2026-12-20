@@ -89,7 +89,7 @@ Giữ tối đa hai task độc lập đang triển khai; review có thể xen l
 
 Đây là cập nhật kế hoạch/tickets, không thay scope của FR gốc. Khi triển khai từng nhánh, chạy cổng Go/PG/FE/contract theo [workflow](workflow.md) và bộ ticket đã duyệt; browser dùng writer thật với PostgreSQL test sở hữu. Giữ bảo vệ quyền, atomicity, chống trùng, kết quả chưa rõ, snapshot bất biến và cleanup dù lịch rút ngắn. Bảng FR → feature/ticket → PR → bằng chứng chỉ ghi phần thực sự được kiểm; không chuyển thiết kế/review thành runtime hoặc tự chuyển Done.
 
-PR [#113](https://github.com/mingquanjp/prj-manage-system/pull/113) đã bàn giao bộ thiết kế và importer TEX trên main `60168a1`. Nguồn, đầu vào migration và kết quả kiểm DATN-83 ở [proposal mục 10.1](../proposals/backend-task-execution.md#101-datn-83--nguồn-bàn-giao-và-task-tiếp-nhận). Sau khi bàn giao DATN-83, nhận DATN-84 để xác minh môi trường và triển khai migration; chỉ tiếp tục DATN-85/86 khi đủ đầu vào. Bộ ticket đã nhập Jira; API, migration và UI TEX chưa triển khai. Phương pháp gợi ý O02 tiếp tục chốt riêng.
+PR [#113](https://github.com/mingquanjp/prj-manage-system/pull/113) đã bàn giao bộ thiết kế và importer TEX trên main `60168a1`; PR [#114](https://github.com/mingquanjp/prj-manage-system/pull/114) bàn giao nguồn DATN-83 tại `0bc7a6b`. [Proposal mục 10.1](../proposals/backend-task-execution.md#101-datn-83--nguồn-bàn-giao-và-task-tiếp-nhận) giữ snapshot thiết kế. Diff DATN-84 bổ sung migration11, guard và fixture; kết quả/giới hạn tại [evidence TEX](../../scripts/authdb/evidence/tex.md). Sau khi bàn giao schema, DATN-85/86 có thể triển khai song song theo phụ thuộc. API và UI TEX vẫn planned; phương pháp gợi ý O02 tiếp tục chốt riêng.
 
 ## Lịch sử kế hoạch trước mốc GR2 mới
 

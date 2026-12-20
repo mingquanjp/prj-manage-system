@@ -1,6 +1,6 @@
 # PostgreSQL test — cách chạy, guard và bằng chứng
 
-Runner này dùng cho auth, OAP, PCA, MSK, PST và MAS. Bắt đầu ở phần vận hành bên dưới; chỉ mở evidence của miền đang làm. Không dùng DB test thay môi trường ứng dụng lâu dài hoặc DB thật.
+Runner này dùng cho auth, OAP, PCA, MSK, PST, MAS và TEX. Bắt đầu ở phần vận hành bên dưới; chỉ mở evidence của miền đang làm. Không dùng DB test thay môi trường ứng dụng lâu dài hoặc DB thật.
 
 ## Tra bằng chứng theo miền
 
@@ -8,6 +8,7 @@ Runner này dùng cho auth, OAP, PCA, MSK, PST và MAS. Bắt đầu ở phần 
 | --- | --- |
 | Giao diện mới — 10/12/2026 | [Evidence](evidence/ui-2026-12-10.md) |
 | MAS — tra cứu và phân công thủ công | [Evidence](evidence/mas.md) |
+| TEX — schema thực hiện và nghiệm thu | [Evidence](evidence/tex.md) |
 | PST — thiết lập dự án và công việc | [Evidence](evidence/pst.md) |
 | MSK — kỹ năng thủ công | [Evidence](evidence/msk.md) |
 | PCA — đề nghị và quản trị hồ sơ | [Evidence](evidence/pca.md) |
@@ -83,7 +84,7 @@ Unit tests dùng Docker giả, không là bằng chứng PostgreSQL thật. Bằ
 
 ## Regression và head hiện hành
 
-Head hiện hành của source là `000010` (mã công việc tự động theo dự án). Migration này giữ mã cũ và trạng thái cấp số, xem [SQL plan PST](../../docs/proposals/backend-project-setup-sql-plan.md#cập-nhật-mã-công-việc--17122026). Head `000009` thuộc DATN-73. Migration này giữ dữ liệu PST hợp lệ nhưng dừng khi có dữ liệu phân công legacy chưa được mapping; điều kiện nâng/down và bằng chứng ở [MAS](evidence/mas.md). Các số head cũ trong evidence chỉ có hiệu lực ở snapshot đó. Xác minh lại phiên bản/owner/drift trước mỗi đợt migration, không force version hoặc dùng `DATABASE_URL`/`.env`/Neon thay runner.
+Head hiện hành của source là `000011`: schema lần nộp và snapshot TEX. Chỉ nâng `work_logs` rỗng; giữ phân công MAS hợp lệ và dự án đã PM Start. Guard, giới hạn down và bằng chứng tại [TEX](evidence/tex.md). Head `000010` cấp mã công việc tự động và giữ mã/counter cũ; head `000009` nâng nền phân công. Các số head cũ trong evidence chỉ có hiệu lực ở snapshot đó. Xác minh lại phiên bản/owner/drift trước mỗi đợt migration, không force version hoặc dùng `DATABASE_URL`/`.env`/Neon thay runner.
 
 ```sh
 python3 scripts/authdb/manage.py check

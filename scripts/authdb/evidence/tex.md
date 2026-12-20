@@ -1,0 +1,88 @@
+# Bằng chứng TEX — thực hiện và nghiệm thu
+
+[Bản đồ tài liệu](../../../docs/README.md) · [Runner PG18](../README.md) · [SQL/test plan](../../../docs/proposals/backend-task-execution-sql-plan.md)
+
+## DATN-84 / TEX-T02 — Schema lần nộp và snapshot
+
+Ngày kiểm: 20/12/2026. Nguồn: main `0bc7a6b929dcad64bc2975a3423824fa1deb5db2` sau PR #114 cộng diff chưa commit trên `feature/DATN-84-execution-schema`. Môi trường: macOS 26.7.1, Go 1.27.4 darwin/arm64, Node 26.14.0, PostgreSQL 18 qua runner sở hữu. Chỉ dùng dữ liệu tổng hợp; snapshot so sánh dữ liệu, hash và phiên nằm trong bộ nhớ, không xuất ra log.
+
+SHA-256 nhận diện nguồn mới của lượt kiểm; commit nền chưa chứa các file này:
+
+| File | SHA-256 |
+| --- | --- |
+| `migrations/000011_task_execution.up.sql` | `53d20e5cf35c96548fdcd17aa8474a1e53ebd0d054824501be36602244936bc5` |
+| `migrations/000011_task_execution.down.sql` | `be3f903bff6124af36356c1f316d933c8f90dd3e939edd08943feb52cbbd46ee` |
+| `migrations/execution.go` | `b0014f632c7b3023202bc9fd9b6f82b0e386093758db53338bd1a27dc3acbf9d` |
+| `migrations/execution_integration_test.go` | `4332bbb113fe4e9093d6d48911a588ec41aecc1bfd634fd64687d2f26972096e` |
+| `internal/repository/postgres/execution_migration_integration_test.go` | `2787154001ea4e03b51a8a751ad139db11fe9f37d53812ef18817cb0c1fddc10` |
+
+### Phạm vi và cách dùng
+
+[Migration 11](../../../migrations/000011_task_execution.up.sql) nâng `work_logs` rỗng sang liên kết lượt giao, phút nguyên và xóa mềm; tạo `task_submissions` với snapshot v2, FK ghép, bộ kết luận và unique một ACCEPTED/task. Giữ migration 1–10, phân công MAS, dự án đã PM Start, mã task/counter và dữ liệu các miền cũ.
+
+[Preflight](../../../migrations/execution.go) đọc cùng guard SQL trước dirty; up/down kiểm lại dưới khóa DDL. CLI migrate, localdev và test runner đều lắp guard. Nguồn phải đúng head10 sạch, inventory và liên kết MAS hợp lệ. Có log legacy thì dừng, giữ nguyên dữ liệu để lập mapping riêng; không tự đổi giờ sang phút hoặc đoán assignment.
+
+Down chỉ dùng DB case có thể bỏ sau kiểm: không có submission/log, key/thông báo/lịch sử/trạng thái hoặc lượt kết thúc TEX và không có dependency ngoài nguồn. Assignment MAS còn mở và project đã PM Start vẫn được giữ nếu hợp lệ ở head10. Down không thay backup; không xóa dữ liệu hoặc force version để vượt guard.
+
+### Ma trận TEX-DB01–03
+
+Các test migration thực thi file SQL qua driver hiện có trong [execution_integration_test.go](../../../migrations/execution_integration_test.go).
+
+| Mã | Test | Phần được kiểm |
+| --- | --- | --- |
+| DB01 | `TestExecutionEmptyUpgradeAndDownUp`, `TestExecutionSubmissionAndLogConstraints` | Up từ DB rỗng, head sạch, down/up; cột/FK/index; SQL NULL/JSON null; kiểu và trường snapshot v2, ngày, assignment, phút; links; bộ review và unique ACCEPTED. |
+| DB02 | `TestExecutionPreservesHistoricalDomainsMASAndIdentity` | Nguồn head10 có dữ liệu cũ và MAS dựng bằng writer kiểm soát; so dữ liệu/counter/identity trước/sau/down/up, kiểm cấp tiếp ID. Đây là kiểm migration, không chứng minh adapter confirm/Start. |
+| DB02 | `TestExecutionMigrationPreservesActualPSTMASAndOldDomains` tại [repository](../../../internal/repository/postgres/execution_migration_integration_test.go) | Tạo project/chỉ định PTCM/nhóm/task, MAS confirm và PM Start bằng adapter thật ở head10; nâng 10→11→10→11. So mọi bảng cũ, sequence và cấp tiếp task bằng adapter, giữ mã/counter. Session, official skill và request PCA/MSK bổ sung bằng writer fixture để kiểm bảo toàn. |
+| DB02 | `TestExecutionPreflightRefusesLegacyDriftAndDependenciesBeforeDirty`, `TestExecutionPreflightRefusesWrongHeadAndMetadata` | Log legacy, nguồn không nhất quán, drift/dependency/tên đích bị chiếm, thân hàm timestamp, head/dirty/metadata sai; từ chối trước dirty, không chữa dữ liệu. |
+| DB03 | `TestExecutionDownRefusesDataExecutionAndDependencies` | Từ chối hạ khi có dữ liệu TEX, dependency hoặc tên index cần khôi phục bị chiếm; giữ head11 sạch và dữ liệu. |
+| DB02/03 | `TestExecutionPostPreflightGuardUnderDDL` | Up/down × dữ liệu/dependency/thân hàm thay sau preflight; hai connection và advisory barrier, observer xác định đúng điểm chờ, không sleep ngẫu nhiên. |
+| DB03 | `TestExecutionDDLFailureRollsBackAndKeepsDirtyMetadata` | Fault sau DDL trước COMMIT ở cả hai chiều; so schema/dữ liệu rollback, kiểm dirty và driver chặn retry. |
+
+Không dùng DDL dựng tay thay đường nâng cấp. Writer kiểm soát chỉ chuẩn bị dữ liệu hoặc fault; các lần nâng/hạ đều dùng migration thật.
+
+### Fixture cho DATN-85/86
+
+`executionAssignedFixture(t, version)` và `executionInProgressFixture(t)` ở file test repository nêu trên trả account PM/PTCM/worker cùng ID project/task/assignment/history. Fixture IN_PROGRESS đi qua adapter PST/MAS/PM Start thật, rồi writer kiểm soát ghi Task Start và history trong một transaction; `TestExecutionInProgressFixtureContract` đọc lại độc lập liên kết và trạng thái. Fixture này cho DATN-86 kiểm submit khi DATN-85 chưa xong, không thay bằng chứng adapter Task Start. Chuỗi Start→submit→review phải kiểm lại ở các task tiếp nhận.
+
+### Chạy lại và dọn
+
+Tại checkout nguồn, chạy Go và cổng static trong [tickets mục 4](../../../docs/proposals/backend-task-execution-tickets.md#4-cổng-kiểm-theo-phạm-vi). Parser Mermaid dùng bundle VS Code hiện có qua `MERMAID_PREVIEW_DIR`, không thêm dependency.
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+```
+
+Tại checkout giữ state runner, đặt `TEX_SOURCE` tới checkout cần kiểm. Lượt này runner ở `/Users/quanjp/Projects/ai-staffing`, source ở worktree `execution-acceptance-design/ai-staffing`; nếu cùng checkout thì dùng `TEX_SOURCE="$PWD"`. Không sao chép credential, nạp `.env` hoặc đổi đích sang DB localdev/Neon.
+
+```sh
+TEX_SOURCE=/Users/quanjp/.codex/worktrees/execution-acceptance-design/ai-staffing
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./migrations -run '^TestExecution' -count=1 -timeout=5m -v
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestExecution' -count=1 -timeout=5m -v
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Chạy DB tuần tự, không song song suite/browser. Mỗi test chỉ dọn DB case mình tạo; DB gốc giữ 0 bảng. Fault và guard dưới DDL có thể giữ metadata dirty dù schema đã rollback; không tự retry hay force version.
+
+### Kết quả kiểm và giới hạn
+
+| Cổng | Kết quả thực chạy ngày 20/12/2026 |
+| --- | --- |
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` PASS trên diff cuối; gofmt không còn file lệch. |
+| PostgreSQL tuần tự | Sáu package PASS: migrations 86.595s, repository 164.241s, HTTP 20.137s, server 55.259s, localdev 1.202s, seed 1.389s. Regression auth/OAP/PCA/MSK/PST/MAS chạy với head11; ca migration lịch sử giữ mốc riêng. |
+| TEX-DB01–03 cuối | Sau bổ sung guard cuối, chạy lại `-run '^TestExecution'` cho migrations và repository: 8 nhóm migration PASS 22.097s, 2 nhóm adapter/fixture PASS 1.323s, không skip. Bao gồm type/array/enum chiếm tên, thân hàm timestamp, metadata sai và tên index khôi phục bị chiếm. |
+| Cleanup | `manage.py check` xác nhận PG18, owner và DB gốc 0 bảng; `TestAuthRepositoryRootRemainsEmpty` PASS 0.259s, không còn DB case bỏ lại. |
+| Static | 78/78 tests PASS, không skip; checker đủ 13 API planned, 9 WBS/ticket, 12 phụ thuộc, 5 sơ đồ parse, `incomplete=false`. Không sửa canonical/SQL plan/brief/tickets hoặc snapshot nhập Jira. |
+| Nguồn/tài liệu | Harness 709 nguồn, `git diff --check`, whitespace file mới và liên kết file trong các tài liệu thay đổi PASS. Migration 1–10 byte-exact với main nguồn. Không coi kiểm file là kiểm mọi anchor hoặc ngữ nghĩa. |
+
+Trong các ca fault/guard sau preflight, schema và dữ liệu rollback; driver giữ dirty11 khi up, dirty10 khi down và từ chối chạy lại. Từ chối ở preflight giữ mốc nguồn sạch. Đây là kết quả được assert trên PG thật, không phải quyền tự sửa metadata.
+
+Tự review và hai lượt review độc lập về migration/code, nghiệp vụ/convention và evidence đã khép các góp ý. Regression bổ sung chặn type trùng tên, drift thân hàm và tên index cần khôi phục; lượt đọc cuối không còn finding mở trong phạm vi review. Reviewer chỉ đọc nguồn/log do agent chính chạy, không nhận đó là một lượt PostgreSQL độc lập khác.
+
+TEX-DB01–03 đạt trong phạm vi schema và bảo toàn trên PG18 test. Không chạy FE/browser vì ticket không đổi UI hoặc nối API TEX; chưa chạy GitHub Actions cho diff chưa commit/push.
+
+Chưa có service/ports/HTTP/UI TEX hoặc API nhập nhật ký. Constraint và fixture không chứng minh nộp/duyệt, bất biến qua ports, browser hoặc FR thực hiện/nghiệm thu đã hoàn tất. Contract 13 operation và extension thông báo TEX vẫn planned; schema recommendation không phải engine. Không chạy Neon, deploy hoặc hạ schema môi trường sản phẩm.

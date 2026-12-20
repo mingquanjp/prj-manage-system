@@ -31,7 +31,7 @@ func TestPrepareHeadLocaldev(t *testing.T) {
 	var version int
 	var dirty bool
 	authdb.Require(t, "head localdev", db.Conn.QueryRow(ctx, `SELECT version,dirty FROM schema_migrations`).Scan(&version, &dirty))
-	if version != migrations.TaskCodeVersion || dirty {
+	if version != migrations.ExecutionVersion || dirty {
 		t.Fatal("localdev chưa ở head hiện hành sạch")
 	}
 	rows, err := db.Conn.Query(ctx, `SELECT u.password_hash,u.system_role,u.must_change_password,e.email,COALESCE(r.role_code,'')
