@@ -20,7 +20,7 @@ func seedCase(t *testing.T) *authdb.Case {
 	var version int
 	var dirty bool
 	authdb.Require(t, "head schema seed", db.Conn.QueryRow(t.Context(), `SELECT version,dirty FROM schema_migrations`).Scan(&version, &dirty))
-	if version != migrations.TaskCodeVersion || dirty {
+	if version != migrations.ExecutionVersion || dirty {
 		t.Fatal("seed cần schema hiện hành sạch")
 	}
 	return db

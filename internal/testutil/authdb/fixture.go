@@ -41,7 +41,7 @@ type AccountOptions struct {
 }
 
 func NewFixture(t *testing.T) *Fixture {
-	return newFixture(t, 0)
+	return newFixture(t, 0, false)
 }
 
 // NewLegacyFixture chỉ dựng schema lịch sử để kiểm dữ liệu lỗi vốn bị M2 chặn.
@@ -50,10 +50,20 @@ func NewLegacyFixture(t *testing.T, version uint) *Fixture {
 	if version < 3 || version > migrations.M1Version {
 		t.Fatal("fixture legacy chỉ hỗ trợ auth v3 hoặc M1")
 	}
-	return newFixture(t, version)
+	return newFixture(t, version, true)
 }
 
-func newFixture(t *testing.T, version uint) *Fixture {
+// NewFixtureAtVersion dựng tài khoản theo định dạng M2 trở đi tại một mốc lịch sử.
+// Không dùng helper này để tái hiện username của schema legacy trước M2.
+func NewFixtureAtVersion(t *testing.T, version uint) *Fixture {
+	t.Helper()
+	if version < migrations.M2Version || version > migrations.TaskCodeVersion {
+		t.Fatal("fixture định dạng hiện hành chỉ hỗ trợ mốc M2 đến mã task")
+	}
+	return newFixture(t, version, false)
+}
+
+func newFixture(t *testing.T, version uint, legacy bool) *Fixture {
 	t.Helper()
 	db := NewCase(t)
 	m := db.OpenMigrator(t, migrations.FS)
@@ -66,7 +76,7 @@ func newFixture(t *testing.T, version uint) *Fixture {
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(FixturePassword), bcrypt.DefaultCost)
 	Require(t, "tạo hash fixture", err)
-	f := &Fixture{DB: db, PasswordHash: string(hash), legacy: version != 0}
+	f := &Fixture{DB: db, PasswordHash: string(hash), legacy: legacy}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	err = db.Conn.QueryRow(ctx, `INSERT INTO public.positions(position_name)
