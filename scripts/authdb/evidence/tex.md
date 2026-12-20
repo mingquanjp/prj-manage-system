@@ -139,3 +139,74 @@ python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integrati
 Tự review và hai lượt agent review nguồn độc lập đã xử lý mapper FK23503/unavailable, convention và test snapshot. Test snapshot cuối thay đổi tập đóng góp giữa count/items, không chỉ đổi cờ phiên. Review không thay kiểm PG; lỗi commit mất phản hồi là fault có kiểm soát, không phải outage vật lý.
 
 HTTP/Swagger/UI TEX và API nhật ký chưa nối trong ticket này. Guard chỉ định PTCM đối với đóng góp lịch sử thuộc DATN-87; không nhận đã hoàn thành cả FR-049/050 chỉ từ service/PG. Không thay schema hoặc dependency.
+
+## DATN-86 / TEX-T04 — Nộp kết quả và đối soát biên nhận
+
+Nguồn kiểm ngày 20/12/2026: main `ac5d77f626b7f1a61822298f3ce5c4609fa8e5ce`, phần nền DATN-85 nêu trên và diff chưa commit trên `feature/DATN-86-task-submissions`, tại `/private/tmp/ai-staffing-DATN-86`. Phần dùng chung của DATN-85 được chép sang để kiểm ghép hai đầu ra; không nhận đây là thay đổi riêng DATN-86. Cùng môi trường và runner sở hữu của lượt DATN-85, chỉ dữ liệu tổng hợp.
+
+### Ports và đầu vào tiếp nhận
+
+[SubmissionService](../../../internal/service/taskexecution/submission.go) bàn giao `Submit/Lookup`; [SubmissionReadService](../../../internal/service/taskexecution/submission_read.go) bàn giao `ListSubmissions/Submission`. Client tương lai chỉ gửi token assignment/history đã đọc, tóm tắt, URL và key; actor lấy từ phiên server. Service chuẩn hóa Unicode/URL bằng thư viện chuẩn, giữ thứ tự URL và tạo hash từ payload có kiểu theo proposal.
+
+Submit khóa users/employees tăng dần rồi project/task/assignment/log; kiểm lại quyền và liên kết. Quyền trên expected assignment được kiểm trước ledger. Replay xử lý trước trạng thái project/task và điều kiện người nhận mới, kể cả own-ended sau DONE. Lần nộp mới chụp log hiệu lực đúng lượt; submission, snapshot, PENDING_REVIEW, history, thông báo và ledger/biên nhận cùng commit. Receipt giữ nguyên ID và thời điểm lần nộp, không thay bằng kết luận hiện hành.
+
+Lookup khóa actor trước ledger và kiểm quyền task/lượt trước tra key. `RESULT_NOT_FOUND` vẫn là kết quả chưa rõ; không tự tạo key hoặc nộp lại. List/detail dùng read-only RR; chính chủ chỉ đọc các lượt mình, PTCM hiện hành đọc trong dự án phụ trách, kể cả DONE. Filter assignment ngoài task/quyền trả not-found. List gộp thông tin kết luận/người duyệt trong query trang, không thêm truy vấn cho từng dòng.
+
+### Ma trận kiểm
+
+Các test PG riêng nằm ở `internal/repository/postgres/task_execution_submission_*integration_test.go`; chuỗi adapter và snapshot list tại [task_execution_flow_integration_test.go](../../../internal/repository/postgres/task_execution_flow_integration_test.go). Unit ở [submission_test.go](../../../internal/service/taskexecution/submission_test.go).
+
+| Phần | Test và ý nghĩa |
+| --- | --- |
+| DB05 | `TestTaskSubmissionPersistenceReplayAndRead`: nộp/replay/lookup, key khác nội dung hoặc hết hạn, pending dùng token cũ/mới, receipt cũ sau DONE và gỡ PTCM. |
+| DB05/08 | `TestTaskSubmissionConcurrentKeysAndLookup`: hai submit cùng hoặc khác key, lookup chờ submit đang giữ khóa; hai connection/barrier và adapter submit thật. |
+| DB06/10 | `TestTaskSubmissionSnapshotAndRollback`: log rỗng/có dữ liệu, khác lượt/đã xóa không lọt snapshot, raw log cũ giữ nguyên sau sửa; fault ở từng bước submission/task/history/notification/ledger không để ghi dở. |
+| DB08/09 | `TestTaskSubmissionCurrentPermissionAndRecipient`, `TestTaskSubmissionProjectionOwnAndReview`: actor/recipient có điều kiện khác nhau, không tự nộp thay; role không bypass; đổi PTCM không giữ quyền cũ. |
+| DB10 | `TestTaskSubmissionCommitOutcomes`: known rollback/deferred khác mất phản hồi/fatal/statement-unknown sau commit; unknown không trả success, lookup xác định receipt và chỉ một tác động. |
+| DB08/10 | `TestTaskSubmissionTimeoutCancellationAndParticipantChange`: khóa thật để kiểm timeout/caller cancel, actor limited và recipient pointer thay trong lúc chờ; không tự retry hoặc ghi dở. |
+| Ghép T03/T04 | `TestTaskExecutionStartThenSubmitActualAdapters`, `TestTaskExecutionPauseRacesActualSubmit`: Start và submit thật, Pause–submit cả hai thứ tự chỉ một lệnh thắng; lệnh còn lại stale. `TestTaskSubmissionRechecksActualAppoint`: hai transaction chồng nhau, adapter PST đổi PTCM sau snapshot ID; submit kiểm lại và reference-conflict, không ghi. |
+| DB09 | `TestTaskSubmissionListSnapshotAcrossActualResubmit`: sau count, fixture trả sửa, replay key cũ giữ receipt rồi adapter submit thật tạo lần tiếp theo; total/items/review cũ cùng snapshot, lượt đọc mới thấy dữ liệu đã commit. |
+| Unit | Unicode 2000/2001, URL 10/11 và 2048/2049, scheme/host/userinfo/control/whitespace, hash theo payload chuẩn hóa và thứ tự URL, không tự retry khi outcome chưa rõ. Giới hạn byte HTTP thuộc DATN-88. |
+
+Fixture IN_PROGRESS cũ đi qua PST/MAS/PM Start thật rồi writer Task Start của DATN-84; test ghép có tên riêng dùng Task Start DATN-85 thật. Log và quyết định trả sửa/DONE trong các ca replay/snapshot được dựng bằng writer kiểm soát, không thay adapter effort/review. DATN-87/91 cần chạy lại chuỗi Start → nộp → trả sửa/nghiệm thu → replay bằng tất cả adapter thật.
+
+### Chạy lại
+
+Tại source chạy Go và cổng static trong tickets mục 4. Tại checkout giữ runner state, dùng `TEX_SOURCE=/private/tmp/ai-staffing-DATN-86` rồi chạy:
+
+```sh
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^(TestTaskSubmission|TestTaskExecution)' -count=1 -timeout=3m -v
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+python3 scripts/authdb/manage.py check
+python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+### Kết quả ngày 20/12/2026
+
+| Cổng | Kết quả |
+| --- | --- |
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` PASS trên code ghép; vet repository với tag integration PASS trên test cuối. |
+| PG cuối | 11 nhóm DATN-86/kiểm ghép PASS 19.321s, không skip: 7 nhóm riêng và 4 nhóm Start–submit, Pause–submit, snapshot list/replay sau trả sửa, Appoint thật. |
+| PG đầy đủ | Sáu package PASS tuần tự: migrations 98.495s, repository 215.769s, HTTP 24.912s, server 70.663s, localdev 1.442s, seed 1.859s. Gồm các test DATN-85 và regression các miền đang hoạt động. |
+| Static/nguồn | 78/78 tests PASS, không skip; feature checker giữ 13 API planned, 9 WBS/ticket, 12 phụ thuộc, 5 sơ đồ parse. Harness 728 nguồn, diff, gofmt/whitespace và liên kết file trong tài liệu thay đổi PASS; không nhận là kiểm mọi anchor. Chín file Go phụ thuộc DATN-85 khớp hai checkout. |
+| Cleanup | Runner check PASS PG18/owner/DB gốc 0 bảng; guard root/case PASS 0.457s sau cả hai đợt, không còn DB case bỏ lại. |
+
+Tự review và hai agent review nguồn độc lập đã khép các góp ý mapper lỗi, projection, query list, comment và bằng chứng snapshot. Người review đọc nguồn/log; kết quả PG do agent chính chạy, không mô tả thành một lượt DB hoặc phê duyệt GitHub khác.
+
+Writer thông báo TASK_SUBMITTED chỉ được kiểm trong transaction PostgreSQL của submit. Validator/phép đọc mixed notifications, HTTP, Swagger và UI TEX vẫn planned tới các ticket tiếp nhận; không nhận chúng hoạt động từ ca ghi này. Fault sau commit là thay phản hồi có kiểm soát sau commit PG thật, không phải bằng chứng mọi lỗi mạng hoặc outage vật lý. Không thêm schema, dependency hoặc API nhật ký.
+
+### Kiểm lại UTC khi cập nhật PR #117 về main
+
+Nguồn ngày 20/12/2026: backend đã review tại `b0feeea`, đồng bộ main `a46d1fe` sau PR #116, cộng sửa assertion trong `task_execution_submission_integration_test.go`. Cây file sau đồng bộ main giữ nguyên so với `b0feeea`; bản sửa tiếp theo chỉ đổi test và evidence, không đổi service/repository chạy thật.
+
+[CI #73 trên Ubuntu](https://github.com/mingquanjp/prj-manage-system/actions/runs/50643539612) thất bại ở test replay do so toàn bộ `time.Time` bằng `==`: thời điểm từ PG và từ JSON có thể bằng nhau nhưng khác `Location`. Đã tái hiện cùng lỗi với `TZ=UTC` trên PG18 test sở hữu. Assertion mới so ba ID như cũ và dùng `Time.Equal` cho thời điểm; vẫn kiểm replay flag, không bỏ kiểm dữ liệu hoặc làm tròn thời gian.
+
+Tại checkout runner sở hữu, đặt `TEX_SOURCE=/private/tmp/ai-staffing-DATN-86-delivery`:
+
+```sh
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^(TestTaskSubmission|TestTaskExecution)' -count=1 -timeout=3m -v
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Kết quả local sau sửa: 11 nhóm PG PASS 14.476s trên UTC, cleanup PASS 0.476s; Go vet/unit/build và vet integration PASS. Không chạy lại toàn suite PG local vì chỉ sửa assertion; lượt CI mới của PR #117 kiểm toàn bộ trên Ubuntu, kết quả hosted xem tại Checks của PR.
