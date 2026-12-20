@@ -296,4 +296,50 @@ Nguồn đối chiếu là main `beb20cec90a76e861c49a17318c525929f07551a` và c
 | Tickets | `5a62680b05721bf1456b966a44a9b23f24dc37ba6e6a9135e09e12666fc1450d` |
 | Canonical PCA + extension planned | `d47e0d275f8c3641ed7299d5f167a97a6082dce6e0c5a230df8f09c79ba434aa` |
 
-Bước tiếp theo là bàn giao bộ thiết kế và importer trên GitHub, sau đó nhận DATN-83 theo phụ thuộc. Chưa có estimate, code nghiệp vụ hoặc migration TEX. Phương pháp gợi ý vẫn chờ quyết định riêng tại O02.
+### 10.1. DATN-83 — nguồn bàn giao và task tiếp nhận
+
+PR [#113](https://github.com/mingquanjp/prj-manage-system/pull/113) đã merge bộ thiết kế và importer vào main `60168a1f183ce6eff726ef743f8581c9ceedb84f`. DATN-83 dùng phiên bản này để bàn giao; baseline MAS `beb20ce` ở đầu tài liệu vẫn là hiện trạng trước TEX. Snapshot nhập Jira `d8e377e` giữ nguyên theo [hướng dẫn đối soát](../../scripts/jira/README-tex.md#5-snapshot-đã-nhập), không dùng tài liệu cập nhật để nhập lại ticket.
+
+Các nguồn chuẩn vẫn là proposal cho lựa chọn thiết kế, canonical TEX cho 13 thao tác planned, SQL/test plan cho schema/giao dịch/ma trận kiểm và brief UI cho tương tác. API MAS/PST và GET/read thông báo PCA giữ canonical hiện có; extension TEX của thông báo vẫn planned. Hash ở bảng trên nhận diện các nguồn dùng lại, không đổi thành kết quả runtime.
+
+| WBS / Jira | Nguồn và đầu ra cần dùng |
+| --- | --- |
+| TEX-01 / [DATN-83](https://datn-mingquanjp.atlassian.net/browse/DATN-83) | Phần bàn giao này và cổng static tại tickets mục 4 |
+| TEX-02 / [DATN-84](https://datn-mingquanjp.atlassian.net/browse/DATN-84) | SQL mục 1, 2, 6; TEX-DB01 tới TEX-DB03; điều kiện môi trường bên dưới |
+| TEX-03 / [DATN-85](https://datn-mingquanjp.atlassian.net/browse/DATN-85) | TEX-A01/A02; SQL mục 3, 4.1, 4.2; trạng thái và đóng góp chính chủ |
+| TEX-04 / [DATN-86](https://datn-mingquanjp.atlassian.net/browse/DATN-86) | TEX-A03/A04; SQL mục 2.2, 3, 4.3; nộp, snapshot, biên nhận và đối soát |
+| TEX-05 / [DATN-87](https://datn-mingquanjp.atlassian.net/browse/DATN-87) | TEX-A01/A02/A05; SQL mục 3, 4.4; quyết định, hàng chờ và guard PTCM |
+| TEX-06 / [DATN-88](https://datn-mingquanjp.atlassian.net/browse/DATN-88) | Canonical TEX toàn bộ, extension thông báo PCA và TEX-DB10/11; HTTP/DTO/Swagger |
+| TEX-07 / [DATN-89](https://datn-mingquanjp.atlassian.net/browse/DATN-89) | Brief UI mục 1 tới 3, 5 tới 7; UI nhân viên và đóng góp |
+| TEX-08 / [DATN-90](https://datn-mingquanjp.atlassian.net/browse/DATN-90) | Brief UI mục 1, 4 tới 7; UI PTCM và lịch sử nghiệm thu |
+| TEX-09 / [DATN-91](https://datn-mingquanjp.atlassian.net/browse/DATN-91) | Brief UI mục 6, 7; SQL mục 7, 8; thông báo, E2E và bàn giao demo |
+
+Phụ thuộc và hai cặp được làm song song giữ theo mục 9 và tickets mục 2; bảng này chỉ dẫn nguồn, không thay AC hoặc tạo công việc mới. T03/T04 phải thống nhất kiểu dữ liệu và thứ tự khóa trước khi triển khai phần chung. Fixture có nguồn chỉ chứng minh phạm vi ghi tại SQL mục 6; T05/T09 kiểm lại chuỗi và replay bằng adapter thật.
+
+**Đầu vào DATN-84 cần xác minh trên PG test**
+
+| Nội dung cần kiểm | Điều kiện tiếp tục hoặc dừng |
+| --- | --- |
+| Môi trường, owner và metadata | Runner xác nhận PG18 test sở hữu, head 000010 và không dirty; chưa đạt thì dừng trước khi driver đánh dấu dirty |
+| Schema và dependency | Khớp inventory nguồn; kiểm drift, FK/index/trigger/function/view và bảng submissions ngoài bộ nguồn; có sai lệch thì dừng, không force version |
+| Phân công đang có | Giữ dữ liệu MAS hợp lệ, kể cả project đã PM Start; đối chiếu task, lượt giao mở, người nhận, lịch sử và first_assigned_at theo SQL mục 1; không yêu cầu toàn D04 rỗng |
+| Nhật ký legacy | Chỉ nâng work_logs rỗng; có dòng thì giữ dữ liệu và dừng để bàn giao mapping riêng ngoài T02 |
+| Bảo toàn và rollback | Đối chiếu các miền, ID/liên kết, hash/phiên, key/thông báo, mã task/counter trước và sau; down chỉ trên DB case đủ điều kiện theo SQL mục 6 |
+
+Preflight phải kiểm lại dưới khóa DDL trước ALTER, gồm trường hợp dữ liệu hoặc dependency thay đổi sau lần kiểm đầu. Repo hiện có migration tới 000010; điều đó chưa xác nhận head hoặc dữ liệu của DB nào. DATN-83 không chạy DB, migration, Go/FE hoặc browser; TEX-DB01 tới TEX-DB12 vẫn chờ bằng chứng tại các task tiếp nhận. Phương pháp gợi ý O02 tiếp tục chốt riêng, không chặn TEX.
+
+**Kiểm chứng DATN-83 — 20/12/2026**
+
+Chạy cổng static tại [tickets mục 4](backend-task-execution-tickets.md#4-cổng-kiểm-theo-phạm-vi) trên macOS, Node v26.14.0; MERMAID_PREVIEW_DIR trỏ bundle VS Code local `/Applications/Visual Studio Code.app/Contents/Resources/app/extensions/mermaid-markdown-features/webview-out`:
+
+| Kiểm đã chạy | Kết quả |
+| --- | --- |
+| `node scripts/check-feature-plan.mjs` với đủ file/đối số tại cổng static | Đạt: 13 thao tác planned, 9 WBS, 9 ticket, 12 phụ thuộc, 5/5 sơ đồ parse; không bỏ qua Mermaid |
+| `node --test` với đủ 8 file test tại cổng static | 78 đạt, 0 lỗi, 0 skip |
+| `node scripts/check-harness.mjs` | Đạt, 703 nguồn; chỉ kiểm kê nguồn/harness |
+| `git diff --check` | Đạt |
+| So 5 hash nguồn ở mục 10 với file và main `60168a1`; so mã Mermaid | Canonical TEX/PCA, SQL, brief, tickets và cả 5 sơ đồ giữ nguyên; không ghi đè snapshot nhập Jira |
+
+Review độc lập kiểm nghiệp vụ, mapping nguồn, điều kiện migration và giới hạn bằng chứng. Góp ý thiếu brief mục 6 về dọn dữ liệu theo phiên ở bảng nguồn hai UI đã được bổ sung và kiểm lại; không còn finding P1/P2/P3 mở trong phần bàn giao đã review. Cổng static không kiểm mọi anchor/ngữ nghĩa; các mục SQL/brief và liên kết bàn giao mới đã được đọc đối chiếu riêng. Sơ đồ không sửa nên dùng lại lượt xem preview tại mục 10, không nhận đã render lại. Không chạy Go, PG, frontend hoặc browser trong DATN-83 và không dùng CI của PR #113 làm bằng chứng runtime TEX.
+
+Đầu ra cho DATN-84 là bộ nguồn và điều kiện bắt đầu ở trên. Chỉ triển khai migration khi được giao và môi trường thực đạt guard; chưa tự chuyển Jira Done hoặc xác nhận các ca TEX-DB đã đạt.

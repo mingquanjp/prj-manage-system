@@ -89,7 +89,7 @@ Giữ tối đa hai task độc lập đang triển khai; review có thể xen l
 
 Đây là cập nhật kế hoạch/tickets, không thay scope của FR gốc. Khi triển khai từng nhánh, chạy cổng Go/PG/FE/contract theo [workflow](workflow.md) và bộ ticket đã duyệt; browser dùng writer thật với PostgreSQL test sở hữu. Giữ bảo vệ quyền, atomicity, chống trùng, kết quả chưa rõ, snapshot bất biến và cleanup dù lịch rút ngắn. Bảng FR → feature/ticket → PR → bằng chứng chỉ ghi phần thực sự được kiểm; không chuyển thiết kế/review thành runtime hoặc tự chuyển Done.
 
-Bước tiếp: bàn giao bộ thiết kế và importer TEX trên GitHub, sau đó nhận DATN-83 theo phụ thuộc. Bộ ticket đã nhập Jira; API, migration và UI TEX chưa triển khai. Phương pháp gợi ý O02 tiếp tục chốt riêng.
+PR [#113](https://github.com/mingquanjp/prj-manage-system/pull/113) đã bàn giao bộ thiết kế và importer TEX trên main `60168a1`. Nguồn, đầu vào migration và kết quả kiểm DATN-83 ở [proposal mục 10.1](../proposals/backend-task-execution.md#101-datn-83--nguồn-bàn-giao-và-task-tiếp-nhận). Sau khi bàn giao DATN-83, nhận DATN-84 để xác minh môi trường và triển khai migration; chỉ tiếp tục DATN-85/86 khi đủ đầu vào. Bộ ticket đã nhập Jira; API, migration và UI TEX chưa triển khai. Phương pháp gợi ý O02 tiếp tục chốt riêng.
 
 ## Lịch sử kế hoạch trước mốc GR2 mới
 
