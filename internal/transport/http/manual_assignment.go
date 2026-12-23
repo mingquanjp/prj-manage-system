@@ -55,11 +55,14 @@ func registerManualAssignmentRoutes(router chi.Router, s AuthServices, p authPro
 			manualAssignmentRouteErrors(r)
 		})
 	}
-	if s.MyTasks != nil {
+	if s.MyTasks != nil || s.TaskExecutionReads != nil || s.TaskTransitions != nil || s.TaskSubmissions != nil {
 		router.Route("/api/my-tasks", func(r chi.Router) {
 			r.Use(serverAuthRequestID, recoverAuth, catalogNoStore, authenticateSession(s.Sessions))
-			r.Get("/", manualAssignmentHandler(s, p, "my-tasks"))
-			r.Get("/{task_id}", manualAssignmentHandler(s, p, "my-task"))
+			if s.MyTasks != nil {
+				r.Get("/", manualAssignmentHandler(s, p, "my-tasks"))
+				r.Get("/{task_id}", manualAssignmentHandler(s, p, "my-task"))
+			}
+			registerTaskExecutionOwnRoutes(r, s, p)
 			manualAssignmentRouteErrors(r)
 		})
 	}

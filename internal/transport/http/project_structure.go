@@ -19,16 +19,26 @@ type projectStructureUseCase interface {
 	UpdateTask(context.Context, st.TaskCommand) (st.TaskDetail, error)
 }
 
-func registerProjectStructureItemRoutes(router chi.Router, sessions sessionAuthenticator, s projectStructureUseCase, p authProtection) {
-	router.Route("/api/task-groups", func(r chi.Router) {
-		r.Use(serverAuthRequestID, recoverAuth, catalogNoStore, authenticateSession(sessions))
-		r.Patch("/{id}", projectStructureHandler(s, p, "update-group"))
-		projectRouteErrors(r)
-	})
+func registerProjectStructureItemRoutes(router chi.Router, sessions sessionAuthenticator, s projectStructureUseCase, p authProtection, execution AuthServices) {
+	if s != nil {
+		router.Route("/api/task-groups", func(r chi.Router) {
+			r.Use(serverAuthRequestID, recoverAuth, catalogNoStore, authenticateSession(sessions))
+			r.Patch("/{id}", projectStructureHandler(s, p, "update-group"))
+			projectRouteErrors(r)
+		})
+	}
+	if s == nil && execution.TaskSubmissionReads == nil {
+		return
+	}
 	router.Route("/api/tasks", func(r chi.Router) {
 		r.Use(serverAuthRequestID, recoverAuth, catalogNoStore, authenticateSession(sessions))
-		r.Get("/{id}", projectStructureHandler(s, p, "task"))
-		r.Patch("/{id}", projectStructureHandler(s, p, "update-task"))
+		if s != nil {
+			r.Get("/{id}", projectStructureHandler(s, p, "task"))
+			r.Patch("/{id}", projectStructureHandler(s, p, "update-task"))
+		}
+		if execution.TaskSubmissionReads != nil {
+			r.Get("/{id}/submissions", taskExecutionHandler(execution, p, "submissions"))
+		}
 		projectRouteErrors(r)
 	})
 }

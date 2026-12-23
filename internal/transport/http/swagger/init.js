@@ -24,6 +24,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (projectSetup) specs.projectSetup = projectSetup
     const manualAssignments = await load("/docs/manual-assignment.openapi.json", true)
     if (manualAssignments) specs.manualAssignments = manualAssignments
+    const taskExecution = await load("/docs/task-execution.openapi.json", true)
+    if (taskExecution) specs.taskExecution = taskExecution
     const operations = []
     for (const spec of Object.values(specs)) {
       for (const [path, methods] of Object.entries(spec.paths)) {
@@ -53,7 +55,7 @@ window.addEventListener("DOMContentLoaded", async () => {
       requestInterceptor(request) {
         const target = new URL(request.url, window.location.href)
         const method = (request.method || "GET").toUpperCase()
-        const specRequest = method === "GET" && ["/docs/openapi.json", "/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json"].includes(target.pathname)
+        const specRequest = method === "GET" && ["/docs/openapi.json", "/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json", "/docs/task-execution.openapi.json"].includes(target.pathname)
         const allowed = operations.some(([verb, path]) => {
           if (verb !== method) return false
           const expected = path.split("/")
@@ -114,6 +116,12 @@ window.addEventListener("DOMContentLoaded", async () => {
       const option = document.createElement("option")
       option.value = "manualAssignments"
       option.textContent = "Tra cứu và phân công thủ công"
+      selector.append(option)
+    }
+    if (taskExecution) {
+      const option = document.createElement("option")
+      option.value = "taskExecution"
+      option.textContent = "Thực hiện và nghiệm thu công việc"
       selector.append(option)
     }
     selector.addEventListener("change", () => render(specs[selector.value]))

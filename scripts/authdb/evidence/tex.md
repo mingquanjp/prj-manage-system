@@ -272,3 +272,81 @@ Kiểm tĩnh tại [cổng TEX](../../../docs/proposals/backend-task-execution-t
 Tự review và hai lượt sub-agent review độc lập đã đối chiếu nghiệp vụ, transaction, canonical, queue/guard, convention và evidence với log. Fixture người từng đóng góp dùng sai tên cột được sửa và PG focused kiểm lại đạt; câu mô tả kiểm đặc tả được thu hẹp theo assertion thực tế. Lượt cuối không còn finding P1/P2/P3 trong phạm vi review. Agent review đọc nguồn/log, không thực hiện một lượt PostgreSQL độc lập.
 
 Backend/ports nghiệm thu có bằng chứng PG trong phạm vi trên; 13 operation TEX và phần đọc thông báo TEX vẫn planned tới DATN-88. Chưa kiểm HTTP/Swagger/UI/browser TEX, CRUD nhật ký, giao lại, mở lại DONE hoặc tự hoàn thành dự án. Không nhận toàn FR-049/052 hoặc tính năng gợi ý đã hoàn tất. Chuỗi browser và notification GET/read tiếp nhận ở DATN-88–91.
+
+
+## DATN-88 / TEX-T06 — 13 API và thông báo backend
+
+### Nguồn và đầu ra tiếp nhận
+
+Nguồn kiểm ngày 22/12/2026 là working tree `/private/tmp/ai-staffing-DATN-88`, nhánh `feature/DATN-88-task-execution-api`, từ main `8f2d244` sau PR #118. Schema giữ head 11; không thêm migration hoặc dependency. Phạm vi theo [TEX-T06](../../../docs/proposals/backend-task-execution-tickets.md), [canonical TEX](../../../docs/api/task-execution.openapi.json), canonical thông báo PCA và SQL mục 4.5/5, TEX-DB10/11.
+
+- Lắp sáu service đã bàn giao: transition, execution/contribution reads, submit/lookup, submission reads, decision và review queue trong `internal/app/auth.go`. Server và localdev dùng cùng composition; handler không query DB hoặc tự viết transaction nghiệp vụ.
+- 13 method/path TEX được nối; các route chung `/api/my-tasks`, `/api/tasks`, `/api/projects` ghép vào MAS/PST hiện có. Response dùng projection service đúng mục đích; không thêm bản sao entity DB. Actor lấy từ phiên server.
+- POST TEX đọc tối đa 65536 byte, không phụ thuộc Content-Length. JSON kiểm allowlist, khóa trùng kể cả escaped key, kiểu/null, Unicode và nội dung nối đuôi bằng primitives có sẵn. ID/query TEX kiểm decimal canonical riêng để không đổi hành vi parser route cũ. Query theo từng route, page 1/20, max 100; q trim Unicode trước giới hạn 150 code point và tìm literal.
+- Submit mới trả 201, replay trả 200 với receipt cũ. Header key chỉ nhận một UUIDv4 chữ thường; lookup nhận key trong body. `RESULT_NOT_FOUND` trả 409 và vẫn yêu cầu đối soát, không xác nhận rollback. Giữ lỗi stale, terminal, phiên/quyền, timeout/DB và `COMMIT_OUTCOME_UNKNOWN` riêng; hủy thuần trước commit không bị ghi ERROR như DB. Không retry mutation, không log key/payload/lỗi driver thô.
+- Hai API thông báo PCA nhận thêm TASK_SUBMITTED/TASK_CHANGES_REQUESTED/TASK_ACCEPTED với TASK_SUBMISSION. Validator được mở cùng các route ghi; message từ writer là mẫu cố định. Own-read độc lập quyền tài nguyên, không thực hiện quyết định. Canonical TEX chuyển đủ 13 operation sang implemented; extension planned TEX ở PCA được thay bằng enum/cặp đã triển khai.
+- Swagger dev nhúng canonical TEX, lọc operation theo sáu dependency và mở Try it out cùng origin. Inventory đầy đủ là 81 operation gồm 68 operation hiện có và 13 TEX; không mở docs production. Bảy POST TEX có no-store và không Set-Cookie, giữ trần body route cũ.
+
+### Ma trận kiểm và giới hạn phép kiểm
+
+| Phần | Test và bằng chứng |
+| --- | --- |
+| 13 API / DB11 | `TestTEXApplicationPostgresThirteenOperations`: HTTP socket qua composition thật, PST/MAS confirm/PM Start/Task Start/Pause/Resume/submit/lookup/trả sửa/nộp lại/accept; đọc execution, hàng chờ, submissions, detail và đóng góp sau DONE. Kiểm receipt/replay sau trả sửa và DONE, chỉ một kết luận tương ứng và không tạo nhật ký. Hai Start dùng cùng bản đọc gọi tuần tự qua HTTP, lần sau STALE_TASK; ca cạnh tranh hai connection/barrier của T03 được chạy lại trong regression. |
+| DTO / router / Swagger | `TestTaskExecutionHTTPRoutesAndProjection`, `TestTaskExecutionProjectionKeysMatchCanonical`: tập khóa projection, gồm dữ liệu lồng nhau, so canonical; đây là unit HTTP với use case giả. `TestTaskExecutionSwaggerDependencyAndCanonical`: 64 tổ hợp dependency; `TestTaskExecutionInventoryPreserves81Operations`: so từng method/path router và toàn bộ Swagger với bảy canonical, giữ route cũ. Node Swagger kiểm interceptor cùng origin; không phải browser render. |
+| Phiên / quyền / body | `TestTEXApplicationPostgresAllRoutesSessionAndResourceGates`: 401/limited cho đủ 13 route, vai trò ngoài phạm vi và không Admin bypass; đóng góp list của người ngoài rỗng, tài nguyên ngoài quyền 404. `TestTEXApplicationPostgresSecurityAndBodyBoundaries` và `EveryPostBodyBoundary`: JSON/query/Unicode/media/CSRF, q 150 sau trim có padding; đủ 7 POST tại 65536/65537 byte qua socket không Content-Length. HTTP helper kiểm no-store và không cookie cho từng response. |
+| Key / dữ liệu cũ | `TestTEXApplicationPostgresSubmitKeyAndDuplicateHeaders`: header key/Origin/CSRF trùng không ghi; key mới và bản đọc cũ STALE_TASK, bản đọc pending hiện hành INVALID_TASK_STATE; ngoài quyền submit/lookup 404 trước ledger; submit và lookup key hết hạn trả 409, không thêm request/key/thông báo. Hết hạn dùng fixture dịch cửa sổ ledger, không chờ 24 giờ thực. |
+| DB10 / lỗi | `TestTEXApplicationPostgresCommitUnknownReconciliation`: Start/submit/accept/trả sửa commit PG thật rồi wrapper thay phản hồi driver; trả 503 COMMIT_OUTCOME_UNKNOWN, một commit, GET hoặc receipt đối soát. `NotificationFailureRollsBack`: trigger thông báo lỗi làm rollback submission/receipt hoặc kết luận/history/đóng lượt, sau bỏ fault gọi thủ công đạt. `DatabaseTimeout`: chờ khóa bảng PG thực, 503 SERVICE_UNAVAILABLE. `TestTaskExecutionHTTPErrorAndCancellation`: unit mapper phân biệt hủy thuần, lỗi ghép DB/timeout và commit chưa rõ. |
+| GET/read thông báo | Chuỗi HTTP thật trong `ThirteenOperations` đọc và read cả ba sự kiện do submit/decision ghi, kiểm mẫu cố định/resource ID, ngoài quyền và read lặp. `TestTEXApplicationPostgresMixedNotificationTypes`: PCA/MSK fixture đọc cùng MAS/TEX writer thật, filter/count/trang rỗng; mất PTCM không mở submission nhưng vẫn own-read. `TestTaskExecutionNotificationMixedOwnRead`, `MixedSnapshot`, `InvalidPersistedPairs`: PG cho dữ liệu trộn, read lặp, cặp sai và RR count/items khi connection khác ghi/read giữa hai query. |
+
+Tests dùng dữ liệu tổng hợp và PostgreSQL từ migration thật. Fixture thông báo PCA/MSK không chứng minh writer PCA/MSK của lượt này; regression kiểm các miền riêng. Thay PTCM trong phép kiểm own-read là writer fixture, không phải thao tác UI. Fault commit chỉ thay phản hồi sau commit thật; không phải outage vật lý hoặc chứng minh mọi mất mạng đều đã lưu. Hủy request được kiểm ở unit transport và PG repository T03–T05 chạy lại; không nhận đã ngắt một kết nối browser TEX trong lượt này.
+
+### Lệnh chạy lại
+
+Môi trường local: macOS 26.7.1 arm64, Go 1.27.4, Node 26.14.0; PG đặt `TZ=UTC`. Runner ở checkout sở hữu `/Users/quanjp/Projects/ai-staffing`. `manage.py check` xác nhận PostgreSQL 18, DB `ai_staffing_auth_test`, owner `ai_staffing_test`, public_tables 0, system ID `7705732357505970219`. Không đọc `.env`, không dùng DATABASE_URL/localdev/Neon thay DB test.
+
+Tại source DATN-88:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+go vet -tags=integration ./internal/transport/http ./cmd/server ./internal/repository/postgres
+```
+
+Tại checkout runner, đặt `TEX_SOURCE=/private/tmp/ai-staffing-DATN-88`:
+
+```sh
+python3 scripts/authdb/manage.py check
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres ./cmd/server -run '^(TestTaskExecutionNotification|TestTEXApplication)' -count=1 -timeout=5m -v
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server ./cmd/localdev ./cmd/seed -count=1 -timeout=5m
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Cổng static dùng đầy đủ lệnh ở [tickets mục 4](../../../docs/proposals/backend-task-execution-tickets.md#4-cổng-kiểm-theo-phạm-vi); parser Mermaid từ bundle VS Code qua MERMAID_PREVIEW_DIR, không thêm dependency. Chưa stage khi chưa được giao commit.
+
+### Kết quả ngày 22/12/2026
+
+| Cổng | Kết quả thực chạy |
+| --- | --- |
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` và tagged vet ba package HTTP/server/repository PASS. |
+| PG tập trung | Ba nhóm notification repository PASS 7.752s. Tám nhóm HTTP+PG `TestTEXApplication*` ban đầu PASS 31.371s. Ca `SubmitKeyAndDuplicateHeaders` bổ sung sau đó được chạy trong regression package server dưới đây. |
+| PG regression, budget 5 phút/package | Migrations PASS 173.118s; HTTP PASS 36.714s; server PASS 105.594s; localdev PASS 2.029s; seed PASS 2.323s. Repository chạm timeout tổng 300.726s khi đang CREATE fixture tại test MSK `TestSkillChangeDecisionStaleVersionAndOfficial/years`; log không có assertion nghiệp vụ thất bại trước timeout. Lệnh gộp sáu package trả FAIL, không ghi là PASS. |
+| PG repository kiểm lại | Giữ nguyên source, chạy riêng `./internal/repository/postgres -count=1 -timeout=10m -v`: PASS 381.532s, gồm regression các miền và tests TEX. Cần budget lớn hơn 5 phút cho toàn package trên môi trường local lượt này. |
+| Cleanup cuối | `TestAuthRepositoryRootRemainsEmpty` PASS 0.787s sau repository rerun: DB gốc 0 bảng và không còn DB case. |
+| Static | 79/79 tests PASS, không skip. Feature checker: 13 implemented, 9 WBS/ticket, 12 phụ thuộc, 5 Mermaid parse, incomplete=false. Harness 748 nguồn, diff check, gofmt và đường dẫn file Markdown mới/sửa PASS; không nhận đã kiểm mọi anchor hoặc visual render. |
+
+Timeout tổng của package không làm thay đổi source. Một DB case của lượt này (`auth_case_6202b0dfbd7f2d54`) còn lại do tiến trình bị ngắt lúc tạo case; đã xác minh lại PG18/cluster, owner `ai_staffing_test`, root 0 bảng, chỉ còn đúng một case và 0 kết nối trước khi DROP đúng tên, không FORCE hoặc quét xóa DB khác. Sau đó repository được kiểm lại như trên.
+
+Lệnh bổ sung tại checkout runner sau khi lượt sáu package đã kết thúc:
+
+```sh
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -count=1 -timeout=10m -v
+```
+
+Tự review cùng sub-agent review độc lập đã đối chiếu nghiệp vụ, ranh giới HTTP/transaction, code/convention, tests và nguồn bằng chứng. Review nguồn/tests và lượt đối chiếu evidence cuối với log không phát hiện finding cần sửa trong phạm vi đã đọc. Review không thay một lượt PG hoặc browser độc lập.
+
+### Đầu vào UI và phạm vi tiếp nối
+
+DATN-89/90 dùng execution làm bản đọc cho thao tác, giữ expected assignment/history và key submit trong bộ nhớ. Sau DONE, execution không cấp lại lượt mở; đọc đóng góp chính chủ và submissions đúng lượt. Review dùng can_review, snapshot và kết luận server, không dùng vai trò client làm nguồn quyền. DATN-91 GET submission có quyền trước khi điều hướng/đánh dấu thông báo đọc; mở panel không tự read.
+
+Chưa triển khai hoặc kiểm browser UI TEX trong ticket backend này. Không nhận endpoint nhập giờ/upload, giao lại, mở lại DONE, tự hoàn thành dự án hoặc công thức gợi ý. Các giới hạn FR-049/052 và phạm vi nhật ký vẫn theo proposal; không nhận toàn miền đã Done từ HTTP/PG.

@@ -18,6 +18,7 @@ import (
 	"ai-staffing/internal/service/projectstructure"
 	"ai-staffing/internal/service/skillcatalog"
 	"ai-staffing/internal/service/skillchange"
+	"ai-staffing/internal/service/taskexecution"
 	httptransport "ai-staffing/internal/transport/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -152,6 +153,50 @@ func applicationServices(cfg *config.Config, pool *pgxpool.Pool, clock auth.Cloc
 		return httptransport.AuthServices{}, err
 	}
 	services.MyTasks, err = manualassignment.NewMyTasksService(tasks)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	transitions, err := postgres.NewTaskExecutionTransitionRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.TaskTransitions, err = taskexecution.NewTransitionService(transitions)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	executionReads, err := postgres.NewTaskExecutionReadRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.TaskExecutionReads, err = taskexecution.NewReadService(executionReads)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	submissions, err := postgres.NewTaskSubmissionRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.TaskSubmissions, err = taskexecution.NewSubmissionService(submissions)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.TaskSubmissionReads, err = taskexecution.NewSubmissionReadService(submissions)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	decisions, err := postgres.NewTaskDecisionRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.TaskDecisions, err = taskexecution.NewDecisionService(decisions)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	reviews, err := postgres.NewTaskReviewQueueRepository(pool, 10*time.Second)
+	if err != nil {
+		return httptransport.AuthServices{}, err
+	}
+	services.TaskReviews, err = taskexecution.NewReviewQueueService(reviews)
 	if err != nil {
 		return httptransport.AuthServices{}, err
 	}

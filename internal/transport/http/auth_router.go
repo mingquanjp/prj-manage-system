@@ -10,6 +10,12 @@ import (
 
 // AuthServices là các use case được composition root lắp trước khi mở server.
 type AuthServices struct {
+	TaskTransitions        taskTransitionUseCase
+	TaskExecutionReads     taskExecutionReadUseCase
+	TaskSubmissions        taskSubmissionUseCase
+	TaskSubmissionReads    taskSubmissionReadUseCase
+	TaskDecisions          taskDecisionUseCase
+	TaskReviews            taskReviewUseCase
 	ManualAssignmentReads  manualAssignmentReadUseCase
 	ManualAssignments      manualAssignmentConfirmUseCase
 	ManualAssignmentStart  manualAssignmentStartUseCase
@@ -92,17 +98,18 @@ func newAuthRouter(health healthChecker, appEnv, appOrigin string, services Auth
 	if services.Accounts != nil {
 		registerAccountListRoute(router, services.Sessions, services.Accounts, protection)
 	}
-	if services.ProjectSetup != nil || services.ProjectStructure != nil || services.ManualAssignmentReads != nil || services.ManualAssignments != nil || services.ManualAssignmentStart != nil {
+	if services.ProjectSetup != nil || services.ProjectStructure != nil || services.ManualAssignmentReads != nil || services.ManualAssignments != nil || services.ManualAssignmentStart != nil || services.TaskReviews != nil || services.TaskSubmissionReads != nil {
 		registerProjectRoutes(router, services.Sessions, services.ProjectSetup, services.ProjectStructure, protection, services)
 	}
 	registerManualAssignmentRoutes(router, services, protection)
+	registerTaskExecutionRoutes(router, services, protection)
 	if services.Notifications != nil {
 		registerNotificationRoutes(router, services.Sessions, services.Notifications, protection)
 	}
 	// Dev tường minh mới mở tài liệu; không nới allowlist của phiên hạn chế.
 	if appEnv == "dev" {
-		router.HandleFunc("/docs", swaggerWithManualAssignments(services))
-		router.HandleFunc("/docs/*", swaggerWithManualAssignments(services))
+		router.HandleFunc("/docs", swaggerWithTaskExecution(services))
+		router.HandleFunc("/docs/*", swaggerWithTaskExecution(services))
 	}
 	return router, nil
 }

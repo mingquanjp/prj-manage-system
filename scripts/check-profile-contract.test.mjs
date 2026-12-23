@@ -185,6 +185,7 @@ test('notification từ chối mọi cặp type/resource sai giữa hồ sơ, k�
   let expected='TASK'
   if(type.startsWith('PROFILE_'))expected='PROFILE_CHANGE_REQUEST'
   else if(type.startsWith('SKILL_'))expected='SKILL_CHANGE_REQUEST'
+  else if(type!=='TASK_ASSIGNED')expected='TASK_SUBMISSION'
   for(const resource of n.properties.resource_type.enum){
    assert.equal(valid(n,{...item,notification_type:type,resource_type:resource}),resource===expected,`${type}/${resource}`)
   }
