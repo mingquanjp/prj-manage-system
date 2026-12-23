@@ -39,6 +39,9 @@ func registerProjectRoutes(router chi.Router, sessions sessionAuthenticator, set
 			r.Post("/{id}/tasks", projectStructureHandler(structure, p, "create-task"))
 		}
 		registerManualAssignmentProjectRoutes(r, manual, p)
+		if manual.TaskReviews != nil {
+			r.Get("/{id}/task-reviews", taskExecutionHandler(manual, p, "reviews"))
+		}
 		projectRouteErrors(r)
 	})
 	if setup != nil {
@@ -48,9 +51,7 @@ func registerProjectRoutes(router chi.Router, sessions sessionAuthenticator, set
 			projectRouteErrors(r)
 		})
 	}
-	if structure != nil {
-		registerProjectStructureItemRoutes(router, sessions, structure, p)
-	}
+	registerProjectStructureItemRoutes(router, sessions, structure, p, manual)
 }
 
 func projectRouteErrors(r chi.Router) {

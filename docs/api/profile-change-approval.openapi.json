@@ -3713,7 +3713,10 @@
               "SKILL_CHANGE_SUBMITTED",
               "SKILL_CHANGE_APPROVED",
               "SKILL_CHANGE_REJECTED",
-              "TASK_ASSIGNED"
+              "TASK_ASSIGNED",
+              "TASK_SUBMITTED",
+              "TASK_CHANGES_REQUESTED",
+              "TASK_ACCEPTED"
             ]
           },
           "resource_type": {
@@ -3721,7 +3724,8 @@
             "enum": [
               "PROFILE_CHANGE_REQUEST",
               "SKILL_CHANGE_REQUEST",
-              "TASK"
+              "TASK",
+              "TASK_SUBMISSION"
             ]
           },
           "resource_id": {
@@ -3757,7 +3761,7 @@
           "created_at",
           "read_at"
         ],
-        "description": "Thông báo chính chủ cho hồ sơ, kỹ năng và giao việc; chỉ gồm sự kiện và tài nguyên liên quan. Đánh dấu đọc không cấp quyền tài nguyên hoặc thực hiện quyết định nghiệp vụ.",
+        "description": "Thông báo chính chủ cho hồ sơ, kỹ năng, giao việc và thực hiện/nghiệm thu; chỉ gồm sự kiện và tài nguyên liên quan. Đánh dấu đọc không cấp quyền tài nguyên hoặc thực hiện quyết định nghiệp vụ.",
         "allOf": [
           {
             "if": {
@@ -3813,6 +3817,26 @@
               "properties": {
                 "resource_type": {
                   "const": "TASK"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "notification_type": {
+                  "enum": [
+                    "TASK_SUBMITTED",
+                    "TASK_CHANGES_REQUESTED",
+                    "TASK_ACCEPTED"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "resource_type": {
+                  "const": "TASK_SUBMISSION"
                 }
               }
             }
@@ -4233,30 +4257,6 @@
         "properties": {},
         "required": []
       }
-    }
-  },
-  "x-planned-extensions": {
-    "task-execution": {
-      "status": "planned",
-      "source": "docs/proposals/backend-task-execution.md#tex-a05-thông-báo",
-      "resource_type": "TASK_SUBMISSION",
-      "resource_id": "submission_id",
-      "pairs": [
-        {
-          "notification_type": "TASK_SUBMITTED",
-          "resource_type": "TASK_SUBMISSION"
-        },
-        {
-          "notification_type": "TASK_CHANGES_REQUESTED",
-          "resource_type": "TASK_SUBMISSION"
-        },
-        {
-          "notification_type": "TASK_ACCEPTED",
-          "resource_type": "TASK_SUBMISSION"
-        }
-      ],
-      "rollout": "TEX-T06 mở validator/DTO/read mixed types và enum canonical trước writer; TEX-T09 ghép UI GET tài nguyên rồi read. Chưa publish Swagger hoặc coi enum implemented hiện có đã nhận các cặp này.",
-      "message_policy": "Mẫu cố định, không summary/link/lý do/log/contact."
     }
   }
 }

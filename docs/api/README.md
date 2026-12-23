@@ -9,12 +9,13 @@ Swagger lấy contract từ các nguồn canonical dưới đây qua [embed.go](
 | Xác thực | 5 | [Auth](auth.openapi.json) |
 | Tổ chức, tài khoản và hồ sơ | 16 | [OAP](organization-accounts-profile.openapi.json) |
 | Đề nghị hồ sơ | 5 | [PCA](profile-change-approval.openapi.json) |
-| Thông báo hồ sơ, kỹ năng và giao việc | 2 | [PCA](profile-change-approval.openapi.json) |
+| Thông báo hồ sơ, kỹ năng và công việc | 2 | [PCA](profile-change-approval.openapi.json) |
 | Hồ sơ hành chính HR | 3 | [PCA](profile-change-approval.openapi.json) |
 | Danh mục kỹ năng | 8 | [MSK](manual-skills.openapi.json) |
 | Năng lực và đề nghị kỹ năng | 6 | [MSK](manual-skills.openapi.json) |
 | Thiết lập dự án và đặc tả công việc | 13 | [PST](project-setup.openapi.json) |
 | Tra cứu, phân công thủ công và bắt đầu dự án | 10 | [MAS](manual-assignment.openapi.json) |
+| Thực hiện và nghiệm thu công việc | 13 | [TEX](task-execution.openapi.json) |
 
 Các mục mang mã DATN bên dưới ghi phạm vi và bằng chứng tại thời điểm bàn giao, không phải giới hạn của router hiện tại. Bằng chứng xuyên luồng mới nhất của từng miền được dẫn tại [bản đồ tài liệu](../README.md); spec hiển thị được không chứng minh DB hoặc browser đã được kiểm.
 
@@ -69,11 +70,11 @@ UI tiếng Anh là giao diện gốc của Swagger; hướng dẫn và mô tả 
 
 ## API tra cứu và phân công thủ công — DATN-77
 
-Nhóm MAS tại `/docs/manual-assignment.openapi.json` công bố đúng các dependency đã lắp trong router. Ứng dụng đầy đủ có 68 operation: 58 operation hiện có và 10 MAS. Quyền PM/PTCM được kiểm theo trách nhiệm dự án hiện hành; vai trò Admin/Giám đốc riêng không cấp quyền phân công.
+Nhóm MAS tại `/docs/manual-assignment.openapi.json` công bố đúng các dependency đã lắp trong router. Nhóm MAS có 10 operation; tổng API ứng dụng theo bảng hiện hành ở đầu tài liệu. Quyền PM/PTCM được kiểm theo trách nhiệm dự án hiện hành; vai trò Admin/Giám đốc riêng không cấp quyền phân công.
 
 Đọc assignment-context và candidates để lấy dấu dữ liệu nền, gửi nháp tới preview rồi xác nhận tối đa 20 task cùng dự án. Confirm dùng `Idempotency-Key` UUIDv4 chữ thường; lần đầu và replay hợp lệ trả 201. Tra kết quả gửi key trong body tới `assignment-results`; 404 `RESULT_NOT_FOUND` vẫn là chưa rõ kết quả, không chứng minh rollback hoặc cho phép tự đổi key. Preview và lookup cũng cần Origin/CSRF.
 
-PM Start chuyển dự án sang IN_PROGRESS nhưng task vẫn ASSIGNED; GET project dùng đối soát khi mất phản hồi. My-tasks chỉ đọc việc chính chủ, chưa có thao tác thực hiện. Thông báo dùng canonical PCA với ba cặp tài nguyên hồ sơ/kỹ năng/task; read không cấp quyền mở tài nguyên.
+PM Start chuyển dự án sang IN_PROGRESS nhưng task vẫn ASSIGNED; GET project dùng đối soát khi mất phản hồi. My-tasks MAS đọc việc chính chủ; các lệnh thực hiện thuộc nhóm TEX bên dưới. Thông báo dùng canonical PCA với các cặp tài nguyên đã bàn giao theo từng feature; read không cấp quyền mở tài nguyên.
 
 [Lệnh kiểm, bằng chứng HTTP/PostgreSQL và giới hạn](../../scripts/authdb/evidence/mas.md#datn-77--mas-t06--mười-api-mas).
 
@@ -238,3 +239,13 @@ Swagger dev có nhóm **Thiết lập dự án và đặc tả công việc** t�
 Dùng phiên Giám đốc để tạo dự án/chọn PM, phiên PM để chỉ định PTCM, rồi phiên PTCM để tạo nhóm và task. PM/PTCM là trách nhiệm theo employee ID trong dự án; role Giám đốc riêng không mở cấu trúc. Cookie và CSRF theo cách thử request ở trên. Task tạo ở Chờ phân công; chưa có action Start hoặc phân công.
 
 [Lệnh kiểm, bằng chứng HTTP/PostgreSQL và giới hạn DATN-67](../../scripts/authdb/evidence/pst.md#datn-67--pst-t05--13-api-thiết-lập-dự-án) tách kiểm bootstrap/contract khỏi browser. Chưa có UI dự án server hoặc bộ fixture local riêng để demo PST; hai task UI tiếp nhận phần đó. Không nhận Swagger render hoặc fixture phân công là luồng nghiệp vụ đã đạt.
+
+## DATN-88 — API thực hiện/nghiệm thu và thông báo TEX
+
+Nhóm **Thực hiện và nghiệm thu công việc** tại `/docs/task-execution.openapi.json` lấy từ canonical TEX. Router đầy đủ có thêm 13 thao tác, tổng 81; router lắp từng service chỉ công bố các thao tác tương ứng. Các nhóm API hiện hữu và cấu hình Swagger chỉ dev được giữ nguyên.
+
+Nhân viên đọc bản execution trước Start/Pause/Resume hoặc nộp kết quả. Các lệnh gửi đúng assignment và history đã đọc; submit dùng UUIDv4 chữ thường trong `Idempotency-Key`, lần mới trả 201 và replay trả 200. Khi chưa rõ kết quả nộp, POST `submission-result` nhận key trong body để tra biên nhận; `RESULT_NOT_FOUND` trả 409 và chưa xác nhận rollback. Quyết định PTCM đối soát bằng GET, không tự gửi lại.
+
+Hai API thông báo PCA đọc thêm `TASK_SUBMITTED`, `TASK_CHANGES_REQUESTED`, `TASK_ACCEPTED` với resource `TASK_SUBMISSION`. Đây là quyền đọc/đánh dấu thông báo chính chủ, không cấp quyền mở hoặc quyết định lần nộp. UI điều hướng thông báo TEX thuộc DATN-91.
+
+[Lệnh kiểm, bằng chứng HTTP/PostgreSQL và giới hạn](../../scripts/authdb/evidence/tex.md#datn-88--tex-t06--13-api-và-thông-báo-backend). Swagger và HTTP tests không thay bằng chứng browser của hai UI tiếp nối.

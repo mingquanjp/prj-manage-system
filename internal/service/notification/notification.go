@@ -106,6 +106,8 @@ func validResourcePair(notificationType, resourceType string) bool {
 		return resourceType == "PROFILE_CHANGE_REQUEST"
 	case "SKILL_CHANGE_SUBMITTED", "SKILL_CHANGE_APPROVED", "SKILL_CHANGE_REJECTED":
 		return resourceType == "SKILL_CHANGE_REQUEST"
+	case "TASK_SUBMITTED", "TASK_CHANGES_REQUESTED", "TASK_ACCEPTED":
+		return resourceType == "TASK_SUBMISSION"
 	case "TASK_ASSIGNED":
 		return resourceType == "TASK"
 	default:

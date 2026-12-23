@@ -3,7 +3,7 @@
   "info": {
     "title": "TEX: Task execution and acceptance",
     "version": "0.1.0",
-    "description": "13 operation mới ở trạng thái planned; chưa triển khai. Nguồn proposal TEX/SQL plan. Phiên thường bắt buộc; actor lấy từ session. No-store mọi response, không Set-Cookie nghiệp vụ. JSON strict: field lạ/key trùng/UTF-8 lỗi/lone surrogate/NUL/trailing JSON bị400; query lạ hoặc lặp bị400; đọc byte thực65536/65537 kể cả chunked/không Content-Length. Mọi POST kể cả lookup kiểm Origin/CSRF. Auth/OAP/catalog giữ8KiB. Page mặc định1/20,max100; offset int64. Không upload, fetch URL, ghi giờ hoặc role Admin bypass. Swagger chỉ publish operation thực nối, không tự nhận file planned là runtime."
+    "description": "13 thao tác thực hiện/nghiệm thu; nguồn thiết kế tại proposal TEX/SQL plan. Phiên thường bắt buộc; actor lấy từ session. No-store mọi response, không Set-Cookie nghiệp vụ. JSON strict: field lạ/key trùng/UTF-8 lỗi/lone surrogate/NUL/trailing JSON bị400; query lạ hoặc lặp bị400; đọc byte thực65536/65537 kể cả chunked/không Content-Length. Mọi POST kể cả lookup kiểm Origin/CSRF. Auth/OAP/catalog giữ8KiB. Page mặc định1/20,max100; offset int64. Không upload, fetch URL, ghi giờ hoặc role Admin bypass. Swagger chỉ công bố thao tác có dependency được lắp; trạng thái contract không thay bằng chứng HTTP/PostgreSQL."
   },
   "servers": [
     {
@@ -16,7 +16,7 @@
         "operationId": "getTaskExecution",
         "summary": "Đọc trạng thái và quyền thực hiện chính chủ",
         "description": "Chỉ lượt đang mở khớp current assignee; đọc được khi project PLANNING nhưng allowed_actions rỗng. Trả đủ đặc tả, người giao và bản đã đọc để UI TEX dùng làm nguồn chi tiết, không ghép thêm GET my-task MAS. Người giao lấy từ assignment, không suy từ PTCM hiện hành. Latest status history ID và trạng thái cùng snapshot để chống ABA; không trả lịch sử lượt khác hoặc sinh log.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -79,7 +79,7 @@
         "operationId": "startOwnTask",
         "summary": "Bắt đầu công việc",
         "description": "Phiên thường; người thao tác là người hiện được giao và không là PTCM cùng dự án. ID không có hoặc ngoài quyền trả 404. Sau kiểm quyền/liên kết dưới khóa, lần lượt kiểm: project IN_PROGRESS (409 INVALID_PROJECT_STATE), expected assignment/latest history (409 STALE_TASK, kể cả ABA), rồi trạng thái nguồn (409 INVALID_TASK_STATE). Hai tab cùng bản đã đọc: lệnh cũ nhận STALE_TASK trước lỗi trạng thái nguồn. Không sinh giờ hoặc nhật ký.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -196,7 +196,7 @@
         "operationId": "pauseOwnTask",
         "summary": "Tạm dừng công việc",
         "description": "Phiên thường; người thao tác là người hiện được giao và không là PTCM cùng dự án. ID không có hoặc ngoài quyền trả 404. Sau kiểm quyền/liên kết dưới khóa, lần lượt kiểm: project IN_PROGRESS (409 INVALID_PROJECT_STATE), expected assignment/latest history (409 STALE_TASK, kể cả ABA), rồi trạng thái nguồn (409 INVALID_TASK_STATE). Hai tab cùng bản đã đọc: lệnh cũ nhận STALE_TASK trước lỗi trạng thái nguồn. Không sinh giờ hoặc nhật ký.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -313,7 +313,7 @@
         "operationId": "resumeOwnTask",
         "summary": "Tiếp tục công việc",
         "description": "Phiên thường; người thao tác là người hiện được giao và không là PTCM cùng dự án. ID không có hoặc ngoài quyền trả 404. Sau kiểm quyền/liên kết dưới khóa, lần lượt kiểm: project IN_PROGRESS (409 INVALID_PROJECT_STATE), expected assignment/latest history (409 STALE_TASK, kể cả ABA), rồi trạng thái nguồn (409 INVALID_TASK_STATE). Hai tab cùng bản đã đọc: lệnh cũ nhận STALE_TASK trước lỗi trạng thái nguồn. Không sinh giờ hoặc nhật ký.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -430,7 +430,7 @@
         "operationId": "submitTaskResult",
         "summary": "Nộp kết quả công việc",
         "description": "Phiên thường và quyền trên đúng lượt giao được kiểm dưới khóa trước khi tra key; ID không có/ngoài quyền trả 404. Key cùng payload trả biên nhận cũ, kể cả sau trả sửa hoặc DONE; key khác payload/hết hạn trả lỗi trước kiểm dữ liệu cũ hoặc trạng thái. Với key mới, lần lượt kiểm project IN_PROGRESS (INVALID_PROJECT_STATE), expected assignment/latest history (STALE_TASK), rồi task IN_PROGRESS (INVALID_TASK_STATE). Ghi lần nộp, bản chụp nhật ký, trạng thái/lịch sử, thông báo và biên nhận cùng giao dịch. Người nhận bị khóa/limited/inactive không chặn nộp nếu liên kết đúng.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -591,7 +591,7 @@
         "operationId": "lookupTaskSubmission",
         "summary": "Đối soát lần nộp theo key",
         "description": "Phép đọc dùng body vẫn Origin/CSRF. Khóa actor rồi kiểm trong cùng transaction actor có assignment current hoặc ended thuộc task_id; không có/ngoài quyền404. Sau đó ledger scope actor/task/key phải khớp assignment của actor.200 chỉ khi thấy receipt đã commit;409 RESULT_NOT_FOUND không chứng minh rollback; key quá24h409 IDEMPOTENCY_KEY_EXPIRED. Không đòi current-open hoặc project IN_PROGRESS, không tạo submission/key.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -708,7 +708,7 @@
         "operationId": "listMyContributions",
         "summary": "Đọc đóng góp đã kết thúc của chính mình",
         "description": "Actor suy từ phiên, không employee_id. Chỉ assignments ended của actor, sort ended_at DESC,assignment_id DESC; count/items cùng snapshot. task_id exact dùng giải deep link sau DONE; list rỗng không là lỗi. Không current assignee/lượt người sau.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -800,7 +800,7 @@
         "operationId": "getMyContribution",
         "summary": "Đọc một lượt đóng góp đã kết thúc",
         "description": "Chính chủ ended assignment; không tồn tại/ngoài quyền404. Spec đã khóa, mốc giao/kết thúc đúng lượt. Đọc các lần nộp qua listTaskSubmissions với task_id và filter assignment_id. Không execution actions, current assignee/người sau hoặc quyền toàn project.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -863,7 +863,7 @@
         "operationId": "getTaskSubmission",
         "summary": "Đọc nội dung và kết luận một lần nộp",
         "description": "Quyền như listTaskSubmissions, xét đúng submission/assignment: chính chủ current/ended hoặc PTCM hiện hành project. Không PM/Director/Admin bypass; không mở lượt người sau từ ownership lịch sử. Summary/links/snapshot/spec/decision allowlist, không logs hiện hành/contact. can_review chỉ true khi actor đủ điều kiện quyết định hiện hành. GET này dùng trước mở notification rồi own-read.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -926,7 +926,7 @@
         "operationId": "listProjectTaskReviews",
         "summary": "Đọc hàng chờ nghiệm thu của dự án",
         "description": "Chỉ PTCM hiện hành của project IN_PROGRESS; project ngoài quyền404, trạng thái project khác409 INVALID_PROJECT_STATE. Chỉ task PENDING_REVIEW, lượt hiện hành mở và submission chưa review. Sort submitted_at ASC,submission_id ASC. q literal theo mã/tên task, task_id exact hỗ trợ detail ngoài trang.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -1047,7 +1047,7 @@
         "operationId": "acceptTaskSubmission",
         "summary": "Nghiệm thu kết quả",
         "description": "Chỉ PTCM hiện hành project, không có assignment đóng góp trên task, không self-review dù role tổ hợp. Phiên/linkage/quyền kiểm dưới khóa; target locked/limited/inactive không áp như phiên actor. Sau quyền, terminal409 SUBMISSION_ALREADY_REVIEWED; project khác IN_PROGRESS409 INVALID_PROJECT_STATE; không còn lần đang chờ của current-open assignment409 STALE_SUBMISSION. Không tự retry hoặc audit trùng. ACCEPTED/DONE/accepted_at/ended/history/owner notification nguyên tử; giữ current_assignee cuối.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -1167,7 +1167,7 @@
         "operationId": "requestTaskSubmissionChanges",
         "summary": "Yêu cầu chỉnh sửa kết quả",
         "description": "Chỉ PTCM hiện hành project, không có assignment đóng góp trên task, không self-review dù role tổ hợp. Phiên/linkage/quyền kiểm dưới khóa; target locked/limited/inactive không áp như phiên actor. Sau quyền, terminal409 SUBMISSION_ALREADY_REVIEWED; project khác IN_PROGRESS409 INVALID_PROJECT_STATE; không còn lần đang chờ của current-open assignment409 STALE_SUBMISSION. Không tự retry hoặc audit trùng. Reason bắt buộc; REJECTED+IN_PROGRESS/history/notification, giữ assignment mở; nộp lại ID mới.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {
@@ -1287,7 +1287,7 @@
         "operationId": "listTaskSubmissions",
         "summary": "Đọc các lần nộp của công việc",
         "description": "PTCM hiện hành đúng project đọc các lần nộp của task, kể cả sau DONE, không cần biết assignment_id trước. Chính chủ đọc riêng các lần nộp thuộc các assignment của mình; assignment_id tùy chọn thu hẹp về một lượt đúng task. Actor không có quyền trên task hoặc filter assignment ngoài phạm vi404. Không PM/Director/Admin bypass; chỉ đọc history không cấp execution. Sort submitted_at DESC,submission_id DESC; count/items cùng snapshot. Không lấy queue/current-open làm điều kiện đọc lịch sử.",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "x-business-set-cookie": false,
         "security": [
           {

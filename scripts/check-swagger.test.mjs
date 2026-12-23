@@ -26,7 +26,7 @@ test("bootstrap Swagger chặn cấu hình ngoài và chỉ gửi API đã tri�
     URL,
     window: { location: { href: "http://localhost:8080/docs/?url=https://evil.invalid/spec", origin: "http://localhost:8080" }, addEventListener: (_, fn) => { ready = fn() } },
     fetch: async (url, options) => {
-      if (["/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json"].includes(url)) return { ok: false, status: 404 }
+      if (["/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json", "/docs/task-execution.openapi.json"].includes(url)) return { ok: false, status: 404 }
       assert.equal(url, "/docs/openapi.json")
       assert.equal(options.credentials, "same-origin")
       assert.equal(options.cache, "no-store")
@@ -88,7 +88,7 @@ for (const profiles of [false, true]) test(`Swagger chọn đúng ${profiles ? 1
   vm.runInNewContext(await readFile(new URL("init.js", base), "utf8"), {
     URL,
     window: { location: { href: "http://127.0.0.1:8080/docs/", origin: "http://127.0.0.1:8080" }, addEventListener: (_, fn) => { ready = fn() } },
-    fetch: async (url) => ["/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json"].includes(url) ? { ok: false, status: 404 } : ({ ok: true, json: async () => url === "/docs/openapi.json" ? auth : catalogs }),
+    fetch: async (url) => ["/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json", "/docs/task-execution.openapi.json"].includes(url) ? { ok: false, status: 404 } : ({ ok: true, json: async () => url === "/docs/openapi.json" ? auth : catalogs }),
     document: { getElementById: () => selector, createElement: () => ({}) },
     SwaggerUIBundle: value => { config = value },
   })
@@ -119,7 +119,7 @@ test("Swagger cho phép ID ở giữa đường dẫn PCA và chặn operation c
   vm.runInNewContext(await readFile(new URL("init.js", base), "utf8"), {
     URL,
     window: { location: { href: "http://127.0.0.1:8080/docs/", origin: "http://127.0.0.1:8080" }, addEventListener: (_, fn) => { ready = fn() } },
-    fetch: async url => ["/docs/catalog.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json"].includes(url) ? { ok: false, status: 404 } : { ok: true, json: async () => url === "/docs/openapi.json" ? auth : pca },
+    fetch: async url => ["/docs/catalog.openapi.json", "/docs/notifications.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json", "/docs/task-execution.openapi.json"].includes(url) ? { ok: false, status: 404 } : { ok: true, json: async () => url === "/docs/openapi.json" ? auth : pca },
     document: { getElementById: () => selector, createElement: () => ({}) },
     SwaggerUIBundle: value => { config = value },
   })
@@ -144,7 +144,7 @@ test("Swagger notification dùng đúng suffix read và không mở API PCA chư
   vm.runInNewContext(await readFile(new URL("init.js", base), "utf8"), {
     URL,
     window: { location: { href: "http://127.0.0.1:8080/docs/", origin: "http://127.0.0.1:8080" }, addEventListener: (_, fn) => { ready = fn() } },
-    fetch: async url => ["/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json"].includes(url) ? { ok: false, status: 404 } : { ok: true, json: async () => url === "/docs/openapi.json" ? auth : notifications },
+    fetch: async url => ["/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/administrative-profile.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json", "/docs/task-execution.openapi.json"].includes(url) ? { ok: false, status: 404 } : { ok: true, json: async () => url === "/docs/openapi.json" ? auth : notifications },
     document: { getElementById: () => selector, createElement: () => ({}) },
     SwaggerUIBundle: value => { config = value },
   })
@@ -164,7 +164,7 @@ test("Swagger HR công bố ba operation F4 riêng và giữ allowlist cùng ori
   vm.runInNewContext(await readFile(new URL("init.js", base), "utf8"), {
     URL,
     window: { location: { href: "http://127.0.0.1:8080/docs/", origin: "http://127.0.0.1:8080" }, addEventListener: (_, fn) => { ready = fn() } },
-    fetch: async url => ["/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json"].includes(url) ? { ok: false, status: 404 } : { ok: true, json: async () => url === "/docs/openapi.json" ? auth : administrative },
+    fetch: async url => ["/docs/catalog.openapi.json", "/docs/profile-change.openapi.json", "/docs/notifications.openapi.json", "/docs/skill-catalog.openapi.json", "/docs/skill-change.openapi.json", "/docs/project-setup.openapi.json", "/docs/manual-assignment.openapi.json", "/docs/task-execution.openapi.json"].includes(url) ? { ok: false, status: 404 } : { ok: true, json: async () => url === "/docs/openapi.json" ? auth : administrative },
     document: { getElementById: () => selector, createElement: () => ({}) },
     SwaggerUIBundle: value => { config = value },
   })
@@ -290,4 +290,28 @@ test("Swagger MAS nhận đúng nhiều tham số ID và chỉ mở mười oper
   }
  }
  for(const [url,method]of [["/api/projects/0/tasks/2/candidates","GET"],["/api/projects/1/tasks/2147483648/assignment-context","GET"],["/api/projects/1/tasks/2/candidates/extra","GET"],["/api/projects/1/assignments","GET"],["/api/my-tasks/2/transitions","POST"],["https://evil.invalid/api/personnel","GET"]])assert.throws(()=>config.requestInterceptor({url,method}))
+})
+
+test("Swagger TEX chỉ cho phép 13 operation canonical cùng origin", async () => {
+ let ready, config, change
+ const selector={value:"auth",append(){},addEventListener(_,fn){change=fn}}
+ const auth=JSON.parse(await readFile(new URL("../docs/api/auth.openapi.json",import.meta.url)))
+ const tex=JSON.parse(await readFile(new URL("../docs/api/task-execution.openapi.json",import.meta.url)))
+ vm.runInNewContext(await readFile(new URL("init.js",base),"utf8"),{
+  URL,window:{location:{href:"http://localhost:8080/docs/",origin:"http://localhost:8080"},addEventListener:(_,fn)=>{ready=fn()}},
+  fetch:async url=>{if(url==="/docs/openapi.json")return {ok:true,json:async()=>auth};if(url==="/docs/task-execution.openapi.json")return {ok:true,json:async()=>tex};return {ok:false,status:404}},
+  document:{getElementById:()=>selector,createElement:()=>({})},SwaggerUIBundle:value=>{config=value},
+ })
+ await ready
+ selector.value="taskExecution";change()
+ assert.equal(config.spec,tex)
+ let count=0
+ for(const [path,methods]of Object.entries(tex.paths)){
+  for(const method of Object.keys(methods)){
+   count++
+   assert.doesNotThrow(()=>config.requestInterceptor({url:path.replaceAll(/\{[a-z_]+\}/g,"42"),method:method.toUpperCase()}))
+  }
+ }
+ assert.equal(count,13)
+ for(const [url,method]of [["/api/my-tasks/0/start","POST"],["/api/task-submissions/2147483648/accept","POST"],["/api/task-submissions/1/accept","GET"],["/api/tasks/2/work-logs","POST"],["https://evil.invalid/api/my-contributions","GET"]])assert.throws(()=>config.requestInterceptor({url,method}))
 })

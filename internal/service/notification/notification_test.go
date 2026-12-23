@@ -66,9 +66,12 @@ func TestProjectionAcceptsProfileSkillAndTaskTypes(t *testing.T) {
 		}
 	}
 	items = append(items, Item{ID: 7, Type: "TASK_ASSIGNED", ResourceType: "TASK", ResourceID: 9, Message: "Bạn được giao công việc mới.", CreatedAt: now})
-	r := &stub{page: Page{Page: 1, PageSize: 20, Total: 7, UnreadCount: 7, Items: items}}
+	for _, event := range []string{"TASK_SUBMITTED", "TASK_CHANGES_REQUESTED", "TASK_ACCEPTED"} {
+		items = append(items, Item{ID: len(items) + 1, Type: event, ResourceType: "TASK_SUBMISSION", ResourceID: 11, Message: "Có kết quả công việc.", CreatedAt: now})
+	}
+	r := &stub{page: Page{Page: 1, PageSize: 20, Total: 10, UnreadCount: 10, Items: items}}
 	p, err := NewService(r).List(t.Context(), ListQuery{ActorID: 1})
-	if err != nil || len(p.Items) != 7 || p.Total != 7 || p.UnreadCount != 7 {
+	if err != nil || len(p.Items) != 10 || p.Total != 10 || p.UnreadCount != 10 {
 		t.Fatal("projection trộn hồ sơ, kỹ năng và công việc bị chặn")
 	}
 }
@@ -85,6 +88,10 @@ func TestProjectionRejectsInvalidTypeResourcePairs(t *testing.T) {
 		{"TASK_ASSIGNED", "EMPLOYEE"},
 		{"SKILL_CHANGE_APPROVED", "TASK"},
 		{"TASK_APPROVED", "TASK"},
+		{"TASK_SUBMITTED", "TASK"},
+		{"TASK_CHANGES_REQUESTED", "PROFILE_CHANGE_REQUEST"},
+		{"TASK_ACCEPTED", "SKILL_CHANGE_REQUEST"},
+		{"TASK_ASSIGNED", "TASK_SUBMISSION"},
 		{"", "SKILL_CHANGE_REQUEST"},
 		{"SKILL_CHANGE_SUBMITTED", ""},
 	} {
