@@ -1,4 +1,4 @@
-import type { RefObject } from "react"
+import type { ReactNode, RefObject } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { skillLevels } from "../skills/skill-requests-api"
@@ -13,6 +13,8 @@ export function ServerTaskDetail({
   onReload,
   editButtonRef,
   onCloseAutoFocus,
+  children,
+  showSpec = true,
 }: {
   detail?: TaskDetail
   loading: boolean
@@ -23,6 +25,8 @@ export function ServerTaskDetail({
   onReload: () => void
   editButtonRef: RefObject<HTMLButtonElement | null>
   onCloseAutoFocus: (event: Event) => void
+  children?: ReactNode
+  showSpec?: boolean
 }) {
   let title = "Chi tiết công việc"
   if (detail) title = `${detail.task_code} · ${detail.task_name}`
@@ -83,34 +87,41 @@ export function ServerTaskDetail({
               <dd className="mt-1">{detail.planned_end_date ?? "Chưa đặt"}</dd>
             </div>
           </dl>
-          <section>
-            <h3 className="section-title">Nội dung và đầu ra</h3>
-            <p className="mt-2 whitespace-pre-wrap break-words leading-6">{detail.description}</p>
-          </section>
-          <section>
-            <h3 className="section-title">Tiêu chí nghiệm thu</h3>
-            <p className="mt-2 whitespace-pre-wrap break-words leading-6">
-              {detail.acceptance_criteria}
-            </p>
-          </section>
-          <section>
-            <h3 className="section-title">Yêu cầu kỹ năng</h3>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Trọng số 1–5 là mức quan trọng của kỹ năng.
-            </p>
-            <ul className="mt-3 space-y-3">
-              {detail.requirements.map((row) => (
-                <li key={row.task_req_id} className="task-detail-requirement">
-                  <strong className="font-medium">{row.skill_name}</strong>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {row.category_name} · {skillLevels[row.required_level]} · Trọng số {row.weight}
-                    {row.is_mandatory && " · Bắt buộc"}
-                    {!row.is_mandatory && " · Không bắt buộc"}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
+          {showSpec && (
+            <>
+              <section>
+                <h3 className="section-title">Nội dung và đầu ra</h3>
+                <p className="mt-2 whitespace-pre-wrap break-words leading-6">
+                  {detail.description}
+                </p>
+              </section>
+              <section>
+                <h3 className="section-title">Tiêu chí nghiệm thu</h3>
+                <p className="mt-2 whitespace-pre-wrap break-words leading-6">
+                  {detail.acceptance_criteria}
+                </p>
+              </section>
+              <section>
+                <h3 className="section-title">Yêu cầu kỹ năng</h3>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  Trọng số 1–5 là mức quan trọng của kỹ năng.
+                </p>
+                <ul className="mt-3 space-y-3">
+                  {detail.requirements.map((row) => (
+                    <li key={row.task_req_id} className="task-detail-requirement">
+                      <strong className="font-medium">{row.skill_name}</strong>
+                      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                        {row.category_name} · {skillLevels[row.required_level]} · Trọng số{" "}
+                        {row.weight}
+                        {row.is_mandatory && " · Bắt buộc"}
+                        {!row.is_mandatory && " · Không bắt buộc"}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          )}
           {detail.spec_frozen && (
             <p className="rounded-lg bg-accent p-3 text-xs leading-5">
               Đặc tả đã khóa sau lần phân công đầu tiên, kể cả khi công việc trở lại Chờ phân công.
@@ -123,6 +134,7 @@ export function ServerTaskDetail({
           )}
         </div>
       )}
+      {children}
       <div className="project-form-actions mt-6 flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onReload}>
           Tải lại chi tiết

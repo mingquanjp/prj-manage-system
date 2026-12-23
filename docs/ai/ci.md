@@ -17,6 +17,8 @@ Go dùng bản stable từ `setup-go`, đáp ứng phiên bản tối thiểu tr
 
 Integration dùng đúng [runner PostgreSQL](../../scripts/authdb/README.md), không service container thứ hai hoặc `DATABASE_URL` từ bên ngoài. Sau suite, `TestAuthRepositoryRootRemainsEmpty` kiểm thêm DB case bỏ lại; `manage.py check` một mình không thay phép kiểm này. Các bước kiểm/destroy dùng `always()` và guard sở hữu; nếu runner chưa có state, không đoán container để xóa. Timeout hoặc việc hủy VM đột ngột có thể ngắt cleanup; tài nguyên chỉ nằm trên runner GitHub dùng một lần.
 
+Bộ integration chạy tuần tự với giới hạn 10 phút cho toàn package repository và 5 phút cho mỗi package còn lại; job vẫn giới hạn tổng 20 phút. Repository tạo fixture qua đầy đủ migration cho nhiều miền nên đã có lượt vượt 5 phút dù từng test vẫn tiến triển. Không tăng timeout câu SQL, bỏ test hoặc tự chạy lại khi lỗi. Bằng chứng lần timeout và lần kiểm lại nằm ở [evidence TEX](../../scripts/authdb/evidence/tex.md#ci-pr-122-ngày-23122026).
+
 Hai test feature-plan cần bundle Mermaid của VS Code sẽ skip trên Ubuntu khi không có parser. Các kiểm cấu trúc còn lại vẫn chạy; không nhận sơ đồ đã được parse từ kết quả đó. CI không tự chạy browser, gửi Gmail, gọi Jira, mở Neon hoặc deploy. Tests importer dùng API giả; tests PG có build tag mới là kiểm persistence.
 
 ## Quét bảo mật và Dependabot

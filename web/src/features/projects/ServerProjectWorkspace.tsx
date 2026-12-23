@@ -134,6 +134,10 @@ function ProjectWorkspaceContent({
         project={project}
         session={session}
         busy={busy || state.phase !== "ready"}
+        canReview={
+          project.technical_lead !== null &&
+          project.technical_lead.employee_id === session.getSnapshot().principal?.employee_id
+        }
         onProjectRefresh={() => {
           void resource.load({ reconcile: false })
         }}
