@@ -351,6 +351,12 @@ DATN-89/90 dùng execution làm bản đọc cho thao tác, giữ expected assig
 
 Chưa triển khai hoặc kiểm browser UI TEX trong ticket backend này. Không nhận endpoint nhập giờ/upload, giao lại, mở lại DONE, tự hoàn thành dự án hoặc công thức gợi ý. Các giới hạn FR-049/052 và phạm vi nhật ký vẫn theo proposal; không nhận toàn miền đã Done từ HTTP/PG.
 
+### CI PR #122 ngày 23/12/2026
+
+[Lượt CI đầu của PR #122](https://github.com/mingquanjp/prj-manage-system/actions/runs/51380169335) FAIL tại package repository do chạm giới hạn tổng 300.010s. Khi bị ngắt, `TestSkillChangeDecisionTargetAndSelfRules/inactive/reject` mới chạy dưới một giây và đang dựng fixture migration; không có assertion nghiệp vụ thất bại trước đó. Các package khác PASS: migrations 173.687s, HTTP 36.622s, server 96.968s, localdev 1.454s, seed 3.591s. Cleanup guard FAIL vì tiến trình bị ngắt để lại DB case; bước destroy container/volume test sở hữu vẫn success.
+
+Đối chiếu [PR #121](https://github.com/mingquanjp/prj-manage-system/actions/runs/51380135967), cùng source backend, repository PASS 248.194s; lượt local ngày 22/12 ở trên PASS 381.532s với budget 10 phút. Workflow cấp riêng 10 phút cho repository, giữ 5 phút cho mỗi package khác, chạy tuần tự và giữ guard cleanup/destroy. Kết quả CI của commit sửa được ghi sau khi chạy thực tế; không coi cấu hình mới là bằng chứng PASS.
+
 ## DATN-89/90 / TEX-T07–08 — UI thực hiện và nghiệm thu
 
 ### Nguồn, môi trường và đầu ra
