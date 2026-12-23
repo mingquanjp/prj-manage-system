@@ -3,8 +3,6 @@ import { Link, useLocation, useNavigate } from "react-router"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import type { AuthSession } from "../session/auth-session"
-import { projectPriorityLabels, projectStatusLabels } from "../projects/project-api"
-import { skillLevels } from "../skills/skill-requests-api"
 import {
   createMyTasksApi,
   myTasksHref,
@@ -17,8 +15,23 @@ import {
   type MyTaskStatus,
 } from "./my-tasks-api"
 import { createMyTasksResource } from "./my-tasks-resource"
+import { createTaskExecutionApi } from "../task-execution/task-execution-api"
+import { createTaskExecutionResource } from "./task-execution-resource"
+import { TaskDraftNavigationGuard } from "../task-execution/TaskDraftNavigationGuard"
+import { ServerTaskExecution } from "./ServerTaskExecution"
+import { FeedbackMessage } from "@/components/feedback/FeedbackMessage"
 
-export function ServerMyTasks({ session, api }: { session: AuthSession; api?: MyTasksApi }) {
+export function ServerMyTasks({
+  session,
+  api,
+  busy = false,
+  onDirtyChange,
+}: {
+  session: AuthSession
+  api?: MyTasksApi
+  busy?: boolean
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const location = useLocation(),
     navigate = useNavigate()
   const parsed = useMemo(
@@ -30,6 +43,22 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
     [api, session],
   )
   const state = useSyncExternalStore(resource.subscribe, resource.getSnapshot)
+  const executionResource = useMemo(
+    () => createTaskExecutionResource(createTaskExecutionApi(), session),
+    [session],
+  )
+  const executionState = useSyncExternalStore(
+    executionResource.subscribe,
+    executionResource.getSnapshot,
+  )
+  const chosenContribution = useRef<{ taskId: number; assignmentId: number } | undefined>(undefined)
+  const [mode, setMode] = useState<"assigned" | "contributions">("assigned")
+  const dirty = !!executionState.draft || executionState.unknown || executionState.saving
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+  useEffect(() => executionResource.connect(), [executionResource])
   const [filter, setFilter] = useState<MyTasksQuery>(
     parsed?.query ?? { q: "", page: 1, pageSize: 20 },
   )
@@ -51,14 +80,22 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
     } else resource.clear()
   }, [resource, query, validLocation])
   useEffect(() => {
-    if (validLocation && taskId !== undefined) void resource.loadDetail(taskId)
-    else resource.closeDetail()
-  }, [resource, taskId, validLocation])
+    if (validLocation && taskId !== undefined) {
+      let assignmentId: number | undefined
+      if (chosenContribution.current?.taskId === taskId)
+        assignmentId = chosenContribution.current.assignmentId
+      chosenContribution.current = undefined
+      void executionResource.loadTask(taskId, false, assignmentId)
+    } else executionResource.close()
+  }, [executionResource, taskId, validLocation])
+  useEffect(() => {
+    if (mode === "contributions") void executionResource.loadContributions(1, query?.projectId)
+  }, [executionResource, mode, query?.projectId])
   useEffect(() => {
     if (!query || !validLocation) return
     const reload = () => {
       void resource.load(query)
-      if (taskId !== undefined) void resource.loadDetail(taskId)
+      if (taskId !== undefined) void executionResource.loadTask(taskId, true)
     }
     window.addEventListener("focus", reload)
     window.addEventListener("pageshow", reload)
@@ -66,7 +103,7 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
       window.removeEventListener("focus", reload)
       window.removeEventListener("pageshow", reload)
     }
-  }, [resource, query, taskId, validLocation])
+  }, [resource, executionResource, query, taskId, validLocation])
   if (!parsed)
     return (
       <section>
@@ -83,14 +120,25 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
       setFilterError("Từ khóa tối đa 100 ký tự. Hãy kiểm tra lại bộ lọc.")
       return
     }
-    void navigate(myTasksHref(next))
+    go(myTasksHref(next))
+  }
+  function go(url: string) {
+    if (executionState.saving) return false
+    if (
+      dirty &&
+      !window.confirm("Bỏ nội dung chưa gửi hoặc kết quả chưa đối soát để chuyển nội dung?")
+    )
+      return false
+    void navigate(url)
+    return true
   }
   function close() {
-    resource.closeDetail()
+    if (executionState.saving) return
+    if (dirty && !window.confirm("Bỏ nội dung chưa gửi hoặc kết quả chưa đối soát để đóng?")) return
+    executionResource.close()
     void navigate(myTasksHref(parsed!.query))
   }
-  const page = state.page,
-    detail = state.detail
+  const page = state.page
   let content
   if (state.phase === "loading") content = <p role="status">Đang tải công việc…</p>
   else if (state.phase === "error") content = <p role="alert">{state.message}</p>
@@ -124,7 +172,7 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
                     className="text-left font-medium text-primary hover:underline"
                     onClick={(event) => {
                       focusReturn.current = event.currentTarget
-                      void navigate(myTasksHref(parsed.query, item.task_id))
+                      go(myTasksHref(parsed.query, item.task_id))
                     }}
                   >
                     {item.task_name}
@@ -139,9 +187,7 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
                   <button
                     className="mt-2 text-xs text-primary underline"
                     onClick={() =>
-                      void navigate(
-                        myTasksHref({ ...parsed.query, projectId: item.project_id, page: 1 }),
-                      )
+                      go(myTasksHref({ ...parsed.query, projectId: item.project_id, page: 1 }))
                     }
                   >
                     Cùng dự án
@@ -162,116 +208,9 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
         </table>
       </div>
     )
-  let detailContent
-  if (state.detailPhase === "loading")
-    detailContent = <p role="status">Đang tải chi tiết công việc…</p>
-  else if (state.detailPhase === "error")
-    detailContent = (
-      <div className="space-y-4">
-        <p role="alert">{state.detailMessage}</p>
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (taskId !== undefined) void resource.loadDetail(taskId)
-          }}
-        >
-          Tải lại chi tiết
-        </Button>
-      </div>
-    )
-  else if (detail) {
-    const row = detail.summary,
-      spec = detail.spec
-    let description = "Chưa có mô tả",
-      plannedDates = "Chưa cung cấp"
-    if (spec.description !== null) description = spec.description
-    if (spec.planned_start_date !== null || spec.planned_end_date !== null)
-      plannedDates = `${spec.planned_start_date ?? "Chưa cung cấp"} – ${spec.planned_end_date ?? "Chưa cung cấp"}`
-    detailContent = (
-      <div className="min-w-0 space-y-6 break-words text-sm">
-        <section className="rounded-lg border border-border bg-muted/40 p-4">
-          <h2 className="font-medium">{row.task_name}</h2>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">{row.task_code}</p>
-          <p className="mt-3">
-            {row.project_name} · {row.project_code}
-          </p>
-          <p className="mt-1">
-            {projectStatusLabels[row.project_status]} · {myTaskStatusLabels[row.task_status]}
-          </p>
-          {row.project_status === "PLANNING" && (
-            <p className="mt-3 font-medium">Dự án chưa bắt đầu</p>
-          )}
-          <p className="mt-2 text-muted-foreground">
-            Bạn có thể xem nội dung công việc được giao. Thao tác thực hiện, nhật ký và nộp kết quả
-            chưa được hỗ trợ.
-          </p>
-        </section>
-        <section>
-          <h2 className="section-title">Thông tin phân công</h2>
-          <dl className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground">Người giao</dt>
-              <dd className="mt-1">
-                {detail.assigned_by.fullname} · {detail.assigned_by.employee_code}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Thời điểm giao</dt>
-              <dd className="mt-1">{new Date(row.assigned_at).toLocaleString("vi-VN")}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Ước lượng</dt>
-              <dd className="mt-1">{spec.estimate_hours} giờ</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Ưu tiên</dt>
-              <dd className="mt-1">
-                {projectPriorityLabels[spec.priority as keyof typeof projectPriorityLabels]}
-              </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-muted-foreground">Thời gian dự kiến</dt>
-              <dd className="mt-1">{plannedDates}</dd>
-            </div>
-          </dl>
-        </section>
-        <section>
-          <h2 className="section-title">Mô tả công việc</h2>
-          <p className="mt-3 whitespace-pre-wrap break-words leading-6">{description}</p>
-        </section>
-        <section>
-          <h2 className="section-title">Tiêu chí nghiệm thu</h2>
-          <p className="mt-3 whitespace-pre-wrap break-words leading-6">
-            {spec.acceptance_criteria}
-          </p>
-        </section>
-        <section>
-          <h2 className="section-title">Yêu cầu kỹ năng</h2>
-          <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
-            {spec.requirements.map((item) => (
-              <li key={item.skill_id} className="space-y-1 p-3">
-                <p className="font-medium">{item.skill_name}</p>
-                <p>
-                  {skillLevels[item.required_level]} · Trọng số {item.weight}
-                  {item.is_mandatory && " · Bắt buộc"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button variant="outline" onClick={() => void resource.loadDetail(row.task_id)}>
-            Tải lại chi tiết
-          </Button>
-          <Button variant="outline" onClick={close}>
-            Đóng
-          </Button>
-        </div>
-      </div>
-    )
-  }
   return (
     <section className="space-y-6">
+      <TaskDraftNavigationGuard dirty={dirty} />
       <header>
         <p className="eyebrow">KHÔNG GIAN LÀM VIỆC</p>
         <h1 ref={heading} tabIndex={-1} className="mt-2 text-2xl font-semibold outline-none">
@@ -281,7 +220,29 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
           Xem công việc hiện được giao và các yêu cầu cần đáp ứng.
         </p>
       </header>
-      {!state.denied && (
+      <div className="flex flex-wrap gap-3" aria-label="Loại công việc">
+        <Button
+          variant="outline"
+          aria-pressed={mode === "assigned"}
+          onClick={() => {
+            if (dirty && !window.confirm("Bỏ nội dung chưa gửi để đổi danh sách?")) return
+            setMode("assigned")
+          }}
+        >
+          Đang được giao
+        </Button>
+        <Button
+          variant="outline"
+          aria-pressed={mode === "contributions"}
+          onClick={() => {
+            if (dirty && !window.confirm("Bỏ nội dung chưa gửi để đổi danh sách?")) return
+            setMode("contributions")
+          }}
+        >
+          Đóng góp đã kết thúc
+        </Button>
+      </div>
+      {!state.denied && mode === "assigned" && (
         <form
           onSubmit={submit}
           className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-white p-5"
@@ -319,9 +280,7 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
             <Button
               type="button"
               variant="outline"
-              onClick={() =>
-                void navigate(myTasksHref({ ...parsed.query, projectId: undefined, page: 1 }))
-              }
+              onClick={() => go(myTasksHref({ ...parsed.query, projectId: undefined, page: 1 }))}
             >
               Bỏ lọc dự án
             </Button>
@@ -333,8 +292,91 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
           )}
         </form>
       )}
-      {content}
-      {!state.denied && (
+      {mode === "assigned" && content}
+      {mode === "contributions" && (
+        <section className="space-y-4">
+          <FeedbackMessage message={executionState.contributionsMessage} />
+          {executionState.contributionsPhase === "loading" && (
+            <p role="status">Đang tải đóng góp…</p>
+          )}
+          {executionState.contributions && (
+            <>
+              {executionState.contributions.items.length === 0 && (
+                <p role="status">Chưa có đóng góp đã kết thúc.</p>
+              )}
+              <ul className="divide-y divide-border rounded-xl border border-border bg-white">
+                {executionState.contributions.items.map((item) => (
+                  <li key={item.assignment_id} className="space-y-2 p-4">
+                    <button
+                      className="text-left font-medium text-primary hover:underline"
+                      onClick={(event) => {
+                        focusReturn.current = event.currentTarget
+                        if (go(myTasksHref(parsed.query, item.task_id)))
+                          chosenContribution.current = {
+                            taskId: item.task_id,
+                            assignmentId: item.assignment_id,
+                          }
+                      }}
+                    >
+                      {item.task_code} · {item.task_name}
+                    </button>
+                    <p className="text-sm text-muted-foreground">
+                      {item.project_name} · Kết thúc{" "}
+                      {new Date(item.ended_at).toLocaleDateString("vi-VN")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <p>
+                  Trang {executionState.contributions.page} · {executionState.contributions.total}{" "}
+                  lượt
+                </p>
+                <Button
+                  variant="outline"
+                  disabled={executionState.contributions.page <= 1}
+                  onClick={() =>
+                    void executionResource.loadContributions(
+                      executionState.contributions!.page - 1,
+                      parsed.query.projectId,
+                    )
+                  }
+                >
+                  Trang trước
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={
+                    executionState.contributions.page * executionState.contributions.page_size >=
+                    executionState.contributions.total
+                  }
+                  onClick={() =>
+                    void executionResource.loadContributions(
+                      executionState.contributions!.page + 1,
+                      parsed.query.projectId,
+                    )
+                  }
+                >
+                  Trang sau
+                </Button>
+              </div>
+            </>
+          )}
+          <Button
+            variant="outline"
+            disabled={executionState.contributionsPhase === "loading"}
+            onClick={() =>
+              void executionResource.loadContributions(
+                executionState.contributions?.page ?? 1,
+                parsed.query.projectId,
+              )
+            }
+          >
+            Tải lại đóng góp
+          </Button>
+        </section>
+      )}
+      {!state.denied && mode === "assigned" && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
             variant="outline"
@@ -351,14 +393,14 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
               <Button
                 variant="outline"
                 disabled={page.page <= 1}
-                onClick={() => void navigate(myTasksHref({ ...parsed.query, page: page.page - 1 }))}
+                onClick={() => go(myTasksHref({ ...parsed.query, page: page.page - 1 }))}
               >
                 Trang trước
               </Button>
               <Button
                 variant="outline"
                 disabled={page.page * page.page_size >= page.total}
-                onClick={() => void navigate(myTasksHref({ ...parsed.query, page: page.page + 1 }))}
+                onClick={() => go(myTasksHref({ ...parsed.query, page: page.page + 1 }))}
               >
                 Trang sau
               </Button>
@@ -368,12 +410,12 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
       )}
       <Dialog
         side
-        open={taskId !== undefined && !state.denied}
+        open={taskId !== undefined && !executionState.denied}
         onOpenChange={(open) => {
           if (!open) close()
         }}
         title="Chi tiết công việc"
-        description="Nội dung công việc hiện được giao cho bạn."
+        description="Thực hiện công việc và đọc các lần nộp thuộc lượt của bạn."
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           let target: HTMLElement | null = heading.current
@@ -381,7 +423,7 @@ export function ServerMyTasks({ session, api }: { session: AuthSession; api?: My
           target?.focus()
         }}
       >
-        {detailContent}
+        <ServerTaskExecution resource={executionResource} busy={busy} />
       </Dialog>
     </section>
   )

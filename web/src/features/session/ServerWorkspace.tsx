@@ -167,7 +167,12 @@ export function ServerWorkspace({
       )
   } else if (myTasksPage) {
     content = (
-      <ServerMyTasks key={`${principal.user_id}:${principal.employee_id}`} session={session} />
+      <ServerMyTasks
+        key={`${principal.user_id}:${principal.employee_id}`}
+        session={session}
+        busy={busy}
+        onDirtyChange={setProjectDirty}
+      />
     )
   } else if (directoryPage) {
     if (access.phase === "allowed") {
