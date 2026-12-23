@@ -747,3 +747,71 @@ Kết thúc `pnpm dev` bằng Ctrl+C tại terminal đã mở, chờ runner dọ
 | Thực hiện/nghiệm thu | Bắt đầu từ assignment MANUAL thật, project IN_PROGRESS và task ASSIGNED. Lượt giao hiện chưa có thao tác kết thúc; my-tasks chỉ đọc việc hiện giao. Lưu submission, trả sửa/DONE, kết thúc lượt và quyền đọc sau ended cần contract của đợt sau theo [workflow thực hiện](../../.claude/docs/work_effort_workflow.md). |
 
 Luồng này chưa nhận scorer/Top-N, execution hoặc toàn D04. Độ phủ FR và ca chưa kiểm xem evidence MAS; FR-042/045/049 và thông báo được đánh giá theo phần thực nối, không từ số màn có thể mở.
+
+## 17. DATN-89/90 — nhân viên thực hiện và PTCM nghiệm thu
+
+Luồng này cần checkout có cả UI DATN-89 và DATN-90, cùng backend từ PR #120. Hai UI dùng URL hiện có; không cần migration hoặc biến runtime mới. `pnpm dev` vẫn là cách chạy ứng dụng local thông thường. Harness dưới đây dành riêng cho kiểm thử lặp lại trên PostgreSQL test, không phải dữ liệu dev bền vững.
+
+### Dựng và dọn môi trường kiểm
+
+Bật Docker Desktop. Tại checkout sở hữu runner, kiểm PG18 trước; không lấy `.env`, DATABASE_URL hoặc Neon thay DB test. Ví dụ lượt kiểm trên máy Quân dùng runner ở `/Users/quanjp/Projects/ai-staffing`, source ghép tại `/private/tmp/ai-staffing-TEX-89-90-check`.
+
+Terminal backend:
+
+```sh
+cd /Users/quanjp/Projects/ai-staffing
+python3 scripts/authdb/manage.py check
+EXECUTION_UI_TEST_PORT=5175 TZ=UTC python3 scripts/authdb/manage.py run -- go -C /private/tmp/ai-staffing-TEX-89-90-check test -tags=integration,executionuidemo -p 1 ./cmd/server -run '^TestTaskExecutionUIDemoServer$' -count=1 -v -timeout=100m
+```
+
+Chờ `Execution UI ready: 18080`; log cho biết PID test và ID dự án/task của lượt này. Source ghép phải chứa `task_execution_ui_demo_test.go` từ DATN-89. Thay đường dẫn `-C` bằng checkout đã có đủ hai UI khi chạy lại sau bàn giao.
+
+Terminal frontend:
+
+```sh
+cd /private/tmp/ai-staffing-TEX-89-90-check/web
+VITE_AUTH_MODE=server TASKASSIGN_API_TARGET=http://127.0.0.1:18080 pnpm exec vite --host 127.0.0.1 --port 5175 --strictPort
+```
+
+Mở `http://127.0.0.1:5175/login`, giữ cùng host/port trong cả lượt. Không dùng cookie localhost hoặc FE đang trỏ backend khác. Dừng backend bằng `kill -USR1 <PID test vừa in>`, đợi đối soát và PASS rồi dừng Vite. Không dùng PID lịch sử, kill9 hoặc xóa DB khác; harness tự dọn đúng case của nó và giữ container/volume test.
+
+### Tài khoản và dữ liệu tổng hợp
+
+Mật khẩu fixture của các tài khoản dưới là `12345678`; chỉ dùng cho DB dùng một lần này, không phải tài khoản ngoài môi trường test.
+
+| Tài khoản | Ngữ cảnh |
+| --- | --- |
+| `mas-worker@example.invalid` | Nhân viên đang được giao |
+| `mas-lead@example.invalid` | PTCM của dự án |
+| `mas-pm@example.invalid` | PM, đọc PST; không xem minh chứng hoặc nghiệm thu |
+| `mas-admin@example.invalid` | Tổ hợp Admin/HR/Giám đốc, không có quyền thay PTCM |
+| `mas-limited@example.invalid` | Phiên buộc đổi mật khẩu |
+
+Harness tạo 26 task và phân công/PM Start qua API thật. Năm task đầu chưa Start để thao tác trên browser; 21 lần nộp còn lại được chuẩn bị qua HTTP thật để kiểm phân trang. Task cuối có lượt cũ của PTCM để kiểm chặn tự nghiệm thu; task thứ năm có lượt cũ của chính chủ cạnh lượt đang mở. Hai lượt cũ là fixture có kiểm soát, không chứng minh UI giao lại đã tồn tại.
+
+### Flow tự kiểm
+
+1. Nhân viên mở **Việc của tôi**, chọn task đầu. Bắt đầu → tạm dừng có lý do → tiếp tục. Trạng thái không sinh giờ; nhật ký rỗng không chặn nộp.
+2. Nộp tóm tắt và link http/https tùy chọn. Hủy không gửi; nội dung gửi có bước xác nhận. Reload phải thấy Chờ nghiệm thu và lịch sử server.
+3. Đăng xuất, vào PTCM. Mở dự án → **Nhóm và công việc** → **Chờ nghiệm thu**. Hàng chờ có phân trang riêng; mở task từ trang hai rồi đóng phải giữ trang và trả focus về dòng.
+4. Mở task nhân viên vừa nộp. Đối chiếu tiêu chí, nội dung, minh chứng và nhật ký của đúng lần nộp. Yêu cầu chỉnh sửa phải có lý do.
+5. Nhân viên đăng nhập lại, đọc lý do, nộp vòng mới. PTCM nghiệm thu với nhận xét tùy chọn. Lần cũ không đổi; task DONE, đóng lượt thực hiện.
+6. Nhân viên reload deep link `/my-tasks?task_id=<id>` sau DONE: đọc đúng đóng góp và các lần nộp của mình, không có thao tác thực hiện. PM mở chi tiết dự án chỉ thấy phần PST.
+7. Kiểm hai tab, Back với nháp, Escape/bấm ngoài/nút đóng, logout rồi Back và màn 375 px. Không xem việc đóng dialog hay toast là bằng chứng persistence; kiểm lại bằng reload/GET và đối soát cuối harness.
+
+### Fault có kiểm soát
+
+Gửi signal tới đúng PID test; các cờ toggle phải tắt lại trước đổi ca. Không có endpoint điều khiển production.
+
+| Signal | Tác dụng |
+| --- | --- |
+| `SIGQUIT` | Đóng phản hồi mutation TEX kế tiếp sau khi handler xác nhận commit. Submit dùng **Đối soát kết quả** với key cũ; quyết định dùng GET kết luận. Không POST lại. |
+| `SIGWINCH` | Ngắt mutation kế tiếp trước handler. Client vẫn phải coi kết quả chưa rõ; lookup chưa thấy biên nhận không chứng minh rollback. |
+| `SIGALRM` | Bật/tắt GET TEX 503. Biên nhận đã nhận vẫn được giữ; tải lại bằng thao tác đọc thủ công. |
+| `SIGXCPU` | Bật/tắt trigger lỗi PostgreSQL khi ghi lịch sử trạng thái; kiểm rollback, không success giả. |
+| `SIGUSR2` | Đổi PTCM sang PM hoặc khôi phục, kèm me503; kiểm queue404 dọn dữ liệu review. |
+| `SIGHUP` / `SIGTTIN` | Limited nhân viên / PTCM, kèm me503; dọn nháp và dữ liệu ngay khi API từ chối. |
+| `SIGTTOU` | Khóa/khôi phục người nộp. Harness đồng thời gây me503; ca PTCM quyết định cần phiên đã được xác nhận, không có kiểm me mới xen vào. |
+| `SIGUSR1` | Dừng server, đối soát DB và dọn đúng case. |
+
+Chuỗi thông báo TEX trên UI và tổng hợp demo toàn đợt tiếp nối ở DATN-91. Kết quả, nguồn fixture và giới hạn từng tầng tại [evidence TEX](../../scripts/authdb/evidence/tex.md); không nhận harness fault là outage vật lý.

@@ -164,6 +164,10 @@ Không tạo file kế hoạch mới khi một mục ngắn đủ dùng. Hướn
 
 ## Sổ công việc
 
+### DATN-89/90 / TEX-T07–08 — thực hiện và nghiệm thu
+
+Nối UI nhân viên tại `/my-tasks?task_id=<id>` và PTCM tại `/projects/{id}?view=structure&task_id=<id>`, từ main `8ca51a4` sau PR #120. Nguồn là [brief TEX](../docs/design/task-execution-ui.md), [canonical](../docs/api/task-execution.openapi.json) và TEX-T07/T08. Giữ danh sách MAS, quyền PST, nháp/biên nhận theo phiên và giao diện hiện hành; không mở nhập giờ, upload, giao lại hoặc UI thông báo TEX. Cách chạy/tài khoản tại [runbook mục 17](../docs/api/auth-runbook.md#17-datn-8990--nhân-viên-thực-hiện-và-ptcm-nghiệm-thu); kết quả FE/static, browser PostgreSQL thật, review và giới hạn ghi một lần tại [evidence TEX](../scripts/authdb/evidence/tex.md#datn-8990--tex-t0708--ui-thực-hiện-và-nghiệm-thu).
+
 DATN-81 kiểm xuyên luồng tra cứu → nháp/preview → xác nhận → thông báo → PM Start → việc cá nhân theo [brief MAS](../docs/design/manual-assignment-ui.md), nguồn main sau PR #111. Giữ UI/API hiện hành, chỉ sửa lỗi trong phạm vi khi có bằng chứng; không thêm execution/scorer/CV hoặc thiết kế lại màn. Tiêu chí là cổng FE/Go/PG/static, browser backend/PG thật, review và cleanup có kết quả đúng tầng. Cách chạy/chuyển vai tại [runbook trọn luồng](../docs/api/auth-runbook.md#demo-mas); ma trận, nguồn dùng lại và giới hạn ghi một lần tại [evidence MAS](../scripts/authdb/evidence/mas.md).
 
 Brief và kết quả các đợt đã bàn giao nằm tại [lịch sử frontend](HISTORY.md). Tra theo ticket hoặc ngày; hướng dẫn sử dụng hiện hành nằm ở các mục phía trên.

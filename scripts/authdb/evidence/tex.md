@@ -350,3 +350,88 @@ Tự review cùng sub-agent review độc lập đã đối chiếu nghiệp v�
 DATN-89/90 dùng execution làm bản đọc cho thao tác, giữ expected assignment/history và key submit trong bộ nhớ. Sau DONE, execution không cấp lại lượt mở; đọc đóng góp chính chủ và submissions đúng lượt. Review dùng can_review, snapshot và kết luận server, không dùng vai trò client làm nguồn quyền. DATN-91 GET submission có quyền trước khi điều hướng/đánh dấu thông báo đọc; mở panel không tự read.
 
 Chưa triển khai hoặc kiểm browser UI TEX trong ticket backend này. Không nhận endpoint nhập giờ/upload, giao lại, mở lại DONE, tự hoàn thành dự án hoặc công thức gợi ý. Các giới hạn FR-049/052 và phạm vi nhật ký vẫn theo proposal; không nhận toàn miền đã Done từ HTTP/PG.
+
+## DATN-89/90 / TEX-T07–08 — UI thực hiện và nghiệm thu
+
+### Nguồn, môi trường và đầu ra
+
+Kiểm ngày 23/12/2026, từ main `8ca51a4` sau PR #120. DATN-89 ở `/private/tmp/ai-staffing-DATN-89`, DATN-90 ở `/private/tmp/ai-staffing-DATN-90`; checkout ghép `/private/tmp/ai-staffing-TEX-89-90-check` dùng đúng các file của hai nhánh, không thay service/transaction production. Nguồn áp dụng là TEX-T07/T08, [brief TEX](../../../docs/design/task-execution-ui.md), canonical TEX implemented và web instructions. Cách chạy/tài khoản/fault tại [runbook mục 17](../../../docs/api/auth-runbook.md#17-datn-8990--nhân-viên-thực-hiện-và-ptcm-nghiệm-thu).
+
+- Nhân viên giữ danh sách MAS, dùng execution TEX cho chi tiết/thao tác; nộp, lookup, lịch sử và đóng góp đúng lượt sau DONE. Nháp, expected assignment/history, payload và key chỉ nằm trong bộ nhớ. Chọn lượt cũ không bị lượt đang mở cùng task thay thế khi refresh.
+- PTCM có hàng chờ phân trang riêng trong workspace, đối chiếu snapshot và quyết định đúng submission đã đọc. PM-only chỉ giữ PST; không dựng dữ liệu demo thay GET lỗi. Nhận kết luận qua GET đối soát cập nhật cùng dòng lịch sử và bỏ history GET cũ.
+- Dùng adapter/parser và presentation submissions chung, tách resource riêng cho self/review. Dialog/feedback/CSRF/session dùng primitives hiện có. Guard Back chỉ mount ở my-tasks/structure, không chồng blocker MAS. Không thêm dependency, migration hoặc endpoint production. Harness mới chỉ có trong build tag `integration,executionuidemo`.
+
+Môi trường: macOS 26.7.1 arm64, Go 1.27.4, Node 24.15.0, pnpm 11.19.0; Chrome và agent-desktop CLI 1.4.0 qua Accessibility. Permission check ngoài sandbox xác nhận Accessibility/Screen Recording granted; phiên test không trace. Người dùng cho phép mở Chrome test riêng/foreground; dùng profile `/private/tmp/datn89-chrome-test`, không thao tác tab cá nhân. FE `127.0.0.1:5175` → backend `127.0.0.1:18080`; giữ Vite khác ở 5174.
+
+Runner tại checkout sở hữu xác nhận PostgreSQL 18, DB `ai_staffing_auth_test`, owner/user `ai_staffing_test`, public_tables 0, system ID `7705732357505970219` trước khi chạy. Chỉ tạo DB case bằng runner và migration thật; không đọc `.env`/DATABASE_URL hoặc dùng Neon/localdev thay DB test. Docker/container test được khởi động lại, không destroy volume hoặc quét xóa DB khác.
+
+### Kết quả kiểm tự động
+
+| Cổng | Kết quả và phạm vi |
+| --- | --- |
+| FE DATN-89 | `pnpm check` PASS: 435 tests FE/model, 15 harness tests, lint, formatter, typecheck, build. Gồm 10 nhóm adapter và 21 tests resource self (trong đó có subtests). |
+| FE DATN-90 | `pnpm check` PASS: 427 tests FE/model, 15 harness tests và các cổng lint/format/typecheck/build; 13 tests resource review. |
+| FE bản ghép | `pnpm check` PASS: 448 tests FE/model, 15 harness tests và các cổng còn lại. Build có cảnh báo chunk lớn hơn 500 kB; không nâng ngưỡng hoặc tắt cảnh báo. |
+| Go | `go vet ./...`, `go test ./... -count=1`, `go build ./...` và `go vet -tags=integration,executionuidemo ./cmd/server` PASS sau thay đổi harness. Không có sửa nghiệp vụ Go. |
+| HTTP + PG TEX | `TestTEXApplication*`: 9 nhóm PASS 24.888s, gồm 13 operation, quyền, JSON/body/security, replay/key/terminal, rollback notification, timeout và commit unknown. Đây là regression backend thật, không phải adapter FE giả. |
+| Browser harness | `TestTaskExecutionUIDemoServer` PASS 1604.727s; server dừng bằng SIGUSR1, đối soát dưới đây rồi tự dọn case. Lượt chuẩn bị trước đó PASS 127.695s, chưa thao tác sản phẩm; không tính làm browser coverage. |
+| Cleanup | Sau browser và HTTP regression, `TestAuthRepositoryRootRemainsEmpty` PASS 0.491s: root rỗng, không còn DB case. Container/volume test vẫn giữ. |
+| Static và nguồn | 79/79 tests PASS, không skip; feature checker giữ 13 implemented/9 WBS/ticket/12 cạnh/5 Mermaid parsed, incomplete=false. Harness mỗi nhánh 757 nguồn PASS; diff check và file đích của các link mới PASS, không nhận đã kiểm mọi anchor. SHA-256 của 23 file nguồn/test Go/TS/TSX xác nhận bản ghép khớp hai nhánh ở lượt kiểm cuối. |
+
+Adapter/resource tests dùng fetch/use case giả để kiểm payload, parse, state và phản hồi cũ; không thay bằng chứng browser/PG. Các regression mới kiểm CSRF lỗi trước POST không báo unknown; explicit ended assignment cạnh lượt mở; refresh foreground/background; đổi task khi POST pending/unknown; receipt giữ qua GET503; history cũ không được coi là rỗng hiện hành; history/detail quyết định đồng nhất sau đối soát; 401/403/limited và late response không khôi phục PII. Backend HTTP đã giữ contract/error mapping; không nhận các unit FE là kiểm transaction.
+
+### Browser với PostgreSQL thật
+
+Mọi thao tác dưới qua agent-desktop, ref từ lần đọc mới; kiểm kết quả bằng snapshot độc lập. Không ghi PASS từ riêng AXPress hoặc giá trị field. Viewport nhỏ đọc control Width=375 và bounds webarea width=375, height=705; đã xem screenshot form/detail nhân viên và dialog PTCM, không suy mọi thiết bị từ lần này.
+
+| Ca | Thao tác và kết quả quan sát |
+| --- | --- |
+| F1 Start/Pause/Resume | Nhân viên task 1 Start → Pause có lý do → Resume; lý do trắng bị validation chặn. GET/reload khớp trạng thái, không có ô nhập giờ; cleanup xác nhận work_logs=0. |
+| F1 nộp và mất phản hồi | Task 1 nộp lần 22; harness đóng socket sau commit. UI khóa gửi lại, không toast thành công; lookup key cũ nhận receipt22, mở đúng summary/link và PENDING_REVIEW. Reload khôi phục lịch sử. |
+| F2 trả sửa và F1 nộp lại | PTCM mở deep link task 1; lý do trống bị chặn. Trả sửa lần22 với lý do; nhân viên đăng nhập lại nộp lần23, lịch sử giữ lần22 cùng kết luận cũ. |
+| F2 nghiệm thu/unknown | PTCM accept23 khi phản hồi sau commit bị ngắt; UI yêu cầu GET đối soát, không POST lại hoặc nhận mình thắng. GET mở ACCEPTED/DONE. Đã sửa và kiểm lại lỗi dòng lịch sử còn PENDING sau khi detail đã ACCEPTED. |
+| Hai tab quyết định | Hai tab mở dialog accept cho cùng lần nộp task6. Tab thứ hai accept; quay tab cũ thấy form bị khóa khi GET hiện hành báo không còn quyền quyết định, yêu cầu đối soát. GET sau đó cho detail và dòng lịch sử ACCEPTED, không quyết định thứ hai. Đây là browser hai tab, không tuyên bố hai POST chạy đồng thời; race PG hai connection/barrier ở T05/T06 giữ nguồn cũ. |
+| Hàng chờ riêng | 21 lần nộp chuẩn bị bằng HTTP thật; hàng chờ trang2 có task26 dù ngoài trang task PST đầu. Mở/đóng detail giữ trang2 và focus trả về đúng dòng. |
+| Không tự nghiệm thu | Task26 có lượt đóng góp cũ của PTCM bằng fixture SQL có kiểm soát. can_review=false, không có nút accept/trả sửa; không gọi đây là bằng chứng UI giao lại. |
+| Đóng góp sau DONE | Nhân viên mở task1 sau DONE bằng deep link/reload, đọc contributions đúng lượt và lần23 ACCEPTED/lần22 trả sửa, không có Start/Submit. Chọn lượt cũ task5 trong khi cùng task có lượt mở khác, tải lại thủ công vẫn đúng lượt cũ và không gán nhãn DONE. |
+| ABA/bản cũ | Hai tab task2: tab cũ giữ nháp Pause; tab kia Pause → Resume. Gửi nháp cũ nhận STALE_TASK và khóa xác nhận; đối soát GET giữ trạng thái hiện hành, không đổi expected để replay. |
+| PG fault | Trigger trong case gây SQLSTATE57014 khi Start task2. UI hiện lỗi dịch vụ, không success; gỡ fault rồi xác nhận thủ công đạt. Đây là lỗi PostgreSQL có kiểm soát, không phải outage vật lý. |
+| Receipt rồi GET503 | Task3 nộp25 thành công, GET execution/history lỗi. UI giữ receipt25, báo lịch sử chưa tải thay vì “chưa có lần nộp”; GET detail thủ công thành công, sau tải lại chi tiết trạng thái và lịch sử khớp PENDING_REVIEW. Không POST lại. Ca tương tự task2/lần24 dùng để phát hiện lỗi trước bản sửa, không tính bản cũ đạt. |
+| GET503 hàng chờ | Lỗi tải giữ thông báo lỗi rõ và dữ liệu trước đó, không giả thành danh sách rỗng hoặc demo; có nút đọc lại. |
+| Mất PTCM/limited | Đổi PTCM kèm me503: queue404 dọn nội dung hàng chờ. Limited PTCM khi có nháp, limited nhân viên khi có receipt/detail: sau API403, màn/nháp/receipt bị dọn dù me tiếp theo503. |
+| PM-only/người nộp khóa | PM mở task1 chỉ thấy đặc tả/trạng thái PST, không minh chứng/snapshot/review. PTCM có phiên đã xác nhận vẫn accept task7 khi user người nộp bị khóa; kết luận/lịch sử ACCEPTED đúng. |
+| Nháp/focus/375 px | Back với form nộp có nháp mở xác nhận; Cancel giữ nguyên text. Tab từ summary tới links, Escape hỏi bỏ nháp, Cancel giữ nội dung; nút Hủy/đóng dùng được. Dialog PTCM 375 px: bấm ngoài hỏi bỏ nháp, Cancel giữ text; Escape/OK đóng. Queue đóng detail trả focus về dòng. Nội dung và nút dùng được trong vùng cuộn ở màn nhỏ. |
+| Phiên/reload/Back | Đổi nhân viên/PTCM/PM qua logout/login thật; không mang nháp/receipt người trước. Logout rồi Browser Back không khôi phục nội dung task. |
+
+Đối soát cuối harness: **25 submissions** (21 chuẩn bị HTTP + 4 lần nộp browser), **3 ACCEPTED**, **1 REJECTED**, **0 work_logs**, **2 phản hồi bị ngắt sau commit**, **0 trước handler**. Kiểm mỗi submission có đúng một TASK_SUBMITTED resource TASK_SUBMISSION; mỗi kết luận có đúng một thông báo loại tương ứng tới user người nộp; ACCEPTED gắn đúng assignment đã kết thúc DONE. Query cuối không chụp người PTCM tại thời điểm nộp để đối chiếu mọi recipient submitted; phần recipient transaction đã có test HTTP/PG T06. Không suy toàn bộ notification UI từ các số này.
+
+### Lệnh kiểm và cách dùng lại
+
+Tại mỗi thư mục `web/` dùng Node24 theo engines, chạy `pnpm check`. Tại source có harness:
+
+```sh
+go vet ./...
+go test ./... -count=1
+go build ./...
+go vet -tags=integration,executionuidemo ./cmd/server
+```
+
+Tại checkout runner, đặt `TEX_SOURCE` tới checkout cần kiểm (lượt này `/private/tmp/ai-staffing-DATN-89`):
+
+```sh
+python3 scripts/authdb/manage.py check
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./cmd/server -run '^TestTEXApplication' -count=1 -timeout=5m -v
+TZ=UTC python3 scripts/authdb/manage.py run -- go -C "$TEX_SOURCE" test -tags=integration -p 1 ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1 -timeout=1m
+```
+
+Cổng static đầy đủ theo [tickets mục4](../../../docs/proposals/backend-task-execution-tickets.md#4-cổng-kiểm-theo-phạm-vi). Full regression sáu package PG dùng lại nguồn T06 ở mục trên vì không đổi schema/repository/service/transport production. Lượt này chạy lại HTTP TEX cùng browser thật; không nhận đã chạy lại toàn suite migrations/repository. Giữ nguyên ghi nhận timeout5m/rerun10m của T06, không đổi thành kết quả mới.
+
+Tự review và hai sub-agent độc lập đã đọc nghiệp vụ, parser/resource/UI, quyền, nháp, unknown, convention và chất lượng tests. Đã sửa các finding về CSRF trước POST, chọn lượt cũ/refresh, đổi task khi POST pending/unknown, chồng blocker và nhãn DONE; hai lỗi history/receipt phát hiện trên browser có regression và retest. Reviewer không tự chạy browser/PG; không mô tả thành GitHub approval.
+
+### Giới hạn tiếp nối
+
+- Ba loại thông báo TEX chưa mở trong adapter/panel FE: PTCM thấy cảnh báo chưa tải được thông báo nếu trang đầu chứa loại mới. Đây là đầu vào DATN-91, không fallback, không nhận chuỗi thông báo UI đã đạt. Chưa nhận F3/TEX-DB12 hoặc FR-059/060 hoàn tất từ hai UI này.
+- SIGWINCH có trong harness nhưng chưa chạy trên browser lượt này; RESULT_NOT_FOUND và expiry được kiểm adapter/backend, không nhận đã chờ 24 giờ hoặc ngắt trước handler qua browser. Unicode/65536–65537 kiểm adapter/HTTP+PG; chưa nhập mọi biên trên browser.
+- Browser chưa kiểm lịch sử trên20 lần nộp hoặc nhiều trang lượt đóng góp. Adapter kiểm query/DTO/phạm vi, resource kiểm chọn lượt; chưa nhận đã kiểm tập dữ liệu lịch sử nhiều trang. Browser dùng hai lần nộp cùng task, ba đóng góp và hàng chờ21 dòng. Không gọi fixture SQL lượt cũ là chức năng giao lại.
+- Chưa kiểm mọi phối hợp HR/Admin/Director trên browser, mọi thiết bị, HTTPS/Neon/deploy/pentest, outage DB vật lý hoặc mọi lỗi mạng. Backend T06 giữ kiểm quyền/route/transaction tương ứng.
+- Không thêm UI nhật ký/hiệu chỉnh/upload, giao lại, mở DONE, tự hoàn thành dự án, scorer hoặc cấp nghiệm thu mới. Không đổi trạng thái Jira hoặc nhận FR toàn miền Done.
