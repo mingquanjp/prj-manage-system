@@ -10,11 +10,11 @@ Chạy `pnpm dev` tại `web/`, mở <http://127.0.0.1:5174/login>. Tài khoản
 
 ## Đợt tiếp nối17/12 — MAS
 
-URL/phạm vi tra cứu nghề nghiệp và phân công thủ công được Quân xác nhận11/12; [brief UI MAS](../docs/design/manual-assignment-ui.md) giữ nguồn thiết kế duy nhất, [proposal](../docs/proposals/backend-manual-assignment.md) giữ nghiệp vụ và WBS. Mười API MAS đã được nối tại DATN-77. DATN-78 bổ sung tra cứu nghề nghiệp server tại `/personnel`; DATN-79 nối phân công trong dự án; DATN-80 nối PM bắt đầu dự án, việc cá nhân chỉ đọc và thông báo giao việc. Phạm vi và kết quả từng tầng được ghi tại [evidence MAS](../scripts/authdb/evidence/mas.md); prototype không thay bằng chứng server.
+Xem [brief UI MAS](../docs/design/manual-assignment-ui.md) để tra URL và phạm vi giao diện, [proposal](../docs/proposals/backend-manual-assignment.md) để tra nghiệp vụ và [bằng chứng MAS](../scripts/authdb/evidence/mas.md) để đối chiếu kết quả từng tầng.
 
 ## Thiết kế tiếp nối — thực hiện/nghiệm thu
 
-Bộ [TEX](../docs/proposals/backend-task-execution.md) và [brief UI](../docs/design/task-execution-ui.md) mô tả Start/Pause/Resume, nộp kết quả, PTCM trả sửa/nghiệm thu và đóng góp sau DONE. Giữ URL my-tasks/workspace đã chốt, dùng adapter server; chưa có runtime TEX hoặc UI nhập nhật ký. Contract và 9 ticket nằm ở [bản đồ tài liệu](../docs/README.md), không lấy execution demo làm bằng chứng API/DB.
+[Proposal TEX](../docs/proposals/backend-task-execution.md) và [brief UI](../docs/design/task-execution-ui.md) mô tả bắt đầu, tạm dừng, nộp kết quả, trả sửa và nghiệm thu. Xem [kịch bản server](../docs/api/auth-runbook.md#17-datn-8990--nhân-viên-thực-hiện-và-ptcm-nghiệm-thu) để chạy lại luồng nhân viên và PTCM.
 
 ## Hoàn thiện thao tác dự án — 17/12/2026
 
@@ -22,11 +22,11 @@ Công việc mới được backend cấp mã theo dự án; mã cũ giữ nguy�
 
 ## Hiện trạng
 
-Server UI đã có đăng nhập/đổi mật khẩu lần đầu, tổ chức/tài khoản, hồ sơ cá nhân/HR, kỹ năng MANUAL, thiết lập dự án và phân công thủ công. DATN-80 nối PM Start và `/my-tasks` chỉ đọc. Thực hiện task/CV vẫn thuộc mode demo; không dùng prototype làm bằng chứng backend. [Nguồn theo miền](../docs/README.md#nguồn-theo-feature) giữ contract, bàn giao và giới hạn.
+Xem [nguồn theo feature](../docs/README.md#nguồn-theo-feature) để đối chiếu contract, bằng chứng server và giới hạn từng luồng. Không suy ra quyền hoặc dữ liệu server từ prototype.
 
 ## Chạy local
 
-Môi trường đã chạy: Node **24.15.0**, pnpm **11.19.0**; package.json khai báo Node 24.x/pnpm 11.x và pin packageManager, lockfile là nguồn phiên bản dependency. Node 24.x dùng native TypeScript stripping cho test; không đổi runtime/dependency chỉ để làm bố cục.
+Cài Node và pnpm theo [package.json](package.json), giữ lockfile. Trước khi chạy server, chuẩn bị Docker Desktop, Go, Python 3 và [cấu hình Gmail cho localdev](../docs/api/auth-runbook.md#1-chạy-hằng-ngày). Chế độ demo chỉ cần môi trường frontend.
 
 ```bash
 # Từ thư mục web/
@@ -37,10 +37,11 @@ pnpm typecheck
 pnpm lint                # ESLint, không --fix; cảnh báo cũng làm cổng thất bại
 pnpm format:check        # Prettier chỉ kiểm tra, không ghi file
 pnpm format              # chủ động ghi lại định dạng; review diff riêng
-pnpm test                # tìm mọi src/**/*.test.ts, hiện có model demo và helper
+pnpm test                # tìm mọi src/**/*.test.ts, gồm model, adapter và trạng thái
 pnpm build
 pnpm check:harness       # test harness → kiểm kê nguồn
-pnpm check               # harness → lint → format:check → typecheck → test model → build
+pnpm check:app           # lint → format:check → typecheck → test frontend → build
+pnpm check               # check:harness → check:app
 node ../scripts/check-harness.mjs
 node ../scripts/check-harness.mjs --staged # chỉ lúc chuẩn bị bàn giao Git
 ```
@@ -55,7 +56,7 @@ Cổng local mặc định của DATN là **5174** cho cả demo và server; hos
 - `TASKASSIGN_API_TARGET` là địa chỉ backend **chỉ cho Vite dev proxy**, mặc định `http://127.0.0.1:8080`. Không chứa credential. `/api` giữ nguyên path/Origin; backend phải cấu hình `APP_ORIGIN` đúng scheme/host/port FE. Không mở CORS hoặc giả Origin. Production chưa triển khai proxy/Go embed; phải phục vụ API cùng origin trước vận hành.
 - Chế độ server không khởi tạo `useDemoWorkspace`, không tra principal vào employee fixture và không có bộ chọn danh tính. HR thường tới `/organization/departments`; phiên thường khác tới `/profile`. Menu mở theo quyền server và tài nguyên: Admin quản lý tài khoản, HR quản lý hồ sơ/tổ chức, Giám đốc quản lý kỹ năng; PM/PTCM là trách nhiệm của từng dự án. Admin-only đọc danh mục tổ chức nhưng không sửa. URL chưa nối báo rõ giới hạn, không mở dữ liệu mẫu. Phiên buộc đổi tới `/change-password` với form current/new/xác nhận; đổi thành công về login, không tự đăng nhập.
 
-Chạy ứng dụng local chỉ bằng một lệnh, từ `web/` (Docker Desktop đã mở, Go/Node/pnpm/Python3 sẵn):
+Sau khi [chuẩn bị môi trường](#chạy-local), chạy từ `web/`:
 
 ```sh
 pnpm dev
@@ -65,7 +66,7 @@ Mở FE `http://127.0.0.1:5174/`; Swagger nằm ngay backend `http://127.0.0.1:8
 
 Ctrl+C dừng cả FE/BE và dọn **DB ngẫu nhiên `auth_dev_*` vừa tạo của đúng lượt chạy**, không DROP/FORCE DB có sẵn, không reset DB gốc. Đây là dữ liệu local giả theo lượt chạy, **chưa persistence cho môi trường dev lâu dài**: khởi động lại tạo dữ liệu ban đầu; mất điện/kill9 có thể để lại DB cần đối soát, không tự quét/xóa. Container/volume local được giữ. Không đọc `.env` thật hoặc `DATABASE_URL`, không dùng Neon; guard xác minh Docker/PG18/owner/system-ID trước DDL. Nâng đến schema head hiện hành trên DB mới và tạo bảy tài khoản tổng hợp cùng danh mục kỹ năng mẫu. Nghiệp vụ tạo tài khoản trên UI dùng API và cấu hình Gmail backend.
 
-Tài khoản local gồm `quan1652005@gmail.com` (HR), `quan1652005+limited@gmail.com` (buộc đổi), `quan1652005+admin@gmail.com` (Admin thường), `director@example.invalid` (Giám đốc), `employee@example.invalid` (nhân viên), `pm@example.invalid` và `ptcm@example.invalid` (trách nhiệm được chọn trên từng dự án), mật khẩu ban đầu `12345678`; chỉ hash bcrypt được lưu trong DB local, không gửi email khi seed. Có sẵn dự án **Website bán hàng An Nhiên** đã bắt đầu, với bốn việc ở các trạng thái để thử thực hiện/nghiệm thu ngay. Danh sách/mã và dữ liệu mẫu tại [tài khoản demo](../docs/api/demo-accounts.md). Mật khẩu đã đổi chỉ tồn tại trong DB riêng của lượt chạy; khởi động lại runner tạo lại dữ liệu ban đầu. Từ DATN-34, Admin có thể tạo tài khoản qua UI thật, thao tác này gửi email theo cấu hình Gmail của backend.
+Xem [tài khoản, quyền và dự án mẫu](../docs/api/demo-accounts.md). Mật khẩu đã đổi chỉ tồn tại trong DB của lượt chạy. Thao tác cấp tài khoản trên server local có thể gửi email thật.
 
 Chỉ xem prototype, không cần backend/Docker:
 
@@ -133,21 +134,24 @@ Kiểm UI chạy thật theo [hướng dẫn agent-desktop](../docs/ai/ui-testin
 ## Vòng làm việc — harness tối thiểu
 
 1. Đọc [mục lục nguồn](../docs/README.md), chọn workflow/contract đúng miền; không đọc lại mọi baseline/research mỗi lượt.
-2. Ghi một mục ngắn tại brief của feature theo mẫu dưới đây; phạm vi người dùng chưa giao hoặc cấu trúc/nghiệp vụ chưa chốt phải hỏi trước.
+2. Dùng ticket hoặc brief sẵn có để xác định mục tiêu, nguồn, giới hạn và tiêu chí đạt. Với sửa nhỏ, ghi trong trao đổi là đủ. Hỏi trước nếu còn quyết định ảnh hưởng phạm vi hoặc nghiệp vụ.
 3. Implement trong phạm vi, giữ demo adapter tách khỏi UI. Quyền demo chỉ phục vụ trải nghiệm, không chứng minh quyền server.
 4. Chạy check theo bảng; review diff và kiểm tra không lan sang backend/DB/export. Không sửa test/tiêu chí chỉ để có màu xanh.
-5. Cập nhật cùng mục đợt: đã code / đã kiểm tra / chưa kiểm tra / bị chặn và bước sau. Khi lỗi môi trường lặp không tiến triển, báo bằng chứng thay vì vòng thử vô hạn.
+5. Bàn giao kết quả, giới hạn và điểm bị chặn theo [workflow chung](../docs/ai/workflow.md). Cập nhật hướng dẫn khi cách dùng hoặc quy ước thay đổi. Không cần thêm nhật ký cho từng lần sửa.
+
+Từ root, `make verify-web` chạy `verify-repo` (có `git diff --check`) rồi gọi `pnpm check:app` trong `web/`. Chạy trực tiếp trong `web/` theo bảng dưới đây.
 
 | Loại thay đổi | Cổng cần thực hiện |
 |---|---|
-| Chỉ tài liệu | `node scripts/check-harness.mjs` từ root, `git diff --check`; trước bàn giao thêm `--staged` và `git diff --cached --check`; không chạy build lại mỗi sửa câu chữ |
+| Chỉ tài liệu | `make verify-repo` từ root, rà nội dung và liên kết |
 | Copy/icon/layout | Lint + format:check + typecheck + build; xem vùng bị đổi và luồng chính nếu ảnh hưởng tương tác |
 | Công cụ/convention FE | `pnpm check`, kiểm tra config có hiệu lực bằng ca lỗi có chủ đích không ghi source; review thay đổi cơ học riêng với sửa logic |
-| Form/validation | Các cổng trên + thử nhập đúng/lỗi quan trọng/hủy; test logic nếu có hàm độc lập |
+| Form/validation | `pnpm check` + thử nhập đúng/lỗi quan trọng/hủy; test logic nếu có hàm độc lập |
 | Quyền/trạng thái/draft | `pnpm check` + test bất biến bị đổi + một hành trình UI chính/ca bị từ chối có liên quan |
 | API/auth/upload/backend | Đóng contract còn mở, đọc security/API; lập phạm vi riêng và check tích hợp/bảo mật, không dùng demo làm chứng cứ |
 
-### Mẫu đợt — dùng tại brief của feature
+<a id="mẫu-đợt--dùng-tại-brief-của-feature"></a>
+### Mẫu tùy chọn khi cần viết brief
 
 ```text
 Đợt / trạng thái:
@@ -164,11 +168,9 @@ Không tạo file kế hoạch mới khi một mục ngắn đủ dùng. Hướn
 
 ## Sổ công việc
 
-### DATN-89/90 / TEX-T07–08 — thực hiện và nghiệm thu
-
-Nối UI nhân viên tại `/my-tasks?task_id=<id>` và PTCM tại `/projects/{id}?view=structure&task_id=<id>`, từ main `8ca51a4` sau PR #120. Nguồn là [brief TEX](../docs/design/task-execution-ui.md), [canonical](../docs/api/task-execution.openapi.json) và TEX-T07/T08. Giữ danh sách MAS, quyền PST, nháp/biên nhận theo phiên và giao diện hiện hành; không mở nhập giờ, upload, giao lại hoặc UI thông báo TEX. Cách chạy/tài khoản tại [runbook mục 17](../docs/api/auth-runbook.md#17-datn-8990--nhân-viên-thực-hiện-và-ptcm-nghiệm-thu); kết quả FE/static, browser PostgreSQL thật, review và giới hạn ghi một lần tại [evidence TEX](../scripts/authdb/evidence/tex.md#datn-8990--tex-t0708--ui-thực-hiện-và-nghiệm-thu).
-
-DATN-81 kiểm xuyên luồng tra cứu → nháp/preview → xác nhận → thông báo → PM Start → việc cá nhân theo [brief MAS](../docs/design/manual-assignment-ui.md), nguồn main sau PR #111. Giữ UI/API hiện hành, chỉ sửa lỗi trong phạm vi khi có bằng chứng; không thêm execution/scorer/CV hoặc thiết kế lại màn. Tiêu chí là cổng FE/Go/PG/static, browser backend/PG thật, review và cleanup có kết quả đúng tầng. Cách chạy/chuyển vai tại [runbook trọn luồng](../docs/api/auth-runbook.md#demo-mas); ma trận, nguồn dùng lại và giới hạn ghi một lần tại [evidence MAS](../scripts/authdb/evidence/mas.md).
+<a id="datn-8990--tex-t0708--thực-hiện-và-nghiệm-thu"></a>
+- [DATN-89/90 — thực hiện và nghiệm thu](HISTORY.md#datn-8990--tex-t0708--thực-hiện-và-nghiệm-thu)
+- [DATN-81 — tra cứu và phân công thủ công](HISTORY.md#datn-81--tra-cứu-và-phân-công-thủ-công)
 
 Brief và kết quả các đợt đã bàn giao nằm tại [lịch sử frontend](HISTORY.md). Tra theo ticket hoặc ngày; hướng dẫn sử dụng hiện hành nằm ở các mục phía trên.
 

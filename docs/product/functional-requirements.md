@@ -35,7 +35,7 @@ FR mô tả hệ thống phải làm được gì; AC mô tả kết quả để
 | S11 | [Sổ quyết định DB](../design/database-review-decisions-2026-10-14.md), Quyết định hiện hành và Bàn giao; [dictionary lõi](../design/database-step5a-core-dictionary-2026-10-14.md), [dictionary hỗ trợ](../design/database-step5b-supporting-dictionary-2026-10-14.md): ràng buộc thiết kế đã chốt, không chứng minh đã có migration |
 | S12 | [Bảo mật](../../.claude/docs/security.md), mục 1–5: session, dữ liệu riêng tư, upload và bảo vệ ghi |
 | S13 | [Contract màn hình](../design/figma-make/screen-contracts.md), UI-01–UI-15 và tiếp nối 28–29/10: góc nhìn UI, thông báo, phiên mô phỏng |
-| S14 | [Frontend hiện trạng/sổ công việc](../../web/README.md): bằng chứng phạm vi mô phỏng, không là nguồn cấp thêm quyền hoặc công thức |
+| S14 | [Lịch sử bàn giao frontend](../../web/HISTORY.md): bằng chứng phạm vi mô phỏng, không là nguồn cấp thêm quyền hoặc công thức |
 
 ## 3. Danh mục FR/AC
 
@@ -551,7 +551,7 @@ Các mục này gom ràng buộc đã có ở nguồn; không thêm phân hệ, 
 
 Các UC hỗ trợ danh mục được bao phủ dù không cần sơ đồ phân rã riêng. BR-001 và CR-001–CR-002 được nghiệm thu cùng chức năng sử dụng, không bắt buộc vẽ thành UC hoặc tạo ticket riêng. Bảng này đối chiếu **UC dạng văn bản hiện hành**, chưa kiểm kê hay sửa toàn bộ ảnh sơ đồ/báo cáo gốc.
 
-**Hiện trạng để tránh hiểu nhầm tiến độ:**
+**Ghi nhận khi lập dự thảo ngày 05/11/2026.** Để kiểm tra tiến độ triển khai, xem [bằng chứng theo feature](../README.md#nguồn-theo-feature).
 
 - Backend sau rà soát chỉ có skeleton/health, công cụ migration/seed và kiểm thử nền; **chưa xác nhận bất kỳ FR nào ở trên đã được backend đáp ứng đầy đủ**. Migration 000001/seed legacy không thay thiết kế đích.
 - FE đã có nhiều hành trình mô phỏng tài khoản, hồ sơ/danh mục, CV metadata, kỹ năng thủ công, dự án/task/phân công/thực hiện/effort và thông báo/phiên. Bằng chứng cụ thể và giới hạn nằm tại S14; lần lập FR này không chạy lại UI hoặc chứng nhận toàn bộ test FE.

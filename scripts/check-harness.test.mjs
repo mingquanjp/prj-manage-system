@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { execFileSync } from "node:child_process"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { checkGitIndex, localLinks, localTarget, requiredFiles } from "./check-harness.mjs"
@@ -40,10 +40,15 @@ test("kiểm kê chứa entrypoint, module, test Go và SQL backend", async () =
   assert.ok(!files.some((path) => /(^|\/)\.env($|\.)/.test(path)), "Không đưa bí mật vào kiểm kê")
 })
 
-test("kiểm kê giữ contract auth và lệnh kiểm tĩnh, không gọi API hoặc DB", async () => {
-  const files = await requiredFiles()
-  for (const path of ["docs/api/auth.openapi.json", "scripts/check-auth-contract.test.mjs"]) {
-    assert.ok(files.includes(path), `Thiếu contract auth: ${path}`)
+test("kiểm kê đủ contract và bộ test được verify-contracts sử dụng", async () => {
+  const files = new Set(await requiredFiles())
+  const specs = await readdir(new URL("../docs/api/", import.meta.url))
+  const scripts = await readdir(new URL("./", import.meta.url))
+  for (const name of specs.filter((name) => name.endsWith(".openapi.json"))) {
+    assert.ok(files.has(`docs/api/${name}`), `Thiếu nguồn contract: ${name}`)
+  }
+  for (const name of scripts.filter((name) => /^check-.*-contract[.]test[.]mjs$/.test(name))) {
+    assert.ok(files.has(`scripts/${name}`), `Thiếu test contract: ${name}`)
   }
 })
 

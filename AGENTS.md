@@ -35,9 +35,7 @@
 - Auth/upload/endpoint có ID: đọc [bảo mật](.claude/docs/security.md); quyền client không thay quyền server.
 - Frontend dùng pnpm/lockfile; lệnh thực và mức kiểm tra tại [web/README.md](web/README.md).
 - Khi kiểm UI trên Chrome hoặc ứng dụng desktop, đọc [hướng dẫn agent-desktop](docs/ai/ui-testing.md): dùng Accessibility khi phù hợp, quan sát lại sau thao tác, không tự retry mutation hoặc đổi sang headed; có cách chẩn đoán timeout inventory macOS.
-- `node --test scripts/check-harness.test.mjs` và `node scripts/check-harness.mjs`: test harness/kiểm kê nguồn; thêm `--staged` cho script khi chuẩn bị bàn giao Git. Không kiểm chứng ngữ nghĩa nghiệp vụ.
-- Backend: `go vet ./...`, `go test ./... -count=1`, `go build ./...` khi có thay đổi Go; kiểm tra môi trường trước, không tự cấp DB test thật.
-- `make check` có fmt/tidy sửa file; không dùng như lệnh chỉ đọc hoặc cổng frontend.
+- Chọn [kiểm tra theo phạm vi](docs/ai/workflow.md#kiểm-tra-theo-phạm-vi) từ root. Kiểm môi trường trước, không tự cấp DB test. Chỉ kiểm `--staged` khi chuẩn bị commit theo yêu cầu.
 - Kiểm tra theo rủi ro và chạy cổng bắt buộc của phạm vi; tận dụng test hiện có, bổ sung cho hành vi có thể bị ảnh hưởng, không viết test chỉ lặp cấu trúc implementation.
 - Bàn giao: đã sửa, check thực chạy/kết quả, chưa kiểm tra, điểm mở và bước kế tiếp. Không gọi mock là API/transaction thật.
 

@@ -25,9 +25,14 @@ export function localTarget(base, source, target) {
 }
 
 export async function requiredFiles(base = root) {
-  const required = new Set([...entries, ".gitignore", "scripts/check-harness.mjs", "scripts/check-harness.test.mjs", "scripts/check-auth-contract.test.mjs",
+  const required = new Set([...entries, ".gitignore", "scripts/check-harness.mjs", "scripts/check-harness.test.mjs",
     "scripts/dev.py", "scripts/test_dev.py", "scripts/authdb/manage.py", "scripts/authdb/test_manage.py", "scripts/authdb/probe.go", "scripts/authdb/README.md",
-    "docs/api/embed.go", "scripts/check-swagger.test.mjs", "scripts/check-organization-contract.test.mjs",
+    "docs/api/embed.go", "docs/api/auth.openapi.json", "docs/api/organization-accounts-profile.openapi.json",
+    "docs/api/profile-change-approval.openapi.json", "docs/api/manual-skills.openapi.json", "docs/api/project-setup.openapi.json",
+    "docs/api/manual-assignment.openapi.json", "docs/api/task-execution.openapi.json",
+    "docs/proposals/backend-profile-change-approval-tickets.md",
+    "scripts/check-auth-contract.test.mjs", "scripts/check-organization-contract.test.mjs", "scripts/check-profile-contract.test.mjs",
+    "scripts/check-manual-skills-contract.test.mjs", "scripts/check-project-contract.test.mjs", "scripts/check-swagger.test.mjs",
     "scripts/jira/auth_import.py", "scripts/jira/test_auth_import.py", "scripts/jira/README.md",
     "scripts/jira/oap_import.py", "scripts/jira/jira_batch.py", "scripts/jira/test_oap_import.py", "scripts/jira/README-oap.md",
     "scripts/jira/pca_import.py", "scripts/jira/test_pca_import.py", "scripts/jira/README-pca.md",
@@ -108,7 +113,7 @@ export async function checkHarness({ staged = false } = {}) {
       }
     }
     const pkg = JSON.parse(await readFile(resolve(root, "web/package.json"), "utf8"))
-    for (const script of ["dev", "typecheck", "lint", "format:check", "format", "test", "build", "check"]) {
+    for (const script of ["dev", "typecheck", "lint", "format:check", "format", "test", "build", "check:harness", "check:app", "check"]) {
       if (!pkg.scripts?.[script]) errors.push(`Thiếu lệnh frontend: ${script}`)
     }
   } catch (error) {
