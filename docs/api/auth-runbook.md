@@ -1,5 +1,7 @@
 # Runbook auth và demo tổ chức, hồ sơ, kỹ năng, dự án
 
+Demo nhanh thực hiện/nghiệm thu với dữ liệu có sẵn: [An Nhiên](#demo-anhien).
+
 Demo dự án ngày10/12/2026: xem [phần12](#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026).
 
 Demo kỹ năng ngày03/12/2026: xem [phần11](#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026). Phần1–3/5 giữ hướng dẫn chung; phần4/6–10 giữ bằng chứng các đợt trước; không dùng fixture hoặc migration head lịch sử làm cấu hình MSK hiện hành.
@@ -511,7 +513,7 @@ Các mật khẩu dưới đây là fixture local công khai, chỉ dùng cho �
 
 Picker hiển thị mã/tên nhân viên, không hiện email: chọn **LOCAL-006 · Quản lý dự án demo** cho PM và **LOCAL-007 · Phụ trách chuyên môn demo** cho PTCM.
 
-PM/PTCM là trách nhiệm theo dự án, không phải role toàn hệ thống. Khi vừa khởi động localdev, hai tài khoản này chưa phụ trách dự án nào. Mỗi lần đổi vai, bấm **Đăng xuất** rồi đăng nhập tài khoản tiếp theo.
+PM/PTCM là trách nhiệm theo dự án, không phải role toàn hệ thống. Bộ local hiện hành gán sẵn hai tài khoản cho An Nhiên; với dự án mới của flow này, vẫn cần Giám đốc chọn PM rồi PM chỉ định PTCM. Mỗi lần đổi vai, bấm **Đăng xuất** rồi đăng nhập tài khoản tiếp theo.
 
 Để thử thêm giới hạn quyền localdev, dùng nhân viên `employee@example.invalid`; HR/Admin/limited dùng đúng email ở [bảng bảy tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). Harness kiểm lỗi dùng bộ `hr@example.invalid`, `admin@example.invalid`, `limited@example.invalid` riêng tại backend18080; không dùng các email harness đó để đăng nhập `pnpm dev`.
 
@@ -566,7 +568,7 @@ Dùng source có cả DATN-78 và DATN-79. UI server mở `/personnel` cho ngư�
 
 ### Chạy với dữ liệu tự tạo
 
-Tại `web/`, chạy `pnpm dev` và dùng [bảy tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). Tiếp tục flow dự án ở mục12: Giám đốc tạo dự án chọn PM → PM chỉ định PTCM → PTCM tạo nhóm và task có kỹ năng. PM/PTCM có menu tra cứu sau khi API xác nhận trách nhiệm. Trong workspace, PTCM mở **Phân công công việc** để chọn task/người, xem tải và xác nhận. Không có dự án hoặc lượt giao dựng sẵn trong `pnpm dev`.
+Tại `web/`, chạy `pnpm dev` và dùng [bảy tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). Tiếp tục flow dự án ở mục12: Giám đốc tạo dự án chọn PM → PM chỉ định PTCM → PTCM tạo nhóm và task có kỹ năng. PM/PTCM có menu tra cứu sau khi API xác nhận trách nhiệm. Trong workspace, PTCM mở **Phân công công việc** để chọn task/người, xem tải và xác nhận. Flow này tạo thêm dự án mới; để thử ngay trên dữ liệu có sẵn, dùng [An Nhiên](#demo-anhien).
 
 ### Chạy lại bộ ca có fixture và fault
 
@@ -709,7 +711,7 @@ Chuyển vai bằng **Đăng xuất → đăng nhập**, không dùng nhiều ta
 | 3 | `ptcm@example.invalid` | Tạo nhóm/task, tra cứu và phân công |
 | 4 | `employee@example.invalid` | Nhận thông báo, xem việc cá nhân |
 
-Đây là tài khoản `pnpm dev` trong [bảng tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). HR/Admin/limited local dùng email trong bảng đó; không lấy `hr/admin/limited@example.invalid` của harness để đăng nhập backend8080. PM/PTCM chỉ có quyền sau khi được chọn cho đúng dự án. `pnpm dev` chưa tạo sẵn dự án hoặc phân công; dữ liệu đang tạo sẽ mất khi kết thúc lượt runner.
+Đây là tài khoản `pnpm dev` trong [bảng tài khoản local](demo-accounts.md#2-bảy-tài-khoản-local-dựng-sẵn). HR/Admin/limited local dùng email trong bảng đó; không lấy `hr/admin/limited@example.invalid` của harness để đăng nhập backend8080. PM/PTCM chỉ có quyền sau khi được chọn cho đúng dự án. `pnpm dev` có sẵn An Nhiên để demo TEX; kịch bản dưới tạo dự án PORTAL riêng để kiểm từ đầu. Dữ liệu của cả lượt sẽ được dọn khi kết thúc runner.
 
 ### Kịch bản chính, khoảng 10–15 phút
 
@@ -751,6 +753,22 @@ Luồng này chưa nhận scorer/Top-N, execution hoặc toàn D04. Độ phủ 
 ## 17. DATN-89/90 — nhân viên thực hiện và PTCM nghiệm thu
 
 Luồng này cần checkout có cả UI DATN-89 và DATN-90, cùng backend từ PR #120. Hai UI dùng URL hiện có; không cần migration hoặc biến runtime mới. `pnpm dev` vẫn là cách chạy ứng dụng local thông thường. Harness dưới đây dành riêng cho kiểm thử lặp lại trên PostgreSQL test, không phải dữ liệu dev bền vững.
+
+<a id="demo-anhien"></a>
+### Demo nhanh với dữ liệu An Nhiên
+
+Chạy `pnpm dev` từ `web/` rồi mở `http://127.0.0.1:5174/login`. Mỗi lượt mới có sẵn dự án đã bắt đầu, đúng PM/PTCM/người thực hiện; [bảng dữ liệu và tài khoản](demo-accounts.md#7-demo-thực-hiện-và-nghiệm-thu-có-sẵn) giữ chi tiết. Không cần nhập lại dự án, phân công hoặc dùng harness18080. Khi cập nhật source, dừng lượt cũ bằng Ctrl+C và đợi dọn xong trước khi chạy lại; seed không tự chen thêm dữ liệu vào một lượt đang dùng.
+
+| Vai / bước | Thao tác | Kết quả cần thấy |
+| --- | --- | --- |
+| Nhân viên | Việc của tôi → ANHIEN-1, đọc mô tả và tiêu chí; Bắt đầu → Tạm dừng với lý do `Chờ thống nhất cách hiển thị sản phẩm hết hàng` → Tiếp tục | Đúng trạng thái sau reload; không tự ghi giờ |
+| Nhân viên | Nộp: `Đã hoàn thiện danh sách với ảnh, tên, giá, tồn kho; hỗ trợ tìm tên và lọc danh mục. Đề nghị kiểm tra giao diện điện thoại.` Link có thể để trống; xác nhận một lần | Chờ nghiệm thu, có lần nộp server |
+| PTCM | Dự án An Nhiên → Nhóm và công việc → Chờ nghiệm thu → ANHIEN-1 → Yêu cầu chỉnh sửa: `Bổ sung kiểm tra màn 375 px: ảnh không méo, tên và giá không tràn khung.` | Lý do bắt buộc, giữ vòng cũ; task trở lại Đang thực hiện |
+| Nhân viên | Đọc lý do, nộp lại: `Đã chỉnh bố cục màn 375 px, giữ tỷ lệ ảnh, xuống dòng tên và kiểm lại tìm kiếm/lọc theo tiêu chí.` | Có vòng nộp mới, không sửa kết luận cũ |
+| PTCM | Mở lần nộp mới nhất → Nghiệm thu; nhận xét tùy chọn `Đáp ứng tiêu chí, bố cục điện thoại rõ ràng.` | Task DONE, ra khỏi hàng chờ; dự án không tự hoàn thành |
+| Nhân viên | Việc của tôi → Đóng góp đã kết thúc → ANHIEN-1; reload | Đọc cả hai vòng và kết luận, không còn action thực hiện |
+
+Nếu chỉ muốn thử một thao tác: ANHIEN-2 sẵn sàng nộp, ANHIEN-3 đang chờ PTCM, ANHIEN-4 có sẵn lịch sử trả sửa rồi nghiệm thu. Các trạng thái chuẩn bị không phải bằng chứng thao tác browser vừa thực hiện. Hiện vào màn trực tiếp để demo TEX; điều hướng thông báo TEX tiếp nối DATN-91. Chưa UI ghi giờ/upload, gợi ý tự động hoặc reset một dự án đang chạy.
 
 ### Dựng và dọn môi trường kiểm
 

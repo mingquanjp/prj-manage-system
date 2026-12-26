@@ -218,7 +218,7 @@ func prepare(ctx context.Context, cfg *pgx.ConnConfig, systemID string) error {
 	if err = tx.QueryRow(ctx, `INSERT INTO positions(position_name) VALUES ('Vị trí local demo') RETURNING position_id`).Scan(&position); err != nil {
 		return errors.New("không tạo được vị trí local")
 	}
-	var directorID, employeeID int
+	var people demoPeople
 	for i, account := range []struct {
 		email, name, role string
 		limited           bool
@@ -246,11 +246,16 @@ func prepare(ctx context.Context, cfg *pgx.ConnConfig, systemID string) error {
 				return errors.New("không tạo được quyền local")
 			}
 		}
-		if account.role == "DIRECTOR" {
-			directorID = user
-		}
-		if account.email == "employee@example.invalid" {
-			employeeID = employee
+		person := demoPerson{userID: user, employeeID: employee}
+		switch account.email {
+		case "director@example.invalid":
+			people.director = person
+		case "employee@example.invalid":
+			people.worker = person
+		case "pm@example.invalid":
+			people.pm = person
+		case "ptcm@example.invalid":
+			people.lead = person
 		}
 	}
 	var categoryID, skillID int
@@ -266,11 +271,12 @@ func prepare(ctx context.Context, cfg *pgx.ConnConfig, systemID string) error {
 		return errors.New("không tạo được kỹ năng local")
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO employee_skills(employee_id,skill_id,proficiency_level,approved_by,approved_at)
- VALUES ($1,$2,'BASIC',$3,now())`, employeeID, skillID, directorID); err != nil {
+ VALUES ($1,$2,'BASIC',$3,now())`, people.worker.employeeID, skillID, people.director.userID); err != nil {
 		return errors.New("không tạo được năng lực tham chiếu local")
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return errors.New("không commit được dữ liệu local")
 	}
-	return nil
+	// Chỉ dựng trên DB vừa tạo và kiểm owner/cluster, không reset dữ liệu một lượt đang chạy.
+	return prepareExecutionDemo(ctx, conn, people)
 }
