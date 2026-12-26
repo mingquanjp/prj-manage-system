@@ -58,15 +58,24 @@ Tham chiếu: [hướng dẫn chính thức liên kết GitHub với Jira bằng
 
 Chuẩn bị một đợt feature mới hoặc tiếp nối bộ thiết kế: dùng [skill datn-feature-planning](../../.agents/skills/datn-feature-planning/SKILL.md) và [hướng dẫn kiểm](../../.agents/skills/datn-feature-planning/references/checks.md). Skill giữ hai lượt review proposal/bộ bàn giao, không tự coi thiết kế là runtime hoặc cấp quyền Jira/Git/DB. Đầu ra đã duyệt dùng lại, chỉ review lại phần bị thay đổi; không áp cả quy trình này cho một ticket code đã có brief.
 
-| Thay đổi | Kiểm tra |
-|---|---|
-| Tài liệu/harness | `node --test scripts/check-harness.test.mjs`, `node scripts/check-harness.mjs`, `git diff --check`; review ngữ nghĩa và nguồn |
-| Contract auth | Thêm `node --test scripts/check-auth-contract.test.mjs`; kiểm tĩnh không chứng minh server thực thi contract |
-| Go | Kiểm môi trường rồi `go vet ./...`, `go test ./... -count=1`, `go build ./...`; DB test chỉ dùng môi trường riêng đã được chốt/cấp |
-| Frontend | Tại `web/`: `pnpm check` và kiểm UI/luồng phù hợp; lệnh/mức kiểm tại [web README](../../web/README.md) |
-| Công cụ Jira | Thêm `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/jira -p 'test_*.py' -v`; test giả không chứng minh API thật |
+Chạy từ root. Dùng `make help` để xem lệnh và tác động. Chọn các nhóm liên quan, có thể ghép nhiều đích trong một lần gọi Make.
 
-Chỉ khi chuẩn bị commit theo yêu cầu: review staged diff, `git diff --cached --check`, `node scripts/check-harness.mjs --staged`; tự stage đúng phạm vi trước. Harness kiểm kê nguồn và một số liên kết, không kiểm chứng mọi nghiệp vụ/quyền/transaction. Không dùng `make check` như lệnh chỉ đọc vì fmt/tidy có thể sửa file. Không đưa secret hoặc dữ liệu cá nhân thật vào evidence; không đọc `.env` để chuẩn bị PR.
+| Thay đổi | Kiểm tra | Kiểm chứng bổ sung |
+|---|---|---|
+| Tài liệu, AGENTS, harness | `make verify-repo` | Đọc lại nguồn và liên kết. Thử ca đúng/sai nếu đổi hành vi của công cụ |
+| Go nội bộ | `make verify-go` | Test hồi quy cho hành vi bị ảnh hưởng |
+| HTTP handler | `make verify-go verify-contracts` | Kiểm quyền, lỗi và tích hợp theo rủi ro |
+| OpenAPI, Swagger | `make verify-contracts verify-repo` | Kiểm consumer bị ảnh hưởng. Test tĩnh không xác nhận runtime |
+| Frontend | [Theo mức thay đổi UI](../../web/README.md#vòng-làm-việc--harness-tối-thiểu). Với form, trạng thái hoặc công cụ dùng `make verify-web` | Kiểm browser đúng luồng. Nếu nối API, thêm `verify-contracts` |
+| Dev runner, guard DB hoặc Jira | `make verify-tools verify-repo` | Test giả không chứng minh DB hoặc Jira thật |
+| SQL hoặc transaction | `make verify-go` | Dùng [runner PostgreSQL test](../../scripts/authdb/README.md) khi đã xác nhận môi trường và được phép |
+| Nhiều tầng, kiểm tổng hợp | `make verify` | Bổ sung browser, integration hoặc kiểm thiết kế nếu có liên quan |
+
+**Giới hạn của các lệnh.** `verify-repo` chạy test harness, kiểm kê và `git diff --check` cho diff chưa stage. `verify-web` bao gồm nhóm này. `verify` chạy cả năm nhóm, không khởi động DB, browser, gửi email hoặc gọi Jira thật. Chuẩn bị Go, Node, pnpm, Python và dependency frontend trước khi chạy. Công cụ có thể cần tải module, ghi cache và build vào `web/dist/`. Báo riêng test bị bỏ qua hoặc lỗi môi trường. Kiểm tra bộ kế hoạch feature và Mermaid theo hướng dẫn của skill ở trên. Lệnh tổng hợp local không thay các job CI.
+
+**Lệnh Go.** `make check` chỉ gọi `verify-go` (vet, test mặc định, build). Khi cần định dạng hoặc cập nhật dependency Go, chạy riêng `make fmt` hoặc `make tidy` và review diff. Không tự chạy các lệnh ghi khi chỉ kiểm tra.
+
+**Chỉ khi chuẩn bị commit theo yêu cầu**, stage đúng phạm vi, review staged diff, chạy `git diff --cached --check` và `node scripts/check-harness.mjs --staged`. Nếu còn thay đổi ngoài phạm vi bị harness chặn, báo rõ thay vì stage tất cả. Không đọc `.env` để chuẩn bị PR hoặc đưa bí mật, dữ liệu cá nhân thật vào bằng chứng.
 
 CI và cập nhật dependency theo [hướng dẫn CI/Dependabot](ci.md): tái sử dụng các lệnh kiểm hiện có, ghi riêng kết quả local và GitHub Actions. Bảo vệ main chỉ bật sau lượt CI thật đạt; file cấu hình không chứng minh remote đã được kích hoạt. Không cài hook/commitlint hoặc tự merge PR.
 

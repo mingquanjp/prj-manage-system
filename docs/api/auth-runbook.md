@@ -49,22 +49,15 @@ Lỗi kiểm ở đúng tầng: Origin/CSRF sai →403 không mutation; phiên t
 
 ## 3. Chạy kiểm tra tái hiện
 
-Từ root, chạy các lệnh này khi không có lượt DB integration/harness khác. `pnpm dev` dùng DB auth_dev riêng; integration chỉ dùng auth_case, không chung dữ liệu.
+Từ root, chạy `make verify-go verify-contracts verify-web` để kiểm mã nguồn. Xem [kiểm tra theo phạm vi](../ai/workflow.md#kiểm-tra-theo-phạm-vi) nếu chỉ sửa một phần.
+
+Chỉ chạy các lệnh sau khi được phép kiểm PostgreSQL, đã xác minh [môi trường test](../../scripts/authdb/README.md) và không có lượt integration/harness khác. Nếu cluster đang dừng, chạy `python3 scripts/authdb/manage.py up` trước bước check. `pnpm dev` dùng DB auth_dev riêng, integration chỉ dùng auth_case.
 
 ```sh
-go vet ./...
-go test ./... -count=1
-go build ./...
 python3 scripts/authdb/manage.py check
 python3 scripts/authdb/manage.py run -- go test -race -tags=integration -p 1 ./migrations ./internal/repository/postgres ./internal/transport/http ./cmd/server -count=1 -timeout=5m
 python3 scripts/authdb/manage.py run -- go test -tags=integration ./internal/repository/postgres -run '^TestAuthRepositoryRootRemainsEmpty$' -count=1
-node --test scripts/check-project-contract.test.mjs scripts/check-manual-skills-contract.test.mjs scripts/check-profile-contract.test.mjs scripts/check-organization-contract.test.mjs scripts/check-auth-contract.test.mjs scripts/check-harness.test.mjs
-node --test scripts/check-swagger.test.mjs
-node scripts/check-harness.mjs
-git diff --check
 ```
-
-Nếu cluster đang dừng, chạy `python3 scripts/authdb/manage.py up` trước check. Tại web chạy `pnpm check`. Khi chuẩn bị commit theo yêu cầu riêng mới kiểm staged diff và harness `--staged`. Không dùng make check như cổng chỉ đọc.
 
 Guard dùng TEST_DATABASE_URL từ state sở hữu, loại DATABASE_URL/PG*; không tự copy URL từ Neon hoặc bỏ guard khi lỗi. Mỗi case tạo/migrate/dọn DB riêng; race dùng connection thực và barrier pg_blocking_pids/fake clock, không sleep đoán thứ tự. [Runbook DB](../../scripts/authdb/README.md) giữ chi tiết fixture, mapping, đường rỗng/legacy, rollback/dirty và cleanup.
 

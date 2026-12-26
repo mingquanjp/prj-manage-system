@@ -29,7 +29,7 @@ Theo [baseline mới](../../docs/business-baseline-2026-10-13.md). Đây là **k
 Nguồn nghiệp vụ ưu tiên: [baseline 2026-10-12](../../docs/business-baseline-2026-10-12.md). Bổ sung HR, tách xét duyệt hồ sơ và kỹ năng; các ca công thức hiện có không được thay đổi trong đợt này.
 
 Kế hoạch kiểm thử, không phải kết quả đã chạy.
-make check hiện gồm fmt/tidy/vet/build/test; xanh khi không có test không chứng minh nghiệp vụ.
+Chọn [kiểm tra theo phạm vi](../../docs/ai/workflow.md#kiểm-tra-theo-phạm-vi). Kiểm tra mặc định không chạy integration PostgreSQL.
 
 ## 1. Các tầng
 

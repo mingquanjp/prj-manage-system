@@ -88,39 +88,19 @@ Chọn luồng hồ sơ, kỹ năng hoặc dự án trong runbook, đăng nhập
 
 ## Kiểm tra chất lượng
 
+Tại thư mục gốc, `make help` liệt kê các lệnh. Dùng `make verify` để kiểm tổng hợp khi đã chuẩn bị Go, Node, pnpm, Python và dependency frontend. Xem [bảng chọn lệnh theo phạm vi](docs/ai/workflow.md#kiểm-tra-theo-phạm-vi) cho thay đổi nhỏ.
+
 ### Frontend
 
-Từ `web/`:
-
-```bash
-pnpm check
-```
-
-Lệnh chạy harness/kiểm kê nguồn, lint, format check, typecheck, các test frontend/model và build. Kiểm browser/PG vẫn là lượt riêng, không được suy từ adapter tests.
+Chạy `make verify-web` từ root hoặc `pnpm check` trong `web/`. Cả hai kiểm tra harness, lint, định dạng, kiểu, test và build vào `web/dist/`. Xem [mức kiểm UI](web/README.md#vòng-làm-việc--harness-tối-thiểu) khi thay đổi tương tác.
 
 ### Backend
 
-Từ thư mục gốc:
-
-```bash
-go vet ./...
-go test ./... -count=1
-go build ./...
-```
-
-Lệnh Go mặc định chạy các test không cần DB. Các integration tests có build tag `integration` kiểm migration, repository và HTTP theo phạm vi feature trên PostgreSQL 18 test local sở hữu. Dùng [runner và lệnh DATN-18](scripts/authdb/README.md#tích-hợp-http-và-postgresql--datn-18--auth-t17) để xác minh đích và cấp biến test. Bằng chứng backend không thay kiểm browser/FE hoặc xác nhận Neon đã nâng schema.
+**`make check` nay chỉ gọi `make verify-go`** (vet, test mặc định, build). Muốn định dạng hoặc cập nhật dependency, chạy riêng `make fmt` hoặc `make tidy` và review diff. Integration PostgreSQL cần [runner riêng](scripts/authdb/README.md) và môi trường được phép.
 
 ### Tài liệu và harness
 
-```bash
-node --test scripts/check-harness.test.mjs
-node scripts/check-harness.mjs
-git diff --check
-```
-
-Harness kiểm tra điểm vào, nguồn cần thiết, đường dẫn và Git ignore; không chứng minh nội dung nghiệp vụ hoặc UI/API đúng. Chế độ `--staged` dành cho bước chuẩn bị bàn giao Git, không tự stage/commit.
-
-`make check` có chạy fmt/tidy và có thể sửa file; không dùng như lệnh kiểm tra chỉ đọc hoặc thay cổng frontend. Chi tiết mức kiểm tra theo loại thay đổi tại [web/README.md](web/README.md).
+`make verify-repo` kiểm harness, nguồn và diff chưa stage. `make verify-contracts` kiểm OpenAPI và Swagger. `make verify-tools` chạy các test Python của công cụ phát triển. Các lệnh này không xác nhận hành vi trên browser, DB hoặc Jira thật.
 
 ## Cấu trúc repository
 

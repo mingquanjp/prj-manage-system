@@ -37,10 +37,11 @@ pnpm typecheck
 pnpm lint                # ESLint, không --fix; cảnh báo cũng làm cổng thất bại
 pnpm format:check        # Prettier chỉ kiểm tra, không ghi file
 pnpm format              # chủ động ghi lại định dạng; review diff riêng
-pnpm test                # tìm mọi src/**/*.test.ts, hiện có model demo và helper
+pnpm test                # tìm mọi src/**/*.test.ts, gồm model, adapter và trạng thái
 pnpm build
 pnpm check:harness       # test harness → kiểm kê nguồn
-pnpm check               # harness → lint → format:check → typecheck → test model → build
+pnpm check:app           # lint → format:check → typecheck → test frontend → build
+pnpm check               # check:harness → check:app
 node ../scripts/check-harness.mjs
 node ../scripts/check-harness.mjs --staged # chỉ lúc chuẩn bị bàn giao Git
 ```
@@ -138,12 +139,14 @@ Kiểm UI chạy thật theo [hướng dẫn agent-desktop](../docs/ai/ui-testin
 4. Chạy check theo bảng; review diff và kiểm tra không lan sang backend/DB/export. Không sửa test/tiêu chí chỉ để có màu xanh.
 5. Bàn giao kết quả, giới hạn và điểm bị chặn theo [workflow chung](../docs/ai/workflow.md). Cập nhật hướng dẫn khi cách dùng hoặc quy ước thay đổi. Không cần thêm nhật ký cho từng lần sửa.
 
+Từ root, `make verify-web` chạy `verify-repo` (có `git diff --check`) rồi gọi `pnpm check:app` trong `web/`. Chạy trực tiếp trong `web/` theo bảng dưới đây.
+
 | Loại thay đổi | Cổng cần thực hiện |
 |---|---|
-| Chỉ tài liệu | `node scripts/check-harness.mjs` từ root, `git diff --check`; trước bàn giao thêm `--staged` và `git diff --cached --check`; không chạy build lại mỗi sửa câu chữ |
+| Chỉ tài liệu | `make verify-repo` từ root, rà nội dung và liên kết |
 | Copy/icon/layout | Lint + format:check + typecheck + build; xem vùng bị đổi và luồng chính nếu ảnh hưởng tương tác |
 | Công cụ/convention FE | `pnpm check`, kiểm tra config có hiệu lực bằng ca lỗi có chủ đích không ghi source; review thay đổi cơ học riêng với sửa logic |
-| Form/validation | Các cổng trên + thử nhập đúng/lỗi quan trọng/hủy; test logic nếu có hàm độc lập |
+| Form/validation | `pnpm check` + thử nhập đúng/lỗi quan trọng/hủy; test logic nếu có hàm độc lập |
 | Quyền/trạng thái/draft | `pnpm check` + test bất biến bị đổi + một hành trình UI chính/ca bị từ chối có liên quan |
 | API/auth/upload/backend | Đóng contract còn mở, đọc security/API; lập phạm vi riêng và check tích hợp/bảo mật, không dùng demo làm chứng cứ |
 
