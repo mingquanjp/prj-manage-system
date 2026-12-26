@@ -441,3 +441,15 @@ Tự review và hai sub-agent độc lập đã đọc nghiệp vụ, parser/res
 - Browser chưa kiểm lịch sử trên20 lần nộp hoặc nhiều trang lượt đóng góp. Adapter kiểm query/DTO/phạm vi, resource kiểm chọn lượt; chưa nhận đã kiểm tập dữ liệu lịch sử nhiều trang. Browser dùng hai lần nộp cùng task, ba đóng góp và hàng chờ21 dòng. Không gọi fixture SQL lượt cũ là chức năng giao lại.
 - Chưa kiểm mọi phối hợp HR/Admin/Director trên browser, mọi thiết bị, HTTPS/Neon/deploy/pentest, outage DB vật lý hoặc mọi lỗi mạng. Backend T06 giữ kiểm quyền/route/transaction tương ứng.
 - Không thêm UI nhật ký/hiệu chỉnh/upload, giao lại, mở DONE, tự hoàn thành dự án, scorer hoặc cấp nghiệm thu mới. Không đổi trạng thái Jira hoặc nhận FR toàn miền Done.
+
+## Dữ liệu local An Nhiên — 26/12/2026
+
+Nguồn: main sau PR #122 (`2a97b49`) và diff `cmd/localdev/`. Chỉ đổi dữ liệu DB local mới do `pnpm dev` tạo và dọn; không migration, production seed hoặc thay nghiệp vụ. [Tài khoản/bộ dữ liệu](../../../docs/api/demo-accounts.md#7-demo-thực-hiện-và-nghiệm-thu-có-sẵn) và [flow demo ngắn](../../../docs/api/auth-runbook.md#demo-anhien) giữ cách dùng hiện hành.
+
+- `go vet ./...`, `go test ./... -count=1`, `go build ./...` và `go vet -tags=integration ./cmd/localdev`: PASS.
+- Sau runner check xác minh PG18 sở hữu, root 0 bảng: `python3 scripts/authdb/manage.py run -- go -C "$DEMO_SOURCE" test -tags=integration -p 1 ./cmd/localdev -count=1 -timeout=3m -v`: PASS 1.435s. `$DEMO_SOURCE` là checkout chứa diff này; runner dùng checkout gốc giữ state. Test kiểm migration head/guard, bảy tài khoản, picker, kỹ năng cũ, dự án/trách nhiệm, bốn trạng thái, quyền START/SUBMIT, hàng chờ PTCM, PM không mở minh chứng, lịch sử hai vòng sau DONE và thông báo đúng người đúng một lần; không sinh work_logs.
+- Kết thúc integration, `TestAuthRepositoryRootRemainsEmpty` qua runner PASS 0.464s: không còn DB case. Không dọn hoặc reset DB dev hiện hành.
+- `python3 -m unittest discover -s scripts -p 'test_dev.py' -v`: PASS 7; `node --test scripts/check-harness.test.mjs`: PASS 15; harness 761 nguồn, `git diff --check` và `pnpm format:check`: PASS.
+- Chạy `pnpm dev` thật từ worktree chứa diff: backend8080/FE5174 sẵn sàng. Smoke HTTP đăng nhập fixture nhân viên, GET my-tasks/execution/contributions thấy ANHIEN-1 ASSIGNED và START, ANHIEN-2 IN_PROGRESS, ANHIEN-3 PENDING_REVIEW, ANHIEN-4 trong đóng góp đã kết thúc; phiên kiểm đã logout. Các trạng thái được tạo qua use case/adapter thật, không gán SQL trực tiếp.
+
+Không chạy lại toàn regression sáu package hoặc FE suite vì không đổi API/UI nghiệp vụ; đây là kiểm seed/local startup, không thay bằng chứng các ticket TEX. Agent-desktop có quyền nhưng Chrome báo control ngoài vùng hiển thị nên chưa xác nhận browser trong lượt này; không nhận smoke HTTP là browser. Bộ demo hiện đang chạy để người dùng tự thử. Review nguồn độc lập kiểm ID/guard/trạng thái/cleanup; không là một lượt DB/browser độc lập.

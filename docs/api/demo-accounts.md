@@ -20,13 +20,13 @@ Dùng với `pnpm dev` để thử UI server trên DB local tạm. Danh sách fi
 | Quản lý dự án | `pm@example.invalid` | `12345678` | `LOCAL-006` | Không role toàn hệ thống; có trách nhiệm PM khi được Giám đốc chọn cho dự án |
 | Phụ trách chuyên môn | `ptcm@example.invalid` | `12345678` | `LOCAL-007` | Không role toàn hệ thống; có trách nhiệm PTCM khi PM chỉ định trên dự án |
 
-PM/PTCM là trách nhiệm theo từng dự án. Hai tài khoản mới không tự có quyền ở dự án nào; Giám đốc tạo dự án chọn PM, sau đó PM chỉ định PTCM qua UI. Không có dữ liệu dự án dựng sẵn trong `pnpm dev`.
+PM/PTCM là trách nhiệm theo từng dự án. Dữ liệu local chọn sẵn LOCAL-006 làm PM và LOCAL-007 làm PTCM của **Website bán hàng An Nhiên**. Hai tài khoản không có quyền toàn hệ thống hoặc tự nhận trách nhiệm ở dự án khác. Xem [bộ demo có sẵn](#7-demo-thực-hiện-và-nghiệm-thu-có-sẵn).
 
 Mật khẩu trong bảng là dữ liệu kiểm thử công khai được seed cho local. Nếu đã đổi mật khẩu của một fixture trong lượt chạy hiện tại, dùng mật khẩu mới bạn đã đặt; bảng không ghi đè hoặc khôi phục mật khẩu đó. Chính sách đặt mật khẩu mới là tối thiểu 15 ký tự Unicode, tối đa 72 byte UTF-8, không bắt buộc trộn chữ hoa/số/ký tự đặc biệt.
 
 Các fixture không tự gửi email. Địa chỉ có `+admin`/`+limited` là định danh đăng nhập fixture; không cần mở hộp thư để dùng chúng.
 
-Dữ liệu kỹ năng dựng sẵn có102 nhóm: `Nền tảng` và `Nhóm thử 001`–`Nhóm thử 101`. `Kỹ năng đang sử dụng` thuộc `Nền tảng`, được nhân viên demo có năng lực BASIC tham chiếu và Giám đốc demo duyệt. Dùng mục này để kiểm xóa bị chặn; tạo nhóm/kỹ năng khác để thử CRUD. Picker phải chọn được nhóm cuối ở trang sau. Fault DB/mất phản hồi cần [harness riêng](../../web/HISTORY.md#chạy-lại-browser-với-postgresql-test-và-fault-có-kiểm-soát), không có trong `pnpm dev`.
+Dữ liệu kỹ năng dựng sẵn có103 nhóm: `Nền tảng`, `Nhóm thử 001`–`Nhóm thử 101` và `Phát triển ứng dụng web`. `Kỹ năng đang sử dụng` thuộc `Nền tảng`, được nhân viên demo có năng lực BASIC tham chiếu và Giám đốc demo duyệt. Dùng mục này để kiểm xóa bị chặn; tạo nhóm/kỹ năng khác để thử CRUD. Picker phải chọn được nhóm cuối ở trang sau. Fault DB/mất phản hồi cần [harness riêng](../../web/HISTORY.md#chạy-lại-browser-với-postgresql-test-và-fault-có-kiểm-soát), không có trong `pnpm dev`.
 
 ## 3. Tài khoản nhân viên đã tạo qua UI và email
 
@@ -66,6 +66,23 @@ Chỉ dùng tài khoản limited dựng sẵn nếu muốn minh họa riêng mà
 
 ## 6. Demo dự án ngày 10/12
 
-Dùng `director@example.invalid` → `pm@example.invalid` → `ptcm@example.invalid` theo [flow dự án](auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026), cùng mật khẩu fixture ở bảng2. Qua UI, Giám đốc tạo dự án chọn PM, PM chỉ định PTCM, PTCM tạo nhóm/task và yêu cầu kỹ năng. Không có project dựng sẵn trong `pnpm dev`; task dừng ở Chờ phân công. PM có thể tự kiêm PTCM theo từng dự án.
+Dùng `director@example.invalid` → `pm@example.invalid` → `ptcm@example.invalid` theo [flow dự án](auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026), cùng mật khẩu fixture ở bảng2. Qua UI, Giám đốc tạo dự án chọn PM, PM chỉ định PTCM, PTCM tạo nhóm/task và yêu cầu kỹ năng. Đây là flow tự tạo một dự án mới; riêng dự án An Nhiên đã được chuẩn bị tới phần thực hiện/nghiệm thu bên dưới. PM có thể tự kiêm PTCM theo từng dự án.
 
 Dùng đúng email local ở bảng2 khi kiểm HR/Admin/limited. Bộ `hr/admin/limited@example.invalid` chỉ thuộc harness dự án18080, khác dữ liệu `pnpm dev`8080. Giữ host `127.0.0.1:5174`, không trộn hai backend hoặc chạy chúng đồng thời. Ctrl+C sẽ dọn dự án/task của lượt local; muốn giữ nội dung đang diễn tập thì giữ terminal chạy.
+
+## 7. Demo thực hiện và nghiệm thu có sẵn
+
+Mỗi lần `pnpm dev` tạo DB local mới sẽ có **ANHIEN — Website bán hàng An Nhiên**, đã phân công và PM bắt đầu dự án. Dùng tài khoản nhân viên/PTCM ở bảng2 để test ngay; không cần script bổ sung hoặc làm lại các bước thiết lập. Giữ danh mục nhiều trang và kỹ năng tham chiếu cũ để kiểm regression; bổ sung nhóm **Phát triển ứng dụng web**, kỹ năng **React** (2.0 năm) và **Kiểm thử chức năng** (1.5 năm) ở mức Trung cấp cho nhân viên.
+
+| Mã | Công việc | Trạng thái ban đầu | Dùng để thử |
+| --- | --- | --- | --- |
+| ANHIEN-1 | Hoàn thiện danh sách sản phẩm | Đã phân công · 3.00 giờ | Bắt đầu → tạm dừng → tiếp tục → nộp |
+| ANHIEN-2 | Xây dựng giỏ hàng | Đang thực hiện · 4.00 giờ | Nộp kết quả ngay |
+| ANHIEN-3 | Kiểm thử luồng đặt hàng | Chờ nghiệm thu · 2.50 giờ | PTCM đối chiếu và trả sửa/nghiệm thu |
+| ANHIEN-4 | Hiển thị chi tiết sản phẩm | Hoàn thành · 2.00 giờ | Nhân viên đọc đóng góp đã kết thúc và hai vòng nộp |
+
+Mỗi việc có mô tả, tiêu chí nghiệm thu, thời gian dự kiến và yêu cầu kỹ năng cụ thể. Dự án gồm hai nhóm **Trải nghiệm mua sắm** và **Đặt hàng và đảm bảo chất lượng**. Bộ dựng dữ liệu gọi service/adapter thật để công nhận kỹ năng, tạo dự án, cấp mã việc, phân công, PM Start, nộp và quyết định; lịch sử/thông báo được tạo cùng nghiệp vụ. Đây là dữ liệu chuẩn bị, không phải các thao tác vừa thực hiện trước người xem; không tự sinh giờ làm hoặc minh chứng bên ngoài giả.
+
+Bắt đầu ở nhân viên → **Việc của tôi** → ANHIEN-1. Sau khi nộp, đổi sang PTCM → Dự án An Nhiên → **Nhóm và công việc → Chờ nghiệm thu**. Kịch bản và nội dung mẫu ở [runbook demo nhanh](auth-runbook.md#demo-anhien).
+
+Reload giữ dữ liệu trong cùng lượt. Ctrl+C dọn DB local của lượt đó; chạy `pnpm dev` lại sẽ có bộ ban đầu. Chưa có nút reset một dự án đang dùng; không chạy seed lên DB hiện hành để đưa trạng thái về đầu. Không có thay đổi seed production hoặc migration.
