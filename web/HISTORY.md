@@ -6,6 +6,14 @@ Các mục dưới là snapshot theo ngày/ticket. “Chờ duyệt”, “chưa
 
 ## Hiện trạng
 
+### DATN-89/90 / TEX-T07–08 — thực hiện và nghiệm thu
+
+Nối UI nhân viên tại `/my-tasks?task_id=<id>` và PTCM tại `/projects/{id}?view=structure&task_id=<id>`, từ main `8ca51a4` sau PR #120. Nguồn là [brief TEX](../docs/design/task-execution-ui.md), [canonical](../docs/api/task-execution.openapi.json) và TEX-T07/T08. Giữ danh sách MAS, quyền PST, nháp/biên nhận theo phiên và giao diện hiện hành; không mở nhập giờ, upload, giao lại hoặc UI thông báo TEX. Cách chạy/tài khoản tại [runbook mục 17](../docs/api/auth-runbook.md#17-datn-8990--nhân-viên-thực-hiện-và-ptcm-nghiệm-thu); kết quả FE/static, browser PostgreSQL thật, review và giới hạn ghi một lần tại [evidence TEX](../scripts/authdb/evidence/tex.md#datn-8990--tex-t0708--ui-thực-hiện-và-nghiệm-thu).
+
+### DATN-81 — tra cứu và phân công thủ công
+
+DATN-81 kiểm xuyên luồng tra cứu → nháp/preview → xác nhận → thông báo → PM Start → việc cá nhân theo [brief MAS](../docs/design/manual-assignment-ui.md), nguồn main sau PR #111. Giữ UI/API hiện hành, chỉ sửa lỗi trong phạm vi khi có bằng chứng; không thêm execution/scorer/CV hoặc thiết kế lại màn. Tiêu chí là cổng FE/Go/PG/static, browser backend/PG thật, review và cleanup có kết quả đúng tầng. Cách chạy/chuyển vai tại [runbook trọn luồng](../docs/api/auth-runbook.md#demo-mas); ma trận, nguồn dùng lại và giới hạn ghi một lần tại [evidence MAS](../scripts/authdb/evidence/mas.md).
+
 ### Brief DATN-70 / PST-T08 — Kiểm xuyên luồng và demo 10/12
 
 Kiểm bản ghép dự án/cấu trúc từ main `76cee74` theo [PST-T08](../docs/proposals/backend-project-setup-tickets.md#pst-t08-kiểm-xuyên-luồng-dự-án-và-bàn-giao-demo-ngày-1012), [proposal mục8–10](../docs/proposals/backend-project-setup.md#8-kiểm-chứng-và-fr-coverage) và [SQL/test plan mục7–8](../docs/proposals/backend-project-setup-sql-plan.md#7-ma-trận-kiểm-cần-thực-hiện). Tái sử dụng harness/adapter/test hiện có; chỉ bổ sung ca thiếu hoặc sửa lỗi có bằng chứng. Mục tiêu là một dự án mới đi trọn Giám đốc tạo → PM chỉ định PTCM → nhóm/task/requirements → sửa/reload, cùng quyền, lỗi và cleanup.

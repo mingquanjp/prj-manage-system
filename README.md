@@ -8,15 +8,7 @@ Chạy local bằng `pnpm dev` tại `web/`. [Bản đồ tài liệu](docs/READ
 
 ## Hiện trạng triển khai
 
-Mốc đối chiếu 10/12/2026: đã có UI/API/PostgreSQL cho đăng nhập, tổ chức/tài khoản/hồ sơ, kỹ năng thủ công và thiết lập dự án đến **Chờ phân công**. Bản giao diện server10/12 có kết quả kiểm riêng ở [evidence UI](scripts/authdb/evidence/ui-2026-12-10.md). Merge hoặc có màn hình prototype không đồng nghĩa toàn bộ FR đã hoàn thành.
-
-| Luồng | Bàn giao và giới hạn |
-| --- | --- |
-| Auth, cấp tài khoản, tổ chức | [Runbook auth/OAP](docs/api/auth-runbook.md); cấp lại/gửi lại, đổi mật khẩu tự nguyện và quản trị quyền còn phần tiếp nối |
-| Hồ sơ cá nhân và HR | [Đề nghị/xét duyệt F1–F3](docs/api/auth-runbook.md#8-datn-46--pca-t10--demo-hồ-sơ-ngày26112026), [HR sửa trực tiếp F4](docs/api/auth-runbook.md#9-datn-48--pca-t12--ui-hr-hồ-sơ-hành-chính) |
-| Kỹ năng MANUAL | [Demo và FR coverage](docs/api/auth-runbook.md#11-datn-61--msk-t12--demo-kỹ-năng-ngày03122026); căn cứ hiện mới có văn bản |
-| Dự án/nhóm/task/requirements | [Demo PST](docs/api/auth-runbook.md#12-datn-70--pst-t08--demo-thiết-lập-dự-án-ngày-10122026); chưa assignment/Start/execution |
-| Phân công, nhật ký/nghiệm thu, CV, gợi ý | Còn prototype/thiết kế hoặc chưa triển khai; không coi dữ liệu mô phỏng là API/DB thật |
+Chế độ **server** dùng quyền và dữ liệu PostgreSQL. Chế độ **demo** dùng dữ liệu mô phỏng trong bộ nhớ. Để biết một luồng đã chạy đến đâu, đối chiếu [contract và bằng chứng theo feature](docs/README.md#nguồn-theo-feature) với mã nguồn. Xem [bằng chứng giao diện ngày 10/12](scripts/authdb/evidence/ui-2026-12-10.md) khi cần tra mốc thiết kế cũ.
 
 ## Phạm vi nghiệp vụ
 
@@ -58,13 +50,13 @@ Không mở rộng thành HRM đầy đủ, chấm công/lương, sprint, duyệ
 | Backend | Go; chi v5 cho HTTP, pgx v5 cho PostgreSQL |
 | Database | PostgreSQL; cấu hình hiện có hỗ trợ Neon, không hardcode nhà cung cấp |
 | Migration | golang-migrate, SQL nhúng bằng `embed.FS` |
-| Kiểm tra | Node test runner cho harness/model demo; Go test/vet/build cho backend |
+| Kiểm tra | Node test runner, ESLint, Prettier và TypeScript cho frontend, Go vet/test/build cho backend |
 
 Phiên bản Go tối thiểu theo [`go.mod`](go.mod). Frontend dùng **Node 24.x**, **pnpm 11.x**, pin **pnpm 11.19.0** tại `web/package.json`; giữ lockfile khi cài đặt. Cách chạy và cổng kiểm chi tiết tại [web README](web/README.md).
 
 ## Chạy local
 
-Cần Node24/pnpm11, Go theo go.mod, Python3 và Docker Desktop đang chạy. Từ root repo:
+Chạy server cần Node 24, pnpm 11, Go theo go.mod, Python 3, Docker Desktop và [cấu hình Gmail cho localdev](docs/api/auth-runbook.md#1-chạy-hằng-ngày). Từ root repo chạy:
 
 ```bash
 cd web
@@ -72,9 +64,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Mở [http://127.0.0.1:5174](http://127.0.0.1:5174). Swagger trên cùng backend tại [http://127.0.0.1:8080/docs/](http://127.0.0.1:8080/docs/). Một lệnh khởi động FE + Go auth local, không tự dừng sau20phút. Ctrl+C dừng cả hai. Runner chỉ dùng PostgreSQL local sở hữu, tạo DB giả riêng theo lượt chạy và dọn khi dừng; không đọc `.env` thật hoặc dùng Neon. Khởi động lại không giữ thay đổi dữ liệu local. Xem [hướng dẫn FE auth](web/README.md#chạy-fe-auth-thật--datn-19--auth-t18).
+Mở [http://127.0.0.1:5174](http://127.0.0.1:5174). Swagger trên cùng backend tại [http://127.0.0.1:8080/docs/](http://127.0.0.1:8080/docs/). Lệnh trên khởi động cả frontend và backend. Ctrl+C dừng cả hai. Runner chỉ dùng PostgreSQL local sở hữu, tạo DB riêng với dữ liệu mẫu theo lượt chạy và dọn khi dừng; không đọc `.env` thật hoặc dùng Neon. Khởi động lại không giữ thay đổi dữ liệu local. Xem [hướng dẫn FE auth](web/README.md#chạy-fe-auth-thật--datn-19--auth-t18).
 
-Chỉ xem các màn nghiệp vụ prototype, không cần Go/Docker/DB:
+Để chỉ xem demo, cài dependency frontend như trên rồi chạy trong `web/` (không cần Go, Docker, DB hoặc Gmail):
 
 ```bash
 pnpm dev:demo
@@ -90,7 +82,7 @@ Chọn luồng hồ sơ, kỹ năng hoặc dự án trong runbook, đăng nhập
 
 - Localdev do `pnpm dev` quản lý. Runner tạo/dọn DB tổng hợp riêng mỗi lượt; xem [hướng dẫn local](web/README.md#chạy-fe-auth-thật--datn-19--auth-t18).
 - Integration chỉ dùng [runner PG18 sở hữu](scripts/authdb/README.md), chạy tuần tự. Không lấy `DATABASE_URL` hoặc `.env` thay DB test.
-- Source hiện có migration đến `000008`; migration cũ bất biến. Dictionary/DBML là thiết kế đích, không là snapshot toàn bộ DB đang chạy. Không tự áp migration/seed/rollback lên DB thật.
+- Đối chiếu các file trong `migrations/` khi cần xác định schema đích của mã nguồn. Giữ bất biến migration đã áp dụng. Dictionary/DBML là thiết kế đích, không là snapshot toàn bộ DB đang chạy. Không tự áp migration/seed/rollback lên DB thật.
 - Chạy `cmd/server` với môi trường riêng cần xác nhận đích trước; biến cấu hình theo [bàn giao config](docs/proposals/backend-auth-session-implementation.md#632-tích-hợp-loaderstartup--datn-4--auth-t03-08112026). Mail thực dùng [runbook Gmail](cmd/gmail-setup/README.md). Swagger dev theo [hướng dẫn API](docs/api/README.md).
 - [Ghi nhận chuẩn bị backend 05–06/11](docs/archive/backend-preparation-2026-11.md) là lịch sử, không dùng các số head hoặc câu chưa triển khai cũ làm hướng dẫn hiện nay.
 
@@ -132,7 +124,7 @@ Harness kiểm tra điểm vào, nguồn cần thiết, đường dẫn và Git 
 
 ## Cấu trúc repository
 
-Các thư mục mã nguồn hiện có:
+Các thư mục chính:
 
 ```text
 .
@@ -140,17 +132,19 @@ Các thư mục mã nguồn hiện có:
 │   ├── src/
 │   │   ├── components/           # UI primitives và thành phần dùng chung
 │   │   ├── demo/                 # Model, fixture và test dữ liệu mô phỏng
-│   │   └── features/             # Dự án và phân công
+│   │   └── features/             # Giao diện và adapter theo miền
 │   └── README.md                 # Cách chạy, kiểm tra và nguồn lịch sử FE
 ├── cmd/
 │   ├── server/                  # Khởi chạy HTTP server
 │   ├── migrate/                 # Công cụ migration
 │   └── seed/                    # Công cụ dữ liệu mẫu legacy
 ├── internal/
+│   ├── app/                     # Lắp ghép ứng dụng
+│   ├── service/                 # Xử lý nghiệp vụ
 │   ├── config/                  # Cấu hình và guard vận hành
 │   ├── repository/postgres/     # Kết nối PostgreSQL
-│   └── transport/http/          # Router, health và test
-├── migrations/                  # SQL legacy và embed
+│   └── transport/http/          # Router, handler và test
+├── migrations/                  # Migration SQL nhúng
 ├── db/seed/                     # SQL dữ liệu mẫu legacy
 ├── scripts/                     # Kiểm tra harness
 ├── .claude/docs/                # Workflow và đặc tả triển khai
@@ -181,7 +175,7 @@ README là bản giới thiệu và hướng dẫn vào dự án, **không thay 
 - Theo [workflow solo Jira–GitHub](docs/ai/workflow.md) và [mẫu giao việc](docs/ai/task-template.md); PR dùng [template chung](.github/pull_request_template.md). Ví dụ nhánh `feature/DATN-2-auth-contract`, commit/PR `docs(auth): finalize authentication contract [DATN-2]`; mã `AUTH-T01` là mã nội bộ, không thay mã Jira.
 - `main`: bản tích hợp hiện hành; xem nhánh này khi đánh giá trạng thái mới nhất.
 - Mỗi đợt feature/fix có phạm vi riêng, đối chiếu nguồn → triển khai → kiểm tra phù hợp → review → bàn giao; không tự mở rộng nghiệp vụ/schema/công thức.
-- Chỉ dẫn cho agent tại [AGENTS.md](AGENTS.md); chuẩn UI và sổ từng đợt frontend tại [web/README.md](web/README.md).
+- Chỉ dẫn cho agent tại [AGENTS.md](AGENTS.md); xem [chuẩn UI](web/README.md) và [lịch sử frontend](web/HISTORY.md).
 - Commit dùng tiếng Anh; giao diện và bình luận code dùng tiếng Việt. Không đưa bí mật, `node_modules` hoặc `dist` vào Git.
 - Các nhánh mốc dưới đây được giữ để tham khảo và trình bày; không tự xóa khi chưa được đồng ý.
 

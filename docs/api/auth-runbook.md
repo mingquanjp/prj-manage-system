@@ -10,7 +10,9 @@ Demo kỹ năng ngày03/12/2026: xem [phần11](#11-datn-61--msk-t12--demo-kỹ-
 
 ## 1. Chạy hằng ngày
 
-Cần Docker Desktop, Python3, Go theo go.mod, Node24/pnpm11. Từ root repo:
+Cần Docker Desktop, Python 3, Go theo go.mod, Node 24 và pnpm 11. Backend local cần [cấu hình Gmail](../../cmd/gmail-setup/README.md) ngay khi khởi động. [Runner](../../scripts/dev.py) mặc định dùng `~/.config/taskassign/gmail-oauth.json` nếu chưa đặt `GMAIL_OAUTH_CREDENTIALS_FILE`. Giữ file riêng tư ngoài repo. Thao tác cấp tài khoản có thể gửi thư thật.
+
+Chạy từ root repo:
 
 ```sh
 cd web
