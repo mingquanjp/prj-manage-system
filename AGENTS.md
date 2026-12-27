@@ -30,6 +30,11 @@
 - Tránh xử lý và lưu dữ liệu trùng lặp; dựng payload một lần rồi truyền tiếp. Giữ kiểm tra cần thiết tại từng ranh giới frontend/API/backend.
 - Chỉ xử lý ngoại lệ có căn cứ từ yêu cầu hoặc tác động thực tế; không thêm nhánh dự phòng giả định. Giữ bảo vệ quyền, dữ liệu, transaction, chống gửi trùng và kết quả thao tác chưa xác định dù ít xảy ra.
 
+## Cải thiện môi trường phát triển
+- Khi lỗi tái diễn hoặc người dùng phải nhắc lại cùng một yêu cầu, tìm nguyên nhân trong code, công cụ, tài liệu và quy trình dựa trên bằng chứng.
+- Ưu tiên ngăn lỗi bằng thiết kế, hệ thống kiểu, test hoặc công cụ sẵn có. Chỉ thêm chỉ dẫn cho phần cần Agent phán đoán.
+- Trước khi đề xuất quy tắc hoặc tự động hóa mới, cân nhắc tần suất, tác động của lỗi và chi phí triển khai, bảo trì.
+
 ## Kiến trúc và kiểm tra
 - Đọc [kiến trúc](.claude/docs/architecture.md) trước khi thêm tầng/package; matching không phụ thuộc DB/HTTP.
 - Auth/upload/endpoint có ID: đọc [bảo mật](.claude/docs/security.md); quyền client không thay quyền server.
