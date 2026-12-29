@@ -132,3 +132,10 @@ __pycache__/
 !/docs/proposals/backend-task-execution-tickets.md
 !/docs/design/task-execution-ui.md
 !/docs/api/task-execution.openapi.json
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+
+# Playwright: artifacts và trạng thái phiên có thể chứa dữ liệu riêng tư
+web/test-results/
+web/playwright-report/
+**/playwright/.auth/

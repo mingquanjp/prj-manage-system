@@ -97,7 +97,7 @@ Adapter chỉ giữ credential trong thời gian request, CSRF trong bộ nhớ 
 
 ### Kiểm UI trên Chrome và desktop
 
-Kiểm UI chạy thật theo [hướng dẫn agent-desktop](../docs/ai/ui-testing.md): chọn công cụ, quan sát–thao tác–xác minh, phối hợp phiên và xử lý timeout macOS. Công cụ cài trên máy, không phải dependency frontend. Dựng backend/DB và chạy cổng kiểm theo phạm vi feature hiện hành.
+Kiểm web dùng [Playwright CLI và smoke E2E](#playwright-cli-và-smoke-e2e); native/Accessibility dùng [agent-desktop](../docs/ai/ui-testing.md). Dựng backend/DB và chạy cổng kiểm theo phạm vi feature hiện hành.
 
 ### Ranh giới module hiện hành
 
@@ -379,3 +379,34 @@ Brief và kết quả các đợt đã bàn giao nằm tại [lịch sử fronte
 - [DATN-44 — PCA-T08 — hàng chờ và quyết định hồ sơ HR](HISTORY.md#datn-44--pca-t08--hàng-chờ-và-quyết-định-hồ-sơ-hr)
 
 </details>
+
+## Playwright: CLI và smoke E2E
+
+Công cụ nằm trong devDependencies/lockfile: `@playwright/cli` và `@playwright/test`; không cần cài global. Skill chính thức Microsoft tại [playwright-cli](../.agents/skills/playwright-cli/SKILL.md), được cài bằng `web/node_modules/.bin/playwright-cli install --skills=agents` từ root. Bản CLI hiện cài mặc định layout Claude nếu không chỉ rõ `agents`. CLI dùng bản Playwright riêng do upstream đóng gói; không override để ép chung phiên bản với Test.
+
+Tại `web/`, sau `pnpm install --frozen-lockfile`:
+
+```sh
+pnpm exec playwright install chromium
+pnpm test:e2e                       # smoke headless, Vite riêng cổng5180 tự mở/dừng
+pnpm test:e2e e2e/session.smoke.spec.ts
+pnpm test:e2e --grep '375 px'
+pnpm test:e2e:report                # mở báo cáo local
+```
+
+`e2e/` lưu test tái sử dụng. Smoke hiện kiểm login, required/focus, chuyển hướng phiên401 và375px bằng HTTP giả lập; không đăng nhập thật, không xác nhận Go/PG hoặc luồng lưu nghiệp vụ. E2E chạy riêng với `pnpm check`/CI hiện hành; chọn file hoặc `--grep` theo phần thay đổi. Không tự retry test mutation.
+
+Khám phá bằng CLI trên môi trường local đã chạy theo runbook feature:
+
+```sh
+pnpm pw -s=task-check open http://127.0.0.1:5174/login
+pnpm pw -s=task-check snapshot
+# Dùng ref mới từ snapshot để click/fill, rồi quan sát lại.
+pnpm pw -s=task-check close
+```
+
+Ưu tiên snapshot có phạm vi, không đổ toàn DOM hoặc ảnh vào context. Mặc định headless/session trong bộ nhớ, không attach Chrome cá nhân. Lưu regression ổn định bằng role/label trong Playwright Test; không lưu ref CLI vào tests. Backend/PG thật phải dùng runner và fixture tổng hợp hiện có; smoke mặc định không khởi tạo DB. Không ghi credentials vào mã/lệnh; test cần auth dùng fixture test được cấp qua môi trường local, không lấy tài khoản production.
+
+Artifacts `test-results/`, `playwright-report/`, `.playwright-cli/` và auth state được Git ignore. Test mặc định giữ trace/screenshot khi fail, không video; artifacts có thể chứa DOM/network/PII nên chỉ dùng dữ liệu tổng hợp, kiểm trước khi chia sẻ và không commit. Tắt trace/screenshot nếu kiểm có bí mật. Không lưu storage state ngoài thư mục auth đã ignore.
+
+Nguồn: [Microsoft CLI](https://github.com/microsoft/playwright-cli), [Playwright Test configuration](https://playwright.dev/docs/test-configuration), [webServer](https://playwright.dev/docs/test-webserver). Không coi cài tool/smoke PASS là toàn bộ E2E sản phẩm đã đạt.
