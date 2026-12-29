@@ -1,12 +1,14 @@
-# Kiểm UI bằng agent-desktop
+# Kiểm UI: Playwright và agent-desktop
 
 ## Chọn công cụ và môi trường
+
+Kiểm web mới ưu tiên Playwright CLI + official skill và Playwright Test theo [hướng dẫn frontend](../../web/README.md#playwright-cli-và-smoke-e2e). agent-desktop tiếp tục dùng cho native/Accessibility hoặc ca cần kiểm trên Chrome desktop.
 
 Dùng `agent-desktop` khi cần đọc hoặc thao tác Chrome/ứng dụng desktop qua Accessibility. Ưu tiên control có tên/ref thay tọa độ. Browser API/DOM chuyên dụng vẫn phù hợp khi cần network, viewport hoặc truy vấn DOM; không thay mọi kiểm tra bằng một công cụ duy nhất. Chrome là trình duyệt kiểm web thông thường của dự án, không chuyển sang Safari chỉ vì chẩn đoán một lỗi hệ điều hành.
 
 Trước kiểm, đọc brief và runbook feature để xác định URL, backend, tài khoản tổng hợp và kết quả cần đạt. UI server không được fallback demo. Chỉ dùng PG test đã được runner xác minh và phạm vi được giao; việc cài công cụ không cấp quyền migration/seed hoặc truy cập DB khác. Không chạy nhiều suite DB cùng lúc.
 
-## Điểm vào cho chat mới
+## agent-desktop: điểm vào khi cần native/Accessibility
 
 Máy đã cài CLI, MCP `agent-desktop` và hai skill `agent-desktop`, `agent-desktop-macos`. Không cài lại mỗi task hoặc thêm package vào `web/package.json`. Kiểm phiên bản hiện chạy thay vì giả định từ tài liệu này; bản xác minh ban đầu là `1.4.0` trên macOS Apple Silicon.
 
